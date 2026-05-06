@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using WEB_RelogioDePonto.Models;
 
 namespace WEB_RelogioDePonto.Data
 {
@@ -9,5 +10,7 @@ namespace WEB_RelogioDePonto.Data
             : base(options)
         {
         }
+        // Tables aqui
+        public DbSet<TimeClockEntry> TimeClockEntries { get; set; }
     }
 }

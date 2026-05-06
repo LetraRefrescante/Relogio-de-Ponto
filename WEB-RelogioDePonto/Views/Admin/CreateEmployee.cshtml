@@ -1,0 +1,91 @@
+﻿@model WEB_RelogioDePonto.ViewModels.CreateEmployeeViewModel
+
+@{
+    ViewData["Title"] = "Registar Novo Colaborador";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Registar Novo Colaborador</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="CreateEmployee" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                        <div class="row">
+                            <div class="col-md-12 mb-3">
+                                <label asp-for="OrganizationId" class="form-label font-weight-bold">Empresa / Organização</label>
+                                <select asp-for="OrganizationId" asp-items="Model.Organizations" class="form-select border-primary">
+                                    <option value="">-- Selecione uma Organização Registada --</option>
+                                </select>
+                                <span asp-validation-for="OrganizationId" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-12 mb-3">
+                                <label asp-for="FullName" class="form-label font-weight-bold">Nome Completo</label>
+                                <input asp-for="FullName" class="form-control" placeholder="Ex: João Silva" />
+                                <span asp-validation-for="FullName" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="Email" class="form-label">Email de Acesso</label>
+                                <input asp-for="Email" class="form-control" placeholder="email@empresa.com" />
+                                <span asp-validation-for="Email" class="text-danger small"></span>
+                            </div>
+                            
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="Password" class="form-label">Password Inicial</label>
+                                <input asp-for="Password" class="form-control" />
+                                <span asp-validation-for="Password" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="EmployeeNumber" class="form-label">Nº Mecanográfico</label>
+                                <input asp-for="EmployeeNumber" class="form-control" placeholder="EMP-001" />
+                                <span asp-validation-for="EmployeeNumber" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="Department" class="form-label">Departamento</label>
+                                <input asp-for="Department" class="form-control" placeholder="Ex: Obras / RH" />
+                                <span asp-validation-for="Department" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-12 mb-3">
+                                <label asp-for="CreatedAt" class="form-label text-muted">Data e Fuso Horário de Registo</label>
+                                <div class="input-group">
+                                    <input type="text"
+                                           value="@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm") (UTC @Model.CreatedAt.ToString("zzz"))"
+                                           class="form-control bg-light"
+                                           readonly />
+                                    <span class="input-group-text bg-light"><i class="fas fa-clock"></i></span>
+                                </div>
+                                <input type="hidden" asp-for="CreatedAt" />
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <a asp-action="ListEmployees" class="btn btn-outline-secondary">
+                                <i class="fas fa-arrow-left me-1"></i> Voltar à Lista
+                            </a>
+                            <button type="submit" class="btn btn-primary px-4">
+                                <i class="fas fa-save me-1"></i> Guardar Colaborador
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

@@ -1,0 +1,18 @@
+﻿using Microsoft.AspNetCore.Identity;
+
+namespace WEB_RelogioDePonto.Models
+{
+    public class Employee
+    {
+        public int Id { get; set; }
+        public int OrganizationId { get; set; }
+        public Organization? Organization { get; set; }
+        public string? UserId { get; set; }
+        public IdentityUser? User { get; set; }
+        public string FullName { get; set; } = string.Empty;
+        public string EmployeeNumber { get; set; } = string.Empty;
+        public string Department { get; set; } = string.Empty;
+        public bool IsActive { get; set; } = true;
+        public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    }
+}

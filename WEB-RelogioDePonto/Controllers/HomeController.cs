@@ -13,6 +13,7 @@ namespace WEB_RelogioDePonto.Controllers
             _logger = logger;
         }
 
+        // Página de entrada do site (Landing Page)
         public IActionResult Index()
         {
             return View();

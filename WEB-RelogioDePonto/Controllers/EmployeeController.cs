@@ -8,11 +8,10 @@ namespace WEB_RelogioDePonto.Controllers
     {
         public IActionResult Index()
         {
-            // Dashboard do Colaborador
             return View();
         }
 
-        public IActionResult Historico()
+        public IActionResult ListMyEntries()
         {
             return View();
         }

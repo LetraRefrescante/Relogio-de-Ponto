@@ -22,45 +22,46 @@ namespace WEB_RelogioDePonto.Controllers
             _context = context;
         }
 
-        // PAINEL DE CONTROLO
-        public IActionResult Index()
-        {
-            return View();
-        }
+        public IActionResult Index() => View();
 
-        // LISTAGEM DE COLABORADORES
+        // LISTAGEM
         public async Task<IActionResult> ListEmployees()
         {
-            var orgIdClaim = User.FindFirst("OrganizationId")?.Value;
-            if (string.IsNullOrEmpty(orgIdClaim)) return View(new List<Employee>());
-
-            int orgId = int.Parse(orgIdClaim);
-
             var employees = await _context.Employees
+                .IgnoreQueryFilters()
                 .Include(e => e.Organization)
-                .Where(e => e.OrganizationId == orgId)
                 .OrderBy(e => e.FullName)
                 .ToListAsync();
 
-            return View(employees);
+            return View("Employees/ListEmployees", employees);
         }
 
-        // CRIAR COLABORADOR (GET)
+        // CRIAR
         [HttpGet]
         public async Task<IActionResult> CreateEmployee()
         {
+            bool isAdmin = User.IsInRole("Admin");
+
             var model = new CreateEmployeeViewModel
             {
-                // Carrega as organizações registradas no SQL para o Dropdown
                 Organizations = await _context.Organizations
                     .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
                     .ToListAsync(),
-                CreatedAt = DateTimeOffset.Now
+
+                Roles = new List<SelectListItem>
+                {
+                    new SelectListItem { Value = "Employee", Text = "Colaborador" }
+                }
             };
-            return View(model);
+
+            if (isAdmin)
+            {
+                model.Roles.Add(new SelectListItem { Value = "Manager", Text = "Gestor (Manager)" });
+            }
+
+            return View("Employees/CreateEmployee", model);
         }
 
-        // CRIAR COLABORADOR (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateEmployee(CreateEmployeeViewModel model)
@@ -72,8 +73,9 @@ namespace WEB_RelogioDePonto.Controllers
 
                 if (result.Succeeded)
                 {
-                    await _userManager.AddToRoleAsync(user, "Employee");
+                    string roleToAssign = User.IsInRole("Admin") ? model.SelectedRole : "Employee";
 
+                    await _userManager.AddToRoleAsync(user, roleToAssign);
                     await _userManager.AddClaimAsync(user, new Claim("OrganizationId", model.OrganizationId.ToString()));
 
                     var employee = new Employee
@@ -82,9 +84,9 @@ namespace WEB_RelogioDePonto.Controllers
                         EmployeeNumber = model.EmployeeNumber,
                         Department = model.Department,
                         UserId = user.Id,
-                        OrganizationId = model.OrganizationId, // ID vindo do formulário
+                        OrganizationId = model.OrganizationId,
                         IsActive = true,
-                        CreatedAt = model.CreatedAt
+                        CreatedAt = DateTimeOffset.Now
                     };
 
                     _context.Employees.Add(employee);
@@ -99,40 +101,68 @@ namespace WEB_RelogioDePonto.Controllers
             model.Organizations = await _context.Organizations
                 .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
                 .ToListAsync();
-            return View(model);
+
+            model.Roles = new List<SelectListItem> { new SelectListItem { Value = "Employee", Text = "Colaborador" } };
+            if (User.IsInRole("Admin")) model.Roles.Add(new SelectListItem { Value = "Manager", Text = "Gestor (Manager)" });
+
+            return View("Employees/CreateEmployee", model);
         }
 
-        // EDITAR COLABORADOR (GET)
+        // EDITAR 
         [HttpGet]
         public async Task<IActionResult> EditEmployee(int id)
         {
-            var employee = await _context.Employees.FindAsync(id);
+            var employee = await _context.Employees
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(e => e.Id == id);
+
             if (employee == null) return NotFound();
 
-            ViewBag.Organizations = await _context.Organizations
-                .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
-                .ToListAsync();
+            var model = new EditEmployeeViewModel
+            {
+                Id = employee.Id,
+                FullName = employee.FullName,
+                EmployeeNumber = employee.EmployeeNumber,
+                Department = employee.Department,
+                OrganizationId = employee.OrganizationId,
+                IsActive = employee.IsActive,
+                Organizations = await _context.Organizations
+                    .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
+                    .ToListAsync()
+            };
 
-            return View(employee);
+            return View("Employees/EditEmployee", model);
         }
 
-        // EDITAR COLABORADOR (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditEmployee(Employee model)
+        public async Task<IActionResult> EditEmployee(EditEmployeeViewModel model)
         {
             if (ModelState.IsValid)
             {
-                var dbEmp = await _context.Employees.AsNoTracking().FirstOrDefaultAsync(e => e.Id == model.Id);
-                if (dbEmp == null) return NotFound();
+                var employee = await _context.Employees
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(e => e.Id == model.Id);
 
-                _context.Update(model);
+                if (employee == null) return NotFound();
+
+                employee.FullName = model.FullName;
+                employee.EmployeeNumber = model.EmployeeNumber;
+                employee.Department = model.Department;
+                employee.OrganizationId = model.OrganizationId;
+                employee.IsActive = model.IsActive;
+
+                _context.Update(employee);
                 await _context.SaveChangesAsync();
 
-                TempData["Success"] = "Alterações guardadas!";
+                TempData["Success"] = "Atualizado com sucesso!";
                 return RedirectToAction(nameof(ListEmployees));
             }
-            return View(model);
+
+            model.Organizations = await _context.Organizations
+                .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
+                .ToListAsync();
+            return View("Employees/EditEmployee", model);
         }
     }
 }

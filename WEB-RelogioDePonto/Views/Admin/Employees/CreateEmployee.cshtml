@@ -54,16 +54,23 @@
                                 <span asp-validation-for="Department" class="text-danger small"></span>
                             </div>
 
+                            @* --- SEÇÃO DE NÍVEL DE ACESSO (ROLE) --- *@
                             <div class="col-md-12 mb-3">
-                                <label asp-for="CreatedAt" class="form-label text-muted">Data e Fuso Horário de Registo</label>
-                                <div class="input-group">
-                                    <input type="text"
-                                           value="@Model.CreatedAt.ToString("dd/MM/yyyy HH:mm") (UTC @Model.CreatedAt.ToString("zzz"))"
-                                           class="form-control bg-light"
-                                           readonly />
-                                    <span class="input-group-text bg-light"><i class="fas fa-clock"></i></span>
-                                </div>
-                                <input type="hidden" asp-for="CreatedAt" />
+                                <label class="form-label font-weight-bold">Nível de Acesso (Função)</label>
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    <select asp-for="SelectedRole" asp-items="Model.Roles" class="form-select"></select>
+                                }
+                                else
+                                {
+                                    <div class="input-group">
+                                        <input type="text" class="form-control bg-light" value="Colaborador (Employee)" readonly />
+                                        <span class="input-group-text bg-light"><i class="fas fa-user-lock"></i></span>
+                                    </div>
+                                    @* Garantimos que o valor "Employee" é enviado mesmo que o campo seja readonly *@
+                                    <input type="hidden" asp-for="SelectedRole" value="Employee" />
+                                }
+                                <span asp-validation-for="SelectedRole" class="text-danger small"></span>
                             </div>
                         </div>
 

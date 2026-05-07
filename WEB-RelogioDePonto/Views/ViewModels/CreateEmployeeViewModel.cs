@@ -24,9 +24,10 @@ namespace WEB_RelogioDePonto.ViewModels
         [Required(ErrorMessage = "Selecione uma organização")]
         [Display(Name = "Organização")]
         public int OrganizationId { get; set; }
+        public List<SelectListItem>? Organizations { get; set; }
 
-        [Display(Name = "Data de Criação")]
-        public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.Now;
-        public IEnumerable<SelectListItem>? Organizations { get; set; }
+        // Novo campo para a Role
+        public string SelectedRole { get; set; } = "Employee";
+        public List<SelectListItem>? Roles { get; set; }
     }
 }

@@ -16,6 +16,7 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "NIF / Tax Number")]
         public string TaxNumber { get; set; } = string.Empty;
 
+        [Required(ErrorMessage = "O endereço é obrigatório.")]
         [Display(Name = "Endereço Sede")]
         public string Address { get; set; } = string.Empty;
 

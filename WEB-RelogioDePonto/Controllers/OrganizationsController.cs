@@ -17,24 +17,25 @@ namespace WEB_RelogioDePonto.Controllers
             _context = context;
         }
 
+        public IActionResult Index() => RedirectToAction(nameof(ListOrganizations));
+
         // LISTAGEM
-        public async Task<IActionResult> Index()
+        public async Task<IActionResult> ListOrganizations()
         {
             var orgs = await _context.Organizations.OrderByDescending(o => o.CreatedAt).ToListAsync();
-            return View(orgs);
+            return View("~/Views/Admin/Organizations/ListOrganizations.cshtml", orgs);
         }
 
-        // GET: CRIAR
+        // CRIAR
         [HttpGet]
-        public IActionResult Create()
+        public IActionResult CreateOrganization()
         {
-            return View(new OrganizationViewModel());
+            return View("~/Views/Admin/Organizations/CreateOrganization.cshtml", new OrganizationViewModel());
         }
 
-        // POST: CRIAR
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create(OrganizationViewModel model)
+        public async Task<IActionResult> CreateOrganization(OrganizationViewModel model)
         {
             if (ModelState.IsValid)
             {
@@ -51,14 +52,14 @@ namespace WEB_RelogioDePonto.Controllers
                 await _context.SaveChangesAsync();
 
                 TempData["Success"] = "Organização criada com sucesso!";
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(ListOrganizations));
             }
-            return View(model);
+            return View("~/Views/Admin/Organizations/CreateOrganization.cshtml", model);
         }
 
-        // GET: EDITAR
+        // EDITAR
         [HttpGet]
-        public async Task<IActionResult> Edit(int id)
+        public async Task<IActionResult> EditOrganization(int id)
         {
             var org = await _context.Organizations.FindAsync(id);
             if (org == null) return NotFound();
@@ -73,13 +74,12 @@ namespace WEB_RelogioDePonto.Controllers
                 CreatedAt = org.CreatedAt
             };
 
-            return View(model);
+            return View("~/Views/Admin/Organizations/EditOrganization.cshtml", model);
         }
 
-        // POST: EDITAR
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Edit(OrganizationViewModel model)
+        public async Task<IActionResult> EditOrganization(OrganizationViewModel model)
         {
             if (ModelState.IsValid)
             {
@@ -94,10 +94,10 @@ namespace WEB_RelogioDePonto.Controllers
                 _context.Update(org);
                 await _context.SaveChangesAsync();
 
-                TempData["Success"] = "Dados da empresa atualizados!";
-                return RedirectToAction(nameof(Index));
+                TempData["Success"] = "Organização atualizada!";
+                return RedirectToAction(nameof(ListOrganizations));
             }
-            return View(model);
+            return View("~/Views/Admin/Organizations/EditOrganization.cshtml", model);
         }
     }
 }

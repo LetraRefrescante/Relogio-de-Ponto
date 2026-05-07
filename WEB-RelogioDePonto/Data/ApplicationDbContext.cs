@@ -10,31 +10,25 @@ namespace WEB_RelogioDePonto.Data
         private readonly int _userOrganizationId;
         private readonly bool _isAdmin;
 
-        public ApplicationDbContext(
-            DbContextOptions<ApplicationDbContext> options,
-            IHttpContextAccessor httpContextAccessor)
-            : base(options)
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IHttpContextAccessor httpContextAccessor)
+    : base(options)
         {
             var user = httpContextAccessor.HttpContext?.User;
+
             var orgClaim = user?.FindFirst("OrganizationId")?.Value;
+            int.TryParse(orgClaim, out _userOrganizationId);
 
-            if (int.TryParse(orgClaim, out int orgId))
-            {
-                _userOrganizationId = orgId;
-            }
-
-            _isAdmin = user?.IsInRole("Admin") ?? false;
+            _isAdmin = user?.Identity?.IsAuthenticated == true && user.IsInRole("Admin");
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            // FILTROS GLOBAIS
-            modelBuilder.Entity<Employee>().HasQueryFilter(e => _userOrganizationId == 0 || e.OrganizationId == _userOrganizationId);
-            modelBuilder.Entity<WorkLocation>().HasQueryFilter(w => _userOrganizationId == 0 || w.OrganizationId == _userOrganizationId);
-            modelBuilder.Entity<TimeClockEntry>().HasQueryFilter(t => _userOrganizationId == 0 || t.OrganizationId == _userOrganizationId);
-            modelBuilder.Entity<EmployeeWorkLocation>().HasQueryFilter(ew => _userOrganizationId == 0 || ew.OrganizationId == _userOrganizationId);
+            // FILTRO GLOBAL
+            modelBuilder.Entity<Employee>().HasQueryFilter(e => _isAdmin || e.OrganizationId == _userOrganizationId);
+            modelBuilder.Entity<WorkLocation>().HasQueryFilter(w => _isAdmin || w.OrganizationId == _userOrganizationId);
+            modelBuilder.Entity<TimeClockEntry>().HasQueryFilter(t => _isAdmin || t.OrganizationId == _userOrganizationId);
 
             // CONFIGURAÇÕES DE RELACIONAMENTOS
 
@@ -60,6 +54,7 @@ namespace WEB_RelogioDePonto.Data
                 entity.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
             });
         }
+
         public DbSet<Organization> Organizations { get; set; }
         public DbSet<Employee> Employees { get; set; }
         public DbSet<WorkLocation> WorkLocations { get; set; }

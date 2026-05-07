@@ -1,0 +1,83 @@
+﻿@model WEB_RelogioDePonto.ViewModels.EditEmployeeViewModel
+
+@{
+    ViewData["Title"] = "Editar Colaborador";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            <div class="card shadow border-0">
+                <div class="card-header bg-warning text-dark py-3">
+                    <h5 class="mb-0"><i class="fas fa-user-edit me-2"></i>Editar Colaborador: @Model.FullName</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="EditEmployee" method="post">
+                        <input type="hidden" asp-for="Id" />
+
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                        <div class="row">
+                            <div class="col-md-12 mb-3">
+                                <label asp-for="OrganizationId" class="form-label font-weight-bold">Empresa / Organização</label>
+                                <select asp-for="OrganizationId" asp-items="Model.Organizations" class="form-select border-warning">
+                                    <option value="">-- Selecione a Organização --</option>
+                                </select>
+                                <span asp-validation-for="OrganizationId" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-12 mb-3">
+                                <label asp-for="FullName" class="form-label font-weight-bold">Nome Completo</label>
+                                <input asp-for="FullName" class="form-control" placeholder="Ex: João Silva" />
+                                <span asp-validation-for="FullName" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="EmployeeNumber" class="form-label">Nº Mecanográfico</label>
+                                <input asp-for="EmployeeNumber" class="form-control" />
+                                <span asp-validation-for="EmployeeNumber" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="Department" class="form-label">Departamento</label>
+                                <input asp-for="Department" class="form-control" />
+                                <span asp-validation-for="Department" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-12 mb-3">
+                                <div class="card bg-light border-0">
+                                    <div class="card-body py-2">
+                                        <div class="form-check form-switch">
+                                            <input asp-for="IsActive" class="form-check-input" type="checkbox" role="switch" id="statusSwitch">
+                                            <label class="form-check-label fw-bold" for="statusSwitch">
+                                                Colaborador Ativo no Sistema
+                                            </label>
+                                        </div>
+                                        <small class="text-muted">Se desativar, o colaborador não poderá registar ponto.</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <a asp-action="ListEmployees" class="btn btn-outline-secondary">
+                                <i class="fas fa-times me-1"></i> Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-warning px-4 fw-bold">
+                                <i class="fas fa-save me-1"></i> Guardar Alterações
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

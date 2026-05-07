@@ -1,0 +1,62 @@
+﻿@model WEB_RelogioDePonto.ViewModels.CreateOrganizationViewModel
+
+@{
+    ViewData["Title"] = "Nova Organização";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow border-0">
+                <div class="card-header bg-success text-white py-3 text-center">
+                    <h5 class="mb-0">
+                        <i class="fas fa-plus-circle me-2"></i>Nova Organização
+                    </h5>
+                </div>
+
+                <div class="card-body p-4">
+                    @* O asp-action deve ser o nome do método POST no controller *@
+                    <form asp-action="CreateOrganization" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+
+                        <div class="mb-3">
+                            <label asp-for="Name" class="form-label fw-bold">Nome da Organização</label>
+                            <input asp-for="Name" class="form-control" placeholder="Nome Oficial da Empresa" />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="TaxNumber" class="form-label fw-bold">NIF / Número Fiscal</label>
+                            <input asp-for="TaxNumber" class="form-control" placeholder="Ex: 500123456" />
+                            <span asp-validation-for="TaxNumber" class="text-danger small"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="Address" class="form-label fw-bold">Morada</label>
+                            <textarea asp-for="Address" class="form-control" rows="2"
+                                      placeholder="Morada completa..."></textarea>
+                            <span asp-validation-for="Address" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-save me-1"></i> Guardar Empresa
+                            </button>
+
+                            @* AJUSTE AQUI: asp-action mudou para ListOrganization (singular) *@
+                            <a asp-controller="Organizations" asp-action="ListOrganization" class="btn btn-outline-secondary">
+                                Cancelar
+                            </a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

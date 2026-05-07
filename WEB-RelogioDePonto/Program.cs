@@ -18,6 +18,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => {
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
 
+// 3. Adicionar serviços de MVC e Razor Pages
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
@@ -27,14 +28,19 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Identity/Account/Login";
     options.AccessDeniedPath = "/Identity/Account/AccessDenied";
 });
+
 builder.Services.AddHttpContextAccessor();
+
 var app = builder.Build();
+
+// 5. Executar o SeedData (Criação de Roles e User Admin)
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
     await SeedData.Initialize(services);
 }
 
+// 6. Configuração do Pipeline de pedidos (Middleware)
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -49,7 +55,12 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 
+// 7. MAPEAMENTO DE ROTAS (A ordem importa aqui)
 app.MapRazorPages();
+
+// Isto permite que o ASP.NET use os atributos [HttpGet("...")] que colocamos nos Controllers
+app.MapControllers();
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

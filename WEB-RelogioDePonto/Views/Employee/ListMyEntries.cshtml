@@ -1,4 +1,6 @@
-﻿@{
+﻿@model IEnumerable<WEB_RelogioDePonto.Models.TimeClockEntry>
+
+@{
     ViewData["Title"] = "O Meu Histórico";
 }
 
@@ -14,22 +16,70 @@
         <div class="card-body">
             <table class="table table-hover">
                 <thead class="table-light">
-                    <tr>
-                        <th>Data</th>
-                        <th>Hora</th>
-                        <th>Tipo</th>
-                        <th>Localização</th>
+                        <tr>
+                            <th>Data</th>
+                            <th>Hora</th>
+                            <th>Tipo</th>
+                            <th>Localização</th>
                         <th>Estado</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <td colspan="5" class="text-center py-5 text-muted">
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            foreach (var entry in Model)
+                            {
+                                <tr>
+                                    <td class="fw-bold">@entry.EntryDateTime.ToString("dd/MM/yyyy")</td>
+                                    <td>@entry.EntryDateTime.ToString("HH:mm")</td>
+                                    <td>
+                                        @* Badge colorida por tipo de entrada *@
+                                        @switch (entry.EntryType)
+                                        {
+                                            case EntryType.ClockIn:
+                                                <span class="badge bg-success">Entrada</span>
+                                                break;
+                                            case EntryType.ClockOut:
+                                                <span class="badge bg-danger">Saída</span>
+                                                break;
+                                            case EntryType.StartBreak:
+                                                <span class="badge bg-warning text-dark">Início Pausa</span>
+                                                break;
+                                            case EntryType.EndBreak:
+                                                <span class="badge bg-info text-dark">Fim Pausa</span>
+                                                break;
+                                        }
+                                    </td>
+                                    <td>
+                                        <small class="text-muted">
+                                            <i class="fas fa-map-marker-alt me-1"></i>
+                                            @(entry.WorkLocation?.Name ?? "Localização Desconhecida")
+                                        </small>
+                                    </td>
+                                    <td>
+                                        @if (entry.IsLocationValid)
+                                        {
+                                            <i class="fas fa-check-circle text-success" title="Dentro do Raio Permitido"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="fas fa-exclamation-triangle text-danger" title="Fora do Raio Permitido"></i>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center py-5 text-muted">
                             <i class="fas fa-info-circle me-1"></i> Ainda não existem registos de ponto na sua conta.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>

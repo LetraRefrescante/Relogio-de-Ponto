@@ -11,6 +11,7 @@
     <title>@ViewData["Title"] - WEB_RelogioDePonto</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
     <link rel="stylesheet" href="~/WEB_RelogioDePonto.styles.css" asp-append-version="true" />
 </head>
 <body>
@@ -29,20 +30,55 @@
                         </li>
                         @if (SignInManager.IsSignedIn(User) && User.IsInRole("Admin"))
                         {
+                            @* ÁREA PESSOAL - Visível para todos *@
                             <li class="nav-item">
                                 <a class="nav-link text-dark fw-bold" asp-area="" asp-controller="Admin" asp-action="Index">Painel de Controlo</a>
                             </li>
-                        }
-                        <li class="nav-item">
+
+                            @* PAINEL DE CONTROLO - Apenas para Admin *@
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-danger fw-bold" asp-controller="Admin" asp-action="Index">
+                                        <i class="fas fa-cogs"></i> Painel de Controlo
+                                    </a>
+                                </li>
+                            }
+                            
+                            @* Se o Manager não for Admin, ele ainda precisa de ver os Colaboradores direto no menu?
+                               Se quiseres que o Manager também use o Painel, terias de ajustar o AdminController para aceitar Managers.
+                               Por agora, mantenho o acesso do Manager aqui para ele não ficar sem navegação. *@
+                            @if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+                            {
+                                <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+                                </li>
+                            }
+                        }
                     </ul>
                     <partial name="_LoginPartial" />
                 </div>
             </div>
         </nav>
     </header>
+    
     <div class="container">
+        @* Feedback do sistema *@
+        @if (TempData["Success"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="fas fa-check-circle me-2"></i> @TempData["Success"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["Error"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="fas fa-exclamation-triangle me-2"></i> @TempData["Error"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
         <main role="main" class="pb-3">
             @RenderBody()
         </main>
@@ -53,6 +89,7 @@
             &copy; 2026 - WEB_RelogioDePonto - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

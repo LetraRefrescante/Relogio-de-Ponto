@@ -54,7 +54,12 @@
                                             </label>
                                         </div>
                                         <small class="text-muted">Se desativar, o colaborador não poderá registar ponto.</small>
-                                    </div>
+                            </div>
+
+                            <div class="col-md-12 mb-3">
+                                <div class="form-check form-switch p-3 bg-light rounded border">
+                                    <input asp-for="IsActive" class="form-check-input ms-1 me-2" type="checkbox" role="switch" id="activeSw">
+                                    <label class="form-check-label fw-bold" for="activeSw">Utilizador Ativo</label>
                                 </div>
                             </div>
                         </div>

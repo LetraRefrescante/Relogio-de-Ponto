@@ -11,6 +11,7 @@ namespace WEB_RelogioDePonto.Controllers
     public class OrganizationsController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private const string ViewBase = "~/Views/Admin/Organizations/";
 
         public OrganizationsController(ApplicationDbContext context)
         {
@@ -86,13 +87,42 @@ namespace WEB_RelogioDePonto.Controllers
                 var org = await _context.Organizations.FindAsync(model.Id);
                 if (org == null) return NotFound();
 
+                // Atualizamos apenas os campos permitidos pelo ViewModel
                 org.Name = model.Name;
                 org.TaxNumber = model.TaxNumber;
                 org.Address = model.Address;
                 org.IsActive = model.IsActive;
 
-                _context.Update(org);
-                await _context.SaveChangesAsync();
+                try
+                {
+                    _context.Update(org);
+                    await _context.SaveChangesAsync();
+                    TempData["Success"] = "Atualizada com sucesso!";
+                    return RedirectToAction(nameof(ListOrganization));
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    ModelState.AddModelError("", "Erro de concorrência ao salvar. Tente novamente.");
+                }
+            }
+            return View($"{ViewBase}EditOrganization.cshtml", model);
+        }
+
+        // --- DELETE ---
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteOrganization(int id)
+        {
+            var org = await _context.Organizations.FindAsync(id);
+            if (org == null) return NotFound();
+
+            bool hasEmployees = await _context.Employees.AnyAsync(e => e.OrganizationId == id);
+
+            if (hasEmployees)
+            {
+                TempData["Error"] = $"Não é possível remover '{org.Name}' porque existem colaboradores associados.";
+                return RedirectToAction(nameof(EditOrganization), new { id = id });
+            }
 
                 TempData["Success"] = "Organização atualizada!";
                 return RedirectToAction(nameof(ListOrganizations));

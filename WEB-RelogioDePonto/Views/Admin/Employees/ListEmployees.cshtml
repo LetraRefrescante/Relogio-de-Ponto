@@ -49,7 +49,6 @@
                     {
                         @foreach (var emp in Model)
                         {
-                            // Vamos buscar a lista de TODAS as roles deste utilizador
                             var userRoles = emp.User != null ? await UserManager.GetRolesAsync(emp.User) : new List<string>();
                             var isTargetAdmin = userRoles.Contains("Admin");
 

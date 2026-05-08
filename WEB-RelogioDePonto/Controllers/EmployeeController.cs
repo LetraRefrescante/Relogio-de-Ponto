@@ -30,6 +30,7 @@ namespace WEB_RelogioDePonto.Controllers
             if (string.IsNullOrEmpty(userId)) return null;
 
             var employee = await _context.Employees
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.UserId == userId);
 

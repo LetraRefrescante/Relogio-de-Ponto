@@ -28,7 +28,7 @@
                     <tr>
                         <th style="width: 8%">Nº</th>
                         <th style="width: 22%">Nome</th>
-                        <th style="width: 15%">Acesso</th> @* NOVA COLUNA AQUI *@
+                        <th style="width: 15%">Acesso</th>
                         <th style="width: 15%">Departamento</th>
                         <th style="width: 12%">Organização</th>
                         <th style="width: 10%">Registado em</th>
@@ -54,11 +54,9 @@
 
                             <tr class="@(isTargetAdmin ? "table-light" : "")">
                                 <td class="fw-bold text-primary">@emp.EmployeeNumber</td>
-                                
-                                @* Nome Limpo *@
                                 <td class="fw-medium">@emp.FullName</td>
                                 
-                                @* NOVA COLUNA DE ROLES *@
+                                @* ROLES *@
                                 <td>
                                     @if (userRoles.Any())
                                     {

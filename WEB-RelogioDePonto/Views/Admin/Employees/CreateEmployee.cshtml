@@ -13,7 +13,6 @@
                 </div>
                 <div class="card-body p-4">
                     <form asp-controller="Employee" asp-action="CreateEmployee" method="post">
-                        @* Sumário de validação para erros do Identity (ex: password fraca) *@
                         <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3 py-2 small"></div>
 
                         <div class="row">
@@ -23,24 +22,20 @@
 
                                 @if (User.IsInRole("Admin"))
                                 {
-                                    @* Administrador: Seleciona qualquer empresa registrada *@
                                     <select asp-for="OrganizationId" asp-items="Model.Organizations" class="form-select border-primary shadow-sm">
                                         <option value="">-- SELECIONE UMA ORGANIZAÇÃO --</option>
                                     </select>
                                 }
                                 else
                                 {
-                                    @* Manager: Vê apenas a sua empresa *@
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-muted"><i class="fas fa-building"></i></span>
                                         @{
-                                            // Pegamos o texto com segurança
                                             var orgName = Model.Organizations?.FirstOrDefault()?.Text ?? "Organização não encontrada";
                                         }
                                         <input type="text" class="form-control bg-light" value="@orgName" readonly />
                                     </div>
-        
-                                    @* Enviamos o ID que já veio preenchido do Controller *@
+
                                     <input type="hidden" asp-for="OrganizationId" />
                                     <small class="text-info">
                                         <i class="fas fa-info-circle me-1"></i>
@@ -83,22 +78,19 @@
                                 <span asp-validation-for="Department" class="text-danger small"></span>
                             </div>
 
-                            @* LOGICA DE ROLES (SEGURANÇA) *@
+                            @* ROLES *@
                             <div class="col-md-12 mb-3">
                                 <label asp-for="SelectedRole" class="form-label fw-bold">Nível de Acesso (Função)</label>
                                 @if (User.IsInRole("Admin"))
                                 {
-                                    @* Admin escolhe entre as roles disponíveis *@
                                     <select asp-for="SelectedRole" asp-items="Model.Roles" class="form-select border-primary"></select>
                                 }
                                 else
                                 {
-                                    @* Manager não pode escolher, fica bloqueado em Employee *@
                                     <div class="input-group">
                                         <input type="text" class="form-control bg-light" value="Colaborador (Employee)" readonly />
                                         <span class="input-group-text bg-light text-muted"><i class="fas fa-user-lock"></i></span>
                                     </div>
-                                    @* Importante: o valor enviado no POST será sempre Employee para Managers *@
                                     <input type="hidden" asp-for="SelectedRole" value="Employee" />
                                 }
                                 <span asp-validation-for="SelectedRole" class="text-danger small"></span>

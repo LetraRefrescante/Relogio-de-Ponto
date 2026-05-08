@@ -7,7 +7,7 @@ using WEB_RelogioDePonto.Models;
 
 namespace WEB_RelogioDePonto.Controllers
 {
-    [Authorize] // Garante que apenas utilizadores autenticados acedem
+    [Authorize] // Apenas utilizadores autenticados acedem
     public class SelfServiceController : Controller
     {
         private readonly ApplicationDbContext _context;
@@ -19,8 +19,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // --- DASHBOARD PRINCIPAL (Ecrã de Picagem) ---
-        // GET: /SelfService/Index
+        // DASHBOARD PRINCIPAL (Ecrã de Picagem)
         public async Task<IActionResult> Index()
         {
             var userId = _userManager.GetUserId(User);
@@ -40,8 +39,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View(myData);
         }
 
-        // --- HISTÓRICO DE PICAGENS ---
-        // GET: /SelfService/MyTimeClock
+        // HISTÓRICO DE PICAGENS
         public async Task<IActionResult> MyTimeClock()
         {
             var userId = _userManager.GetUserId(User);
@@ -57,7 +55,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View(entries);
         }
 
-        // --- ACÇÕES DE REGISTO (POST) ---
+        // ACÇÕES DE REGISTO (POST)
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -73,13 +71,11 @@ namespace WEB_RelogioDePonto.Controllers
             return await RegisterEntry(EntryType.ClockOut, "Saída registada com sucesso!");
         }
 
-        // --- MÉTODO AUXILIAR PRIVADO ---
-        // Evita repetição de código para entrada e saída
+        // MÉTODO AUXILIAR
         private async Task<IActionResult> RegisterEntry(EntryType type, string successMessage)
         {
             var userId = _userManager.GetUserId(User);
 
-            // Procuramos o colaborador associado ao IdentityUser logado
             var employee = await _context.Employees
                 .FirstOrDefaultAsync(e => e.UserId == userId);
 
@@ -95,13 +91,12 @@ namespace WEB_RelogioDePonto.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Criamos o novo registo de ponto
             var entry = new TimeClockEntry
             {
                 EmployeeId = employee.Id,
                 EntryDateTime = DateTime.Now,
                 EntryType = type,
-                IsLocationValid = true, // Por defeito aceitamos, no futuro podes validar GPS aqui
+                IsLocationValid = true, // <--------- VALIDAR A LOCALIZAÇÃO REAL AQUI
                 CreatedAt = DateTime.Now
             };
 

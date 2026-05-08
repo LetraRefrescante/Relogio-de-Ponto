@@ -1,5 +1,5 @@
 ﻿@model IEnumerable<WEB_RelogioDePonto.Models.TimeClockEntry>
-@using WEB_RelogioDePonto.Models @* CRUCIAL: Para o switch reconhecer o EntryType *@
+@using WEB_RelogioDePonto.Models
 
 @{
     ViewData["Title"] = "O Meu Histórico";
@@ -8,7 +8,6 @@
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2><i class="fas fa-list me-2 text-primary"></i>O Meu Histórico de Registos</h2>
-        @* Ajuste: explicitamos o Controller para evitar erros de rota *@
         <a asp-controller="SelfService" asp-action="Index" class="btn btn-outline-secondary shadow-sm">
             <i class="fas fa-arrow-left me-1"></i> Voltar ao Painel
         </a>
@@ -16,7 +15,6 @@
 
     <div class="card shadow-sm border-0 rounded-3">
         <div class="card-body p-0">
-            @* p-0 faz a tabela encostar nas bordas do card, estilo moderno *@
             <div class="table-responsive">
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-dark">

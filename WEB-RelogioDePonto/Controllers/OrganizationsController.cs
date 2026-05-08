@@ -20,7 +20,7 @@ namespace WEB_RelogioDePonto.Controllers
 
         public IActionResult Index() => RedirectToAction(nameof(ListOrganizations));
 
-        // --- LISTAGEM ---
+        // LISTAGEM
         [HttpGet]
         public async Task<IActionResult> ListOrganizations()
         {
@@ -30,13 +30,14 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}ListOrganizations.cshtml", orgs);
         }
 
-        // --- CRIAR ---
+        // CRIAR (GET)
         [HttpGet]
         public IActionResult CreateOrganization()
         {
             return View($"{ViewPath}CreateOrganization.cshtml", new OrganizationViewModel());
         }
 
+        // CRIAR (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateOrganization(OrganizationViewModel model)
@@ -60,7 +61,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListOrganizations));
         }
 
-        // --- EDITAR ---
+        // EDITAR (GET)
         [HttpGet]
         public async Task<IActionResult> EditOrganization(int id)
         {
@@ -74,12 +75,12 @@ namespace WEB_RelogioDePonto.Controllers
                 TaxNumber = org.TaxNumber,
                 Address = org.Address,
                 IsActive = org.IsActive
-                // CreatedAt não costuma ser editável, mantemos na base de dados
             };
 
             return View($"{ViewPath}EditOrganization.cshtml", model);
         }
 
+        // EDITAR (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditOrganization(OrganizationViewModel model)
@@ -109,7 +110,7 @@ namespace WEB_RelogioDePonto.Controllers
             }
         }
 
-        // --- ELIMINAR ---
+        // ELIMINAR 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteOrganization(int id)
@@ -117,7 +118,6 @@ namespace WEB_RelogioDePonto.Controllers
             var org = await _context.Organizations.FindAsync(id);
             if (org == null) return NotFound();
 
-            // Verifica se existem funcionários antes de apagar
             bool hasEmployees = await _context.Employees.AnyAsync(e => e.OrganizationId == id);
 
             if (hasEmployees)

@@ -16,11 +16,9 @@ namespace WEB_RelogioDePonto.Data
         {
             var user = httpContextAccessor.HttpContext?.User;
 
-            // Tenta obter a OrganizationId da Claim do utilizador logado
             var orgClaim = user?.FindFirst("OrganizationId")?.Value;
             int.TryParse(orgClaim, out _userOrganizationId);
 
-            // Verifica se o utilizador é Administrador
             _isAdmin = user?.Identity?.IsAuthenticated == true && user.IsInRole("Admin");
         }
 
@@ -28,14 +26,13 @@ namespace WEB_RelogioDePonto.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // --- FILTROS GLOBAIS (Isolamento de Dados por Organização) ---
-            // Se for Admin, vê tudo. Se não, vê apenas o que pertence à sua OrganizationId.
+            // FILTROS GLOBAIS
             modelBuilder.Entity<Employee>().HasQueryFilter(e => _isAdmin || e.OrganizationId == _userOrganizationId);
             modelBuilder.Entity<WorkLocation>().HasQueryFilter(w => _isAdmin || w.OrganizationId == _userOrganizationId);
             modelBuilder.Entity<TimeClockEntry>().HasQueryFilter(t => _isAdmin || t.OrganizationId == _userOrganizationId);
             modelBuilder.Entity<EmployeeWorkLocation>().HasQueryFilter(ew => _isAdmin || ew.OrganizationId == _userOrganizationId);
 
-            // --- CONFIGURAÇÕES DE RELACIONAMENTOS (Prevenção de Cascade Delete) ---
+            // CONFIGURAÇÕES DE RELACIONAMENTOS
 
             modelBuilder.Entity<Employee>(entity => {
                 entity.HasOne(e => e.Organization)

@@ -22,7 +22,7 @@ namespace WEB_RelogioDePonto.Controllers
             _context = context;
         }
 
-        // --- MÉTODOS AUXILIARES ---
+        // MÉTODOS AUXILIARES
 
         private async Task<int?> GetLoggedUserOrganizationId()
         {
@@ -67,7 +67,7 @@ namespace WEB_RelogioDePonto.Controllers
             return list;
         }
 
-        // --- ACÇÕES ---
+        // AÇÕES
 
         public async Task<IActionResult> ListEmployees()
         {
@@ -93,8 +93,6 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var orgId = await GetLoggedUserOrganizationId();
 
-            // Se orgId for null aqui, significa que o utilizador logado 
-            // (Admin ou Manager) não tem uma ficha na tabela Employees.
             if (orgId == null && !User.IsInRole("Admin"))
             {
                 TempData["Error"] = "A sua conta não está vinculada a nenhuma organização.";
@@ -134,16 +132,14 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (ModelState.IsValid)
             {
-                // 1. Criar o Utilizador de Autenticação (Identity)
+                // Criar o Utilizador de Autenticação
                 var user = new IdentityUser { UserName = model.Email, Email = model.Email, EmailConfirmed = true };
                 var result = await _userManager.CreateAsync(user, model.Password);
 
                 if (result.Succeeded)
                 {
-                    // 2. Atribuir a Role
                     await _userManager.AddToRoleAsync(user, model.SelectedRole ?? "Employee");
 
-                    // 3. Criar o Perfil de Employee (Tabela de Negócio)
                     var employee = new Employee
                     {
                         FullName = model.FullName,
@@ -162,12 +158,10 @@ namespace WEB_RelogioDePonto.Controllers
                     return RedirectToAction(nameof(ListEmployees));
                 }
 
-                // Adicionar erros do Identity (ex: password fraca) ao ModelState
                 foreach (var error in result.Errors)
                     ModelState.AddModelError(string.Empty, error.Description);
             }
 
-            // Se chegou aqui, recarrega os dados da view
             model.Organizations = await GetFilteredOrganizations(currentOrgId);
             model.Roles = GetAvailableRoles();
             return View($"{ViewBase}CreateEmployee.cshtml", model);
@@ -266,7 +260,6 @@ namespace WEB_RelogioDePonto.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteEmployee(int id)
         {
-            // 1. Procurar o Employee ignorando filtros (essencial para o Admin limpar tudo)
             var employee = await _context.Employees
                 .IgnoreQueryFilters()
                 .Include(e => e.User)
@@ -279,30 +272,23 @@ namespace WEB_RelogioDePonto.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                // 2. Limpar Histórico de Ponto
                 var timeEntries = await _context.TimeClockEntries
-                    .IgnoreQueryFilters() // Ignora o filtro que causa o erro de coluna
+                    .IgnoreQueryFilters()
                     .Where(t => t.EmployeeId == id)
                     .ToListAsync();
                 _context.TimeClockEntries.RemoveRange(timeEntries);
 
-                // 3. Limpar Alocações de Locais de Trabalho
                 var workLocs = await _context.EmployeeWorkLocations
                     .IgnoreQueryFilters()
                     .Where(w => w.EmployeeId == id)
                     .ToListAsync();
                 _context.EmployeeWorkLocations.RemoveRange(workLocs);
 
-                // 4. Remover o Employee
                 _context.Employees.Remove(employee);
-
-                // Guardar mudanças no BD para libertar a Foreign Key do AspNetUser
                 await _context.SaveChangesAsync();
 
-                // 5. Remover o Login (IdentityUser)
                 if (user != null)
                 {
-                    // Impede que o Admin se apague a si próprio
                     if (user.Id == _userManager.GetUserId(User))
                     {
                         throw new Exception("Operação cancelada: Não pode apagar a sua própria conta de utilizador.");
@@ -321,7 +307,6 @@ namespace WEB_RelogioDePonto.Controllers
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                // Se houver erro de coluna, o ex.Message dirá qual é
                 TempData["Error"] = "Erro fatal: " + ex.Message;
             }
 

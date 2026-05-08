@@ -7,26 +7,27 @@ namespace WEB_RelogioDePonto.ViewModels
     {
         [Required(ErrorMessage = "O Email é obrigatório")]
         [EmailAddress]
-        public string Email { get; set; }
+        public string Email { get; set; } = string.Empty;
 
-        [Required]
+        [Required(ErrorMessage = "A password é obrigatória")]
         [DataType(DataType.Password)]
-        public string Password { get; set; }
+        public string Password { get; set; } = string.Empty;
 
-        [Required]
-        public string FullName { get; set; }
+        [Required(ErrorMessage = "O nome é obrigatório")]
+        public string FullName { get; set; } = string.Empty;
 
-        [Required]
-        public string EmployeeNumber { get; set; }
+        [Required(ErrorMessage = "O número mecanográfico é obrigatório")]
+        [Display(Name = "Número Mecanográfico")]
+        public string EmployeeNumber { get; set; } = string.Empty;
 
-        public string Department { get; set; }
+        [Required(ErrorMessage = "O departamento é obrigatório")]
+        public string Department { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "Selecione uma organização")]
         [Display(Name = "Organização")]
         public int OrganizationId { get; set; }
         public List<SelectListItem>? Organizations { get; set; }
 
-        // Novo campo para a Role
         public string SelectedRole { get; set; } = "Employee";
         public List<SelectListItem>? Roles { get; set; }
     }

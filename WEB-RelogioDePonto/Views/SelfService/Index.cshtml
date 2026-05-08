@@ -1,0 +1,58 @@
+﻿@model WEB_RelogioDePonto.Models.Employee
+
+@{
+    ViewData["Title"] = "Registo de Ponto";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 text-center">
+            <div class="card shadow border-0">
+                <div class="card-body p-5">
+                    <h2 class="fw-bold mb-2">Olá, @Model.FullName!</h2>
+                    <p class="text-muted mb-4">Empresa: <strong>@Model.Organization?.Name</strong></p>
+                    
+                    @* Relógio em Tempo Real (Opcional, mas dá um toque profissional) *@
+                    <div id="clock" class="h4 fw-bold text-primary mb-4"></div>
+
+                    <div class="d-grid gap-3">
+                        @* FORMULÁRIO DE ENTRADA *@
+                        <form asp-controller="SelfService" asp-action="ClockIn" method="post">
+                            <button type="submit" class="btn btn-success btn-lg py-3 shadow-sm w-100">
+                                <i class="fas fa-sign-in-alt me-2"></i> Registar Entrada (Clock-In)
+                            </button>
+                        </form>
+                        
+                        @* FORMULÁRIO DE SAÍDA *@
+                        <form asp-controller="SelfService" asp-action="ClockOut" method="post">
+                            <button type="submit" class="btn btn-danger btn-lg py-3 shadow-sm w-100">
+                                <i class="fas fa-sign-out-alt me-2"></i> Registar Saída (Clock-Out)
+                            </button>
+                        </form>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <a asp-controller="SelfService" asp-action="MyTimeClock" class="btn btn-outline-primary w-100">
+                        <i class="fas fa-history me-2"></i> Ver o Meu Histórico
+                    </a>
+                </div>
+            </div>
+            <p class="mt-4 text-muted small">
+                <i class="fas fa-map-marker-alt text-danger"></i> A sua localização e fuso horário serão capturados automaticamente.
+            </p>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Atualiza o relógio no ecrã a cada segundo
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+    </script>
+}

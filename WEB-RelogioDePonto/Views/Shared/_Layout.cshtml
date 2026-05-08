@@ -1,5 +1,4 @@
 ﻿@using Microsoft.AspNetCore.Identity
-@* Injetamos os managers para conseguir verificar se o user é Admin *@
 @inject SignInManager<IdentityUser> SignInManager
 @inject UserManager<IdentityUser> UserManager
 
@@ -18,7 +17,9 @@
     <header>
         <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">WEB_RelogioDePonto</a>
+                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">
+                    <i class="fas fa-clock me-1"></i> WEB_RelogioDePonto
+                </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Toggle navigation">
                     <span class="navbar-toggler-icon"></span>
@@ -26,32 +27,35 @@
                 <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link text-dark" asp-controller="Home" asp-action="Index">Home</a>
                         </li>
-                        @if (SignInManager.IsSignedIn(User) && User.IsInRole("Admin"))
+
+                        @if (SignInManager.IsSignedIn(User))
                         {
-                            @* ÁREA PESSOAL - Visível para todos *@
+                            @* ÁREA DE COLABORADOR - Todos os logados veem *@
                             <li class="nav-item">
-                                <a class="nav-link text-dark fw-bold" asp-area="" asp-controller="Admin" asp-action="Index">Painel de Controlo</a>
+                                <a class="nav-link text-dark" asp-controller="SelfService" asp-action="MyTimeClock">
+                                    <i class="fas fa-history"></i> O Meu Ponto
+                                </a>
                             </li>
 
-                            @* PAINEL DE CONTROLO - Apenas para Admin *@
-                            @if (User.IsInRole("Admin"))
+                            @* ÁREA DE GESTÃO - Visível para Admin e Manager *@
+                            @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link text-danger fw-bold" asp-controller="Admin" asp-action="Index">
-                                        <i class="fas fa-cogs"></i> Painel de Controlo
+                                    <a class="nav-link text-primary fw-bold" asp-controller="Employee" asp-action="ListEmployees">
+                                        <i class="fas fa-users"></i> Colaboradores
                                     </a>
                                 </li>
                             }
-                            
-                            @* Se o Manager não for Admin, ele ainda precisa de ver os Colaboradores direto no menu?
-                               Se quiseres que o Manager também use o Painel, terias de ajustar o AdminController para aceitar Managers.
-                               Por agora, mantenho o acesso do Manager aqui para ele não ficar sem navegação. *@
-                            @if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+
+                            @* ÁREA DE ADMINISTRAÇÃO TOTAL - Apenas para Admin *@
+                            @if (User.IsInRole("Admin"))
                             {
                                 <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+                                    <a class="nav-link text-danger fw-bold" asp-controller="Organizations" asp-action="ListOrganizations">
+                                        <i class="fas fa-building"></i> Empresas
+                                    </a>
                                 </li>
                             }
                         }
@@ -63,17 +67,17 @@
     </header>
     
     <div class="container">
-        @* Feedback do sistema *@
+        @* Feedback do sistema (Alertas) *@
         @if (TempData["Success"] != null)
         {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
                 <i class="fas fa-check-circle me-2"></i> @TempData["Success"]
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
         }
         @if (TempData["Error"] != null)
         {
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
                 <i class="fas fa-exclamation-triangle me-2"></i> @TempData["Error"]
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
             </div>
@@ -84,9 +88,9 @@
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
+    <footer class="border-top footer text-muted bg-light">
         <div class="container">
-            &copy; 2026 - WEB_RelogioDePonto - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+            &copy; 2026 - WEB_RelogioDePonto - <a asp-controller="Home" asp-action="Privacy">Privacidade</a>
         </div>
     </footer>
 

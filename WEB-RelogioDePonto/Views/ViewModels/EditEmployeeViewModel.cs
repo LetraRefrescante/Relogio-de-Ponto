@@ -25,7 +25,11 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Conta Ativa?")]
         public bool IsActive { get; set; }
 
-        // Para preencher o dropdown na View
+        [Required(ErrorMessage = "Selecione o nível de acesso.")]
+        [Display(Name = "Nível de Acesso")]
+        public string SelectedRole { get; set; } = string.Empty;
+
         public IEnumerable<SelectListItem>? Organizations { get; set; }
+        public IEnumerable<SelectListItem>? Roles { get; set; }
     }
 }

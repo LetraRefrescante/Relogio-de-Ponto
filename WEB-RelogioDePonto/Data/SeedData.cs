@@ -1,6 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using WEB_RelogioDePonto.Data;
 
 namespace WEB_RelogioDePonto.Data
 {

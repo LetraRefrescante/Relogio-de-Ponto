@@ -1,4 +1,5 @@
 ﻿@model IEnumerable<WEB_RelogioDePonto.Models.TimeClockEntry>
+@using WEB_RelogioDePonto.Models @* CRUCIAL: Para o switch reconhecer o EntryType *@
 
 @{
     ViewData["Title"] = "O Meu Histórico";
@@ -6,22 +7,25 @@
 
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="fas fa-list me-2"></i>O Meu Histórico de Registos</h2>
-        <a asp-action="Index" class="btn btn-secondary">
-            <i class="fas fa-arrow-left me-1"></i> Voltar
+        <h2><i class="fas fa-list me-2 text-primary"></i>O Meu Histórico de Registos</h2>
+        @* Ajuste: explicitamos o Controller para evitar erros de rota *@
+        <a asp-controller="SelfService" asp-action="Index" class="btn btn-outline-secondary shadow-sm">
+            <i class="fas fa-arrow-left me-1"></i> Voltar ao Painel
         </a>
     </div>
 
-    <div class="card shadow-sm border-0">
-        <div class="card-body">
-            <table class="table table-hover">
-                <thead class="table-light">
+    <div class="card shadow-sm border-0 rounded-3">
+        <div class="card-body p-0">
+            @* p-0 faz a tabela encostar nas bordas do card, estilo moderno *@
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-dark">
                         <tr>
-                            <th>Data</th>
+                            <th class="ps-4">Data</th>
                             <th>Hora</th>
                             <th>Tipo</th>
                             <th>Localização</th>
-                        <th>Estado</th>
+                            <th class="text-center">Estado</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -30,40 +34,42 @@
                             foreach (var entry in Model)
                             {
                                 <tr>
-                                    <td class="fw-bold">@entry.EntryDateTime.ToString("dd/MM/yyyy")</td>
+                                    <td class="ps-4 fw-bold">@entry.EntryDateTime.ToString("dd/MM/yyyy")</td>
                                     <td>@entry.EntryDateTime.ToString("HH:mm")</td>
                                     <td>
-                                        @* Badge colorida por tipo de entrada *@
                                         @switch (entry.EntryType)
                                         {
                                             case EntryType.ClockIn:
-                                                <span class="badge bg-success">Entrada</span>
+                                                <span class="badge bg-success rounded-pill px-3">Entrada</span>
                                                 break;
                                             case EntryType.ClockOut:
-                                                <span class="badge bg-danger">Saída</span>
+                                                <span class="badge bg-danger rounded-pill px-3">Saída</span>
                                                 break;
                                             case EntryType.StartBreak:
-                                                <span class="badge bg-warning text-dark">Início Pausa</span>
+                                                <span class="badge bg-warning text-dark rounded-pill px-3">Início Pausa</span>
                                                 break;
                                             case EntryType.EndBreak:
-                                                <span class="badge bg-info text-dark">Fim Pausa</span>
+                                                <span class="badge bg-info text-dark rounded-pill px-3">Fim Pausa</span>
+                                                break;
+                                            default:
+                                                <span class="badge bg-secondary">Outro</span>
                                                 break;
                                         }
                                     </td>
                                     <td>
                                         <small class="text-muted">
-                                            <i class="fas fa-map-marker-alt me-1"></i>
-                                            @(entry.WorkLocation?.Name ?? "Localização Desconhecida")
+                                            <i class="fas fa-map-marker-alt me-1 text-danger"></i>
+                                            @(entry.WorkLocation?.Name ?? "Remoto / Externo")
                                         </small>
                                     </td>
-                                    <td>
+                                    <td class="text-center">
                                         @if (entry.IsLocationValid)
                                         {
-                                            <i class="fas fa-check-circle text-success" title="Dentro do Raio Permitido"></i>
+                                            <i class="fas fa-check-circle text-success fs-5" title="Localização Validada"></i>
                                         }
                                         else
                                         {
-                                            <i class="fas fa-exclamation-triangle text-danger" title="Fora do Raio Permitido"></i>
+                                            <i class="fas fa-exclamation-triangle text-warning fs-5" title="Fora do Raio Permitido"></i>
                                         }
                                     </td>
                                 </tr>
@@ -73,7 +79,8 @@
                         {
                             <tr>
                                 <td colspan="5" class="text-center py-5 text-muted">
-                            <i class="fas fa-info-circle me-1"></i> Ainda não existem registos de ponto na sua conta.
+                                    <div class="mb-2"><i class="fas fa-history fa-3x opacity-25"></i></div>
+                                    <p class="mb-0">Ainda não existem registos de ponto na sua conta.</p>
                                 </td>
                             </tr>
                         }

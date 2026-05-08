@@ -12,36 +12,65 @@
                     <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Registar Novo Colaborador</h5>
                 </div>
                 <div class="card-body p-4">
-                    <form asp-action="CreateEmployee" method="post">
-                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                    <form asp-controller="Employee" asp-action="CreateEmployee" method="post">
+                        @* Sumário de validação para erros do Identity (ex: password fraca) *@
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3 py-2 small"></div>
 
                         <div class="row">
+                            @* Organização *@
                             <div class="col-md-12 mb-3">
-                                <label asp-for="OrganizationId" class="form-label font-weight-bold">Empresa / Organização</label>
-                                <select asp-for="OrganizationId" asp-items="Model.Organizations" class="form-select border-primary">
-                                    <option value="">-- Selecione uma Organização Registada --</option>
-                                </select>
+                                <label asp-for="OrganizationId" class="form-label fw-bold">Empresa / Organização</label>
+
+                                @if (User.IsInRole("Admin"))
+                                {
+                                    @* Administrador: Seleciona qualquer empresa registrada *@
+                                    <select asp-for="OrganizationId" asp-items="Model.Organizations" class="form-select border-primary shadow-sm">
+                                        <option value="">-- SELECIONE UMA ORGANIZAÇÃO --</option>
+                                    </select>
+                                }
+                                else
+                                {
+                                    @* Manager: Vê apenas a sua empresa *@
+                                    <div class="input-group">
+                                        <span class="input-group-text bg-light text-muted"><i class="fas fa-building"></i></span>
+                                        @{
+                                            // Pegamos o texto com segurança
+                                            var orgName = Model.Organizations?.FirstOrDefault()?.Text ?? "Organização não encontrada";
+                                        }
+                                        <input type="text" class="form-control bg-light" value="@orgName" readonly />
+                                    </div>
+        
+                                    @* Enviamos o ID que já veio preenchido do Controller *@
+                                    <input type="hidden" asp-for="OrganizationId" />
+                                    <small class="text-info">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Novos colaboradores serão vinculados à sua empresa.
+                                    </small>
+                                }
                                 <span asp-validation-for="OrganizationId" class="text-danger small"></span>
                             </div>
 
+                            @* Nome *@
                             <div class="col-md-12 mb-3">
-                                <label asp-for="FullName" class="form-label font-weight-bold">Nome Completo</label>
+                                <label asp-for="FullName" class="form-label fw-bold">Nome Completo</label>
                                 <input asp-for="FullName" class="form-control" placeholder="Ex: João Silva" />
                                 <span asp-validation-for="FullName" class="text-danger small"></span>
                             </div>
 
+                            @* Email e Password *@
                             <div class="col-md-6 mb-3">
-                                <label asp-for="Email" class="form-label">Email de Acesso</label>
+                                <label asp-for="Email" class="form-label fw-bold">Email de Acesso</label>
                                 <input asp-for="Email" class="form-control" placeholder="email@empresa.com" />
                                 <span asp-validation-for="Email" class="text-danger small"></span>
                             </div>
                             
                             <div class="col-md-6 mb-3">
-                                <label asp-for="Password" class="form-label">Password Inicial</label>
-                                <input asp-for="Password" class="form-control" />
+                                <label asp-for="Password" class="form-label fw-bold">Password Inicial</label>
+                                <input asp-for="Password" class="form-control" type="password" placeholder="Mínimo 6 caracteres" />
                                 <span asp-validation-for="Password" class="text-danger small"></span>
                             </div>
 
+                            @* Dados Profissionais *@
                             <div class="col-md-6 mb-3">
                                 <label asp-for="EmployeeNumber" class="form-label">Nº Mecanográfico</label>
                                 <input asp-for="EmployeeNumber" class="form-control" placeholder="EMP-001" />
@@ -54,20 +83,22 @@
                                 <span asp-validation-for="Department" class="text-danger small"></span>
                             </div>
 
-                            @* --- SEÇÃO DE NÍVEL DE ACESSO (ROLE) --- *@
+                            @* LOGICA DE ROLES (SEGURANÇA) *@
                             <div class="col-md-12 mb-3">
-                                <label class="form-label font-weight-bold">Nível de Acesso (Função)</label>
+                                <label asp-for="SelectedRole" class="form-label fw-bold">Nível de Acesso (Função)</label>
                                 @if (User.IsInRole("Admin"))
                                 {
-                                    <select asp-for="SelectedRole" asp-items="Model.Roles" class="form-select"></select>
+                                    @* Admin escolhe entre as roles disponíveis *@
+                                    <select asp-for="SelectedRole" asp-items="Model.Roles" class="form-select border-primary"></select>
                                 }
                                 else
                                 {
+                                    @* Manager não pode escolher, fica bloqueado em Employee *@
                                     <div class="input-group">
                                         <input type="text" class="form-control bg-light" value="Colaborador (Employee)" readonly />
-                                        <span class="input-group-text bg-light"><i class="fas fa-user-lock"></i></span>
+                                        <span class="input-group-text bg-light text-muted"><i class="fas fa-user-lock"></i></span>
                                     </div>
-                                    @* Garantimos que o valor "Employee" é enviado mesmo que o campo seja readonly *@
+                                    @* Importante: o valor enviado no POST será sempre Employee para Managers *@
                                     <input type="hidden" asp-for="SelectedRole" value="Employee" />
                                 }
                                 <span asp-validation-for="SelectedRole" class="text-danger small"></span>
@@ -80,8 +111,8 @@
                             <a asp-action="ListEmployees" class="btn btn-outline-secondary">
                                 <i class="fas fa-arrow-left me-1"></i> Voltar à Lista
                             </a>
-                            <button type="submit" class="btn btn-primary px-4">
-                                <i class="fas fa-save me-1"></i> Guardar Colaborador
+                            <button type="submit" class="btn btn-primary px-5 fw-bold shadow-sm">
+                                <i class="fas fa-save me-1"></i> Criar Colaborador
                             </button>
                         </div>
                     </form>

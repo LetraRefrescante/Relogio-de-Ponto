@@ -4,12 +4,12 @@ using WEB_RelogioDePonto.Data;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Configurar a Base de Dados
+// 1. Configurar a Base de Dados
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
-// Configurar o Identity
+// 2. Configurar o Identity (Mantenha AddRoles para os perfis Admin/Manager funcionarem)
 builder.Services.AddDefaultIdentity<IdentityUser>(options => {
     options.SignIn.RequireConfirmedAccount = false;
     options.Password.RequireDigit = true;
@@ -22,7 +22,7 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => {
 builder.Services.AddControllersWithViews();
 builder.Services.AddRazorPages();
 
-// Configurar para onde o sistema manda o user se não estiver logado
+// 4. Configuração de Cookies (Login/Acesso Negado)
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Identity/Account/Login";
@@ -50,7 +50,7 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
-app.UseRouting();
+app.UseRouting(); // ATENÇÃO: Routing deve vir antes de Auth
 
 app.UseAuthentication();
 app.UseAuthorization();

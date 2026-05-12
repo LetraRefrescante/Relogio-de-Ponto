@@ -5,43 +5,75 @@
 <div class="container mt-5">
     <div class="text-center mb-5">
         <h2 class="display-5 fw-bold">Painel de Controlo</h2>
-        <p class="text-muted">Selecione a área que deseja gerir no sistema.</p>
+        <p class="text-muted">Selecione a área que deseja gerir.</p>
     </div>
 
     <div class="row justify-content-center g-4">
         <!-- Colaboradores -->
-        <div class="col-md-5">
-            <div class="card h-100 shadow border-0 hover-shadow" style="transition: 0.3s;">
-                <div class="card-body text-center p-5">
-                    <div class="bg-primary bg-opacity-10 p-4 rounded-circle d-inline-block mb-4">
-                        <i class="fas fa-users-cog fa-3x text-primary"></i>
+        <div class="col-lg-3 col-md-6">
+            <div class="card h-100 shadow border-0 hover-shadow">
+                <div class="card-body text-center p-4">
+                    <div class="bg-primary bg-opacity-10 p-3 rounded-circle d-inline-block mb-3">
+                        <i class="fas fa-users-cog fa-2x text-primary"></i>
                     </div>
-                    <h4 class="card-title fw-bold">Gestão de Colaboradores</h4>
-                    <p class="card-text text-muted">Criar novos perfis, editar dados existentes e gerir acessos de funcionários.</p>
-                    <a asp-action="ListEmployees" class="btn btn-primary btn-lg px-5 mt-3">Gerir Utilizadores</a>
+                    <h5 class="fw-bold">Colaboradores</h5>
+                    <p class="small text-muted">Gerir perfis e acessos de funcionários.</p>
+                    <a asp-controller="Employee" asp-action="ListEmployees" class="btn btn-primary w-100 mt-2">Gerir</a>
                 </div>
             </div>
         </div>
 
-        <!-- Organizações -->
-        <div class="col-md-5">
-            <div class="card h-100 shadow border-0 hover-shadow" style="transition: 0.3s;">
-                <div class="card-body text-center p-5">
-                    <div class="bg-success bg-opacity-10 p-4 rounded-circle d-inline-block mb-4">
-                        <i class="fas fa-building fa-3x text-success"></i>
+        <!-- Locais de Trabalho -->
+        <div class="col-lg-3 col-md-6">
+            <div class="card h-100 shadow border-0 hover-shadow">
+                <div class="card-body text-center p-4">
+                    <div class="bg-danger bg-opacity-10 p-3 rounded-circle d-inline-block mb-3">
+                        <i class="fas fa-map-marker-alt fa-2x text-danger"></i>
                     </div>
-                    <h4 class="card-title fw-bold">Gestão de Organizações</h4>
-                    <p class="card-text text-muted">Configurar novas empresas, editar NIFs e dados institucionais no SQL.</p>
-                    <a asp-controller="Organizations" asp-action="Index" class="btn btn-success btn-lg px-5 mt-3">Gerir Empresas</a>
+                    <h5 class="fw-bold">Locais de Trabalho</h5>
+                    <p class="small text-muted">Configurar estaleiros e perímetros GPS.</p>
+                    <a asp-controller="WorkLocations" asp-action="ListWorkLocations" class="btn btn-danger w-100 mt-2">Gerir</a>
                 </div>
             </div>
         </div>
+
+        <!-- NOVO: Atribuições de Locais -->
+        <div class="col-lg-3 col-md-6">
+            <div class="card h-100 shadow border-0 hover-shadow">
+                <div class="card-body text-center p-4">
+                    <div class="bg-info bg-opacity-10 p-3 rounded-circle d-inline-block mb-3">
+                        <i class="fas fa-link fa-2x text-info"></i>
+                    </div>
+                    <h5 class="fw-bold">Atribuições</h5>
+                    <p class="small text-muted">Vincular colaboradores aos locais ativos.</p>
+                    <a asp-controller="EmployeeWorkLocations" asp-action="Index" class="btn btn-info text-white w-100 mt-2">Gerir</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Organizações (Apenas Admin) -->
+        @if (User.IsInRole("Admin"))
+        {
+            <div class="col-lg-3 col-md-6">
+                <div class="card h-100 shadow border-0 hover-shadow">
+                    <div class="card-body text-center p-4">
+                        <div class="bg-success bg-opacity-10 p-3 rounded-circle d-inline-block mb-3">
+                            <i class="fas fa-building fa-2x text-success"></i>
+                        </div>
+                        <h5 class="fw-bold">Organizações</h5>
+                        <p class="small text-muted">Gerir empresas e dados fiscais.</p>
+                        <a asp-controller="Organizations" asp-action="Index" class="btn btn-success w-100 mt-2">Gerir</a>
+                    </div>
+                </div>
+            </div>
+        }
     </div>
 </div>
 
 <style>
     .hover-shadow:hover {
         transform: translateY(-5px);
-        box-shadow: 0 1rem 3rem rgba(0,0,0,.175) !important;
+        transition: 0.3s;
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
     }
 </style>

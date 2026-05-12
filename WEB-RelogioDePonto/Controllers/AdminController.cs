@@ -3,8 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace WEB_RelogioDePonto.Controllers
 {
-    // Apenas Admins entram aqui
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = "Admin,Manager")]
     public class AdminController : Controller
     {
         public IActionResult Index()

@@ -2,7 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using WEB_RelogioDePonto.Models;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity; // Adicionado para IdentityUserToken
 
 namespace WEB_RelogioDePonto.Data
 {
@@ -15,16 +15,35 @@ namespace WEB_RelogioDePonto.Data
             : base(options)
         {
             var user = httpContextAccessor.HttpContext?.User;
-
-            var orgClaim = user?.FindFirst("OrganizationId")?.Value;
-            int.TryParse(orgClaim, out _userOrganizationId);
-
             _isAdmin = user?.Identity?.IsAuthenticated == true && user.IsInRole("Admin");
+
+            if (user?.Identity?.IsAuthenticated == true && !_isAdmin)
+            {
+                var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!string.IsNullOrEmpty(userId))
+                {
+                    _userOrganizationId = this.Set<Employee>()
+                        .IgnoreQueryFilters()
+                        .AsNoTracking()
+                        .Where(e => e.UserId == userId)
+                        .Select(e => e.OrganizationId)
+                        .FirstOrDefault();
+                }
+            }
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+
+            modelBuilder.Entity<IdentityUserToken<string>>(entity => {
+                entity.Property(m => m.Name).HasMaxLength(128);
+                entity.Property(m => m.LoginProvider).HasMaxLength(128);
+            });
+            modelBuilder.Entity<IdentityUserLogin<string>>(entity => {
+                entity.Property(m => m.LoginProvider).HasMaxLength(128);
+                entity.Property(m => m.ProviderKey).HasMaxLength(128);
+            });
 
             // FILTROS GLOBAIS
             modelBuilder.Entity<Employee>().HasQueryFilter(e => _isAdmin || e.OrganizationId == _userOrganizationId);
@@ -33,64 +52,31 @@ namespace WEB_RelogioDePonto.Data
             modelBuilder.Entity<EmployeeWorkLocation>().HasQueryFilter(ew => _isAdmin || ew.OrganizationId == _userOrganizationId);
 
             // CONFIGURAÇÕES DE RELACIONAMENTOS
-
             modelBuilder.Entity<Employee>(entity => {
-                entity.HasOne(e => e.Organization)
-                      .WithMany()
-                      .HasForeignKey(e => e.OrganizationId)
-                      .OnDelete(DeleteBehavior.NoAction);
-
-                entity.HasOne(e => e.User)
-                      .WithMany()
-                      .HasForeignKey(e => e.UserId)
-                      .OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.Organization).WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<WorkLocation>(entity => {
-                entity.HasOne(e => e.Organization)
-                      .WithMany()
-                      .HasForeignKey(e => e.OrganizationId)
-                      .OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.Organization).WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<EmployeeWorkLocation>(entity => {
-                entity.HasOne(e => e.Employee)
-                      .WithMany()
-                      .HasForeignKey(e => e.EmployeeId)
-                      .OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.WorkLocation).WithMany().HasForeignKey(e => e.WorkLocationId).OnDelete(DeleteBehavior.NoAction);
 
-                entity.HasOne(e => e.WorkLocation)
-                      .WithMany()
-                      .HasForeignKey(e => e.WorkLocationId)
-                      .OnDelete(DeleteBehavior.NoAction);
-
+                // Força a propriedade OrganizationId
                 entity.Property(e => e.OrganizationId).IsRequired();
             });
 
             modelBuilder.Entity<TimeClockEntry>(entity => {
-                entity.HasOne(e => e.Organization)
-                      .WithMany()
-                      .HasForeignKey(e => e.OrganizationId)
-                      .OnDelete(DeleteBehavior.NoAction);
-
-                entity.HasOne(e => e.Employee)
-                      .WithMany()
-                      .HasForeignKey(e => e.EmployeeId)
-                      .OnDelete(DeleteBehavior.NoAction);
-
-                entity.HasOne(e => e.WorkLocation)
-                      .WithMany()
-                      .HasForeignKey(e => e.WorkLocationId)
-                      .OnDelete(DeleteBehavior.NoAction);
-
-                entity.HasOne(e => e.CreatedByUser)
-                      .WithMany()
-                      .HasForeignKey(e => e.CreatedByUserId)
-                      .OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.Organization).WithMany().HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.WorkLocation).WithMany().HasForeignKey(e => e.WorkLocationId).OnDelete(DeleteBehavior.NoAction);
+                entity.HasOne(e => e.CreatedByUser).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
             });
         }
 
-        // Tabelas do Sistema
         public DbSet<Organization> Organizations { get; set; }
         public DbSet<Employee> Employees { get; set; }
         public DbSet<WorkLocation> WorkLocations { get; set; }

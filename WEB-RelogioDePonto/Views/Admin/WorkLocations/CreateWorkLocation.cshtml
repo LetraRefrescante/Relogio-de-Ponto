@@ -1,0 +1,52 @@
+﻿@model WEB_RelogioDePonto.ViewModels.WorkLocationViewModel
+
+<div class="container mt-4">
+    <div class="card shadow border-0 col-md-8 mx-auto">
+        <div class="card-header bg-danger text-white">
+            <h5 class="mb-0">Novo Local de Trabalho</h5>
+        </div>
+        <div class="card-body">
+            <form asp-action="CreateWorkLocation">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="Name" class="form-label"></label>
+                        <input asp-for="Name" class="form-control" />
+                        <span asp-validation-for="Name" class="text-danger"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="LocationType" class="form-label"></label>
+                        <select asp-for="LocationType" asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.LocationType>()" class="form-select"></select>
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label asp-for="Address" class="form-label"></label>
+                    <input asp-for="Address" class="form-control" />
+                    <span asp-validation-for="Address" class="text-danger"></span>
+                </div>
+
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label asp-for="OrganizationId" class="form-label"></label>
+                        <select asp-for="OrganizationId" asp-items="Model.Organizations" class="form-select"></select>
+                    </div>
+                    <div class="col-md-6">
+                        <label asp-for="AllowedRadiusMeters" class="form-label"></label>
+                        <input asp-for="AllowedRadiusMeters" class="form-control" type="number" />
+                    </div>
+                </div>
+
+                <div class="form-check mb-3">
+                    <input asp-for="IsActive" class="form-check-input" type="checkbox" />
+                    <label asp-for="IsActive" class="form-check-label">Local Ativo</label>
+                </div>
+
+                <hr />
+                <div class="d-flex justify-content-between">
+                    <a asp-action="ListWorkLocations" class="btn btn-secondary">Voltar</a>
+                    <button type="submit" class="btn btn-danger px-4">Gravar Local</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

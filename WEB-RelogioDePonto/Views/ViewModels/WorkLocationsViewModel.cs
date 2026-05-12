@@ -1,0 +1,41 @@
+﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using WEB_RelogioDePonto.Models;
+
+namespace WEB_RelogioDePonto.ViewModels
+{
+    public class WorkLocationViewModel
+    {
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "A organização é obrigatória.")]
+        [Display(Name = "Organização")]
+        public int OrganizationId { get; set; }
+
+        [Required(ErrorMessage = "O nome do local é obrigatório.")]
+        [Display(Name = "Nome do Local")]
+        public string Name { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "O tipo de local é obrigatório.")]
+        [Display(Name = "Tipo de Local")]
+        public LocationType LocationType { get; set; }
+
+        [Required(ErrorMessage = "O endereço é obrigatório.")]
+        [Display(Name = "Morada / Endereço")]
+        public string Address { get; set; } = string.Empty;
+
+        [Display(Name = "Latitude (GPS)")]
+        public double? Latitude { get; set; }
+
+        [Display(Name = "Longitude (GPS)")]
+        public double? Longitude { get; set; }
+
+        [Display(Name = "Raio Permitido (Metros)")]
+        public double AllowedRadiusMeters { get; set; } = 300;
+
+        [Display(Name = "Estado")]
+        public bool IsActive { get; set; } = true;
+
+        public IEnumerable<SelectListItem>? Organizations { get; set; }
+    }
+}

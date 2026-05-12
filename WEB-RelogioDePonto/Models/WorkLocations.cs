@@ -12,7 +12,7 @@
         public string Address { get; set; } = string.Empty;
         public double Latitude { get; set; }
         public double Longitude { get; set; }
-        public double AllowedRadiusMeters { get; set; } = 100; // Valor padrão
+        public double AllowedRadiusMeters { get; set; } = 300; // Valor padrão
         public bool IsActive { get; set; } = true;
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
     }

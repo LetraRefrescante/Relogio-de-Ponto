@@ -1,0 +1,94 @@
+﻿@model IEnumerable<WEB_RelogioDePonto.Models.WorkLocation>
+
+@{
+    ViewData["Title"] = "Locais de Trabalho";
+}
+
+<div class="container mt-4">
+    <!-- Breadcrumb para consistência de navegação -->
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Admin" asp-action="Index">Painel</a></li>
+            <li class="breadcrumb-item active">Locais de Trabalho</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-map-marker-alt me-2 text-danger"></i>Locais de Trabalho</h2>
+        <a asp-controller="WorkLocations" asp-action="CreateWorkLocation" class="btn btn-success shadow-sm">
+            <i class="fas fa-plus me-1"></i> Novo Local
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="fas fa-check-circle me-2"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm rounded">
+        <div class="table-responsive">
+            <table class="table table-hover bg-white align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 25%">Nome</th>
+                        <th style="width: 15%">Tipo</th>
+                        <th style="width: 25%">Organização / Morada</th>
+                        <th style="width: 10%">Estado</th>
+                        <th style="width: 15%">Criado em</th>
+                        <th style="width: 10%" class="text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="fas fa-info-circle me-1"></i> Nenhum local de trabalho registado.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <span class="fw-bold text-dark">@item.Name</span>
+                                </td>
+                                <td>
+                                    <span class="badge bg-light text-dark border shadow-sm">
+                                        <i class="fas fa-tag me-1 text-secondary"></i> @item.LocationType
+                                    </span>
+                                </td>
+                                <td>
+                                    <div class="fw-bold" style="font-size: 0.9rem;">@item.Organization?.Name</div>
+                                    <div class="text-muted small">
+                                        <i class="fas fa-location-dot me-1"></i> @item.Address
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge @(item.IsActive ? "bg-success" : "bg-danger") shadow-sm">
+                                        <i class="fas @(item.IsActive ? "fa-check" : "fa-times") me-1"></i>
+                                        @(item.IsActive ? "Ativo" : "Inativo")
+                                    </span>
+                                </td>
+                                <td style="font-size: 0.85rem;">
+                                    <i class="far fa-calendar-alt me-1 text-secondary"></i>
+                                    @item.CreatedAt.ToString("dd/MM/yyyy")
+                                </td>
+                                <td class="text-center">
+                                    <a asp-controller="WorkLocations" asp-action="EditWorkLocation" asp-route-id="@item.Id" class="btn btn-sm btn-warning shadow-sm">
+                                        <i class="fas fa-edit"></i> Editar
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

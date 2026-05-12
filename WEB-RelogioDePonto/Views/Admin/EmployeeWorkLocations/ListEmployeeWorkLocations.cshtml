@@ -1,0 +1,99 @@
+﻿@model IEnumerable<WEB_RelogioDePonto.Models.EmployeeWorkLocation>
+
+@{
+    ViewData["Title"] = "Alocações de Colaboradores";
+}
+
+<div class="container mt-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a asp-controller="Admin" asp-action="Index">Painel</a></li>
+            <li class="breadcrumb-item active">Alocações de Colaboradores</li>
+        </ol>
+    </nav>
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-users-gear me-2 text-primary"></i>Alocações de Colaboradores</h2>
+        <!-- CORREÇÃO: O asp-action agora é "Create" por causa do [Route("Create")] -->
+        <a asp-controller="EmployeeWorkLocations" asp-action="Create" class="btn btn-success shadow-sm">
+            <i class="fas fa-plus me-1"></i> Nova Alocação
+        </a>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="fas fa-check-circle me-2"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card border-0 shadow-sm rounded">
+        <div class="table-responsive">
+            <table class="table table-hover bg-white align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 25%">Colaborador</th>
+                        <th style="width: 25%">Local de Trabalho</th>
+                        <th style="width: 10%">Estado</th>
+                        <th style="width: 15%">Data Início</th>
+                        <th style="width: 15%">Data Fim</th>
+                        <th style="width: 10%" class="text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model == null || !Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="fas fa-info-circle me-1"></i> Nenhuma alocação encontrada.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var item in Model)
+                        {
+                            <tr>
+                                <td><span class="fw-bold text-dark">@item.Employee?.FullName</span></td>
+                                <td>
+                                    <span class="badge bg-light text-dark border shadow-sm">
+                                        <i class="fas fa-location-dot me-1 text-danger"></i> @item.WorkLocation?.Name
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge @(item.IsActive ? "bg-success" : "bg-danger") shadow-sm">
+                                        <i class="fas @(item.IsActive ? "fa-check" : "fa-times") me-1"></i>
+                                        @(item.IsActive ? "Ativo" : "Inativo")
+                                    </span>
+                                </td>
+                                <td style="font-size: 0.85rem;">@item.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td style="font-size: 0.85rem;">
+                                    @(item.EndDate.HasValue ? item.EndDate.Value.ToString("dd/MM/yyyy") : "---")
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group">
+                                        <!-- Se criares a Action Edit com [Route("Edit")], muda aqui também -->
+                                        <a asp-action="EditEmployeeWorkLocations" asp-route-id="@item.Id" class="btn btn-sm btn-warning shadow-sm me-1">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <form asp-action="DeleteAssignment" asp-route-id="@item.Id" method="post" onsubmit="return confirm('Eliminar?');" style="display:inline;">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-danger shadow-sm">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+}

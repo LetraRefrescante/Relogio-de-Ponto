@@ -15,6 +15,8 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Local de Trabalho")]
         public int WorkLocationId { get; set; }
 
+        [Required(ErrorMessage = "A organização é obrigatória.")]
+        [Display(Name = "Organização")]
         public int OrganizationId { get; set; }
 
         [Required(ErrorMessage = "A data de início é obrigatória.")]
@@ -27,7 +29,8 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Ativo")]
         public bool IsActive { get; set; } = true;
 
-        // Listas para as Dropdowns (Inicializadas para evitar nulos)
+        // Listas para as Dropdowns
+        public IEnumerable<SelectListItem> Organizations { get; set; } = new List<SelectListItem>();
         public IEnumerable<SelectListItem> Employees { get; set; } = new List<SelectListItem>();
         public IEnumerable<SelectListItem> WorkLocations { get; set; } = new List<SelectListItem>();
     }

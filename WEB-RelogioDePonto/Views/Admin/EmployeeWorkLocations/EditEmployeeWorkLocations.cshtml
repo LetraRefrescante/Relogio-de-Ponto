@@ -1,5 +1,135 @@
-﻿@*
-    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
-*@
-@{
+﻿@model WEB_RelogioDePonto.ViewModels.EmployeeWorkLocationViewModel
+
+<div class="container mt-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-warning text-dark py-3">
+                    <h5 class="mb-0">
+                        <i class="fas fa-edit me-2"></i>Editar Alocação de Local
+                    </h5>
+                </div>
+                <div class="card-body p-4">
+
+                    <form asp-controller="EmployeeWorkLocations" asp-action="EditEmployeeWorkLocations" method="post">
+                        @Html.AntiForgeryToken()
+                        
+                        <input type="hidden" asp-for="Id" />
+
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <div class="mb-3">
+                                <label asp-for="OrganizationId" class="form-label fw-bold">Organização</label>
+                                <select asp-for="OrganizationId" id="OrganizationDropdown" asp-items="Model.Organizations" class="form-select shadow-none">
+                                    <option value="">-- Selecione uma Organização --</option>
+                                </select>
+                                <span asp-validation-for="OrganizationId" class="text-danger"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <input type="hidden" asp-for="OrganizationId" id="OrganizationDropdown" />
+                        }
+
+                        <div class="mb-3">
+                            <label asp-for="EmployeeId" class="form-label fw-bold"></label>
+                            <select asp-for="EmployeeId" id="EmployeeDropdown" asp-items="Model.Employees" class="form-select shadow-none">
+                                <option value="">-- Selecione o Colaborador --</option>
+                            </select>
+                            <span asp-validation-for="EmployeeId" class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="WorkLocationId" class="form-label fw-bold"></label>
+                            <select asp-for="WorkLocationId" id="WorkLocationDropdown" asp-items="Model.WorkLocations" class="form-select shadow-none">
+                                <option value="">-- Selecione o Local --</option>
+                            </select>
+                            <span asp-validation-for="WorkLocationId" class="text-danger"></span>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="StartDate" class="form-label fw-bold"></label>
+                                <input asp-for="StartDate" type="date" class="form-control shadow-none" />
+                                <span asp-validation-for="StartDate" class="text-danger"></span>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label asp-for="EndDate" class="form-label fw-bold"></label>
+                                <input asp-for="EndDate" type="date" class="form-control shadow-none" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3 form-check form-switch p-3 bg-light rounded border mx-0">
+                            <input asp-for="IsActive" class="form-check-input ms-1 me-2" type="checkbox" role="switch" id="activeSw">
+                            <label class="form-check-label fw-bold" for="activeSw">Alocação Ativa no Sistema</label>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-between align-items-center">
+                            <a asp-action="ListEmployeeWorkLocations" class="btn btn-outline-secondary px-4">
+                                <i class="fas fa-arrow-left me-1"></i> Voltar
+                            </a>
+                            <button type="submit" class="btn btn-warning px-5 fw-bold shadow-sm text-dark">
+                                <i class="fas fa-save me-1"></i> Guardar Alterações
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            @* ZONA DE PERIGO *@
+            <div class="card border-danger mt-5 bg-light opacity-75 shadow-sm">
+                <div class="card-body d-flex justify-content-between align-items-center py-2">
+                    <div>
+                        <span class="text-danger fw-bold"><i class="fas fa-trash-alt me-1"></i> Eliminar Alocação</span>
+                        <br />
+                        <small class="text-muted">Esta ação removerá permanentemente o histórico de alocação deste funcionário para este local.</small>
+                    </div>
+                    <form asp-controller="EmployeeWorkLocations" asp-action="DeleteAssignment" asp-route-id="@Model.Id" method="post"
+                          onsubmit="return confirm('Tem a certeza que deseja eliminar esta alocação? A ação não pode ser desfeita!');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-sm btn-outline-danger">
+                            Confirmar Eliminação
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+
+    <script>
+        $(document).ready(function () {
+            var orgDropdown = $('#OrganizationDropdown');
+            var empDropdown = $('#EmployeeDropdown');
+            var locDropdown = $('#WorkLocationDropdown');
+
+            orgDropdown.change(function () {
+                var orgId = $(this).val();
+
+                empDropdown.empty().append('<option value="">-- Selecione o Colaborador --</option>');
+                locDropdown.empty().append('<option value="">-- Selecione o Local --</option>');
+
+                if (!orgId || orgId === "0") return;
+
+                $.getJSON('/EmployeeWorkLocations/GetOrgData/' + orgId, function (data) {
+                    $.each(data.employees, function (index, item) {
+                        empDropdown.append($('<option>', { value: item.id, text: item.name }));
+                    });
+
+                    $.each(data.locations, function (index, item) {
+                        locDropdown.append($('<option>', { value: item.id, text: item.name }));
+                    });
+                });
+            });
+        });
+    </script>
 }

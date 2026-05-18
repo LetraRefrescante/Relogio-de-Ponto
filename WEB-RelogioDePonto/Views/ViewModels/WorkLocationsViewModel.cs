@@ -30,8 +30,11 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Longitude (GPS)")]
         public double? Longitude { get; set; }
 
+        [Display(Name = "Ativar Limitação por Raio (Geofence)")]
+        public bool RequiresGeofence { get; set; }
+
         [Display(Name = "Raio Permitido (Metros)")]
-        public double AllowedRadiusMeters { get; set; } = 300;
+        public double? AllowedRadiusMeters { get; set; }
 
         [Display(Name = "Estado")]
         public bool IsActive { get; set; } = true;

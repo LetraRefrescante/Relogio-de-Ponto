@@ -6,8 +6,8 @@
             <h4 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Nova Alocação de Local</h4>
         </div>
         <div class="card-body">
-            <!-- INFO DE DEBUG: Só aparece se a lista estiver vazia -->
-            @if (!Model.Employees.Any())
+
+            @if (User.IsInRole("Manager") && !User.IsInRole("Admin") && !Model.Employees.Any())
             {
                 <div class="alert alert-danger">
                     <i class="fas fa-exclamation-triangle"></i> <strong>Atenção:</strong> Nenhum colaborador encontrado para a sua organização.
@@ -16,11 +16,25 @@
 
             <form asp-action="CreateEmployeeWorkLocations" method="post">
                 @Html.AntiForgeryToken()
-                <input type="hidden" asp-for="OrganizationId" />
+
+                @if (User.IsInRole("Admin"))
+                {
+                    <div class="mb-3">
+                        <label asp-for="OrganizationId" class="form-label fw-bold">Organização</label>
+                        <select asp-for="OrganizationId" id="OrganizationDropdown" asp-items="Model.Organizations" class="form-select shadow-none">
+                            <option value="">-- Selecione uma Organização --</option>
+                        </select>
+                        <span asp-validation-for="OrganizationId" class="text-danger"></span>
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" asp-for="OrganizationId" id="OrganizationDropdown" />
+                }
 
                 <div class="mb-3">
                     <label asp-for="EmployeeId" class="form-label fw-bold"></label>
-                    <select asp-for="EmployeeId" asp-items="Model.Employees" class="form-select shadow-none">
+                    <select asp-for="EmployeeId" id="EmployeeDropdown" asp-items="Model.Employees" class="form-select shadow-none">
                         <option value="">-- Selecione o Colaborador --</option>
                     </select>
                     <span asp-validation-for="EmployeeId" class="text-danger"></span>
@@ -28,7 +42,7 @@
 
                 <div class="mb-3">
                     <label asp-for="WorkLocationId" class="form-label fw-bold"></label>
-                    <select asp-for="WorkLocationId" asp-items="Model.WorkLocations" class="form-select shadow-none">
+                    <select asp-for="WorkLocationId" id="WorkLocationDropdown" asp-items="Model.WorkLocations" class="form-select shadow-none">
                         <option value="">-- Selecione o Local --</option>
                     </select>
                     <span asp-validation-for="WorkLocationId" class="text-danger"></span>
@@ -59,3 +73,38 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            var orgDropdown = $('#OrganizationDropdown');
+            var empDropdown = $('#EmployeeDropdown');
+            var locDropdown = $('#WorkLocationDropdown');
+
+            // Monitoriza a mudança de seleção na Organização
+            orgDropdown.change(function () {
+                var orgId = $(this).val();
+
+                // Limpa os controlos dependentes
+                empDropdown.empty().append('<option value="">-- Selecione o Colaborador --</option>');
+                locDropdown.empty().append('<option value="">-- Selecione o Local --</option>');
+
+                if (!orgId || orgId === "0") return;
+
+                // Chamada assíncrona ao servidor para trazer os dados filtrados da empresa
+                $.getJSON('/EmployeeWorkLocations/GetOrgData/' + orgId, function (data) {
+                    
+                    // Popula os Colaboradores
+                    $.each(data.employees, function (index, item) {
+                        empDropdown.append($('<option>', { value: item.id, text: item.name }));
+                    });
+
+                    // Popula os Locais de Trabalho
+                    $.each(data.locations, function (index, item) {
+                        locDropdown.append($('<option>', { value: item.id, text: item.name }));
+                    });
+                });
+            });
+        });
+    </script>
+}

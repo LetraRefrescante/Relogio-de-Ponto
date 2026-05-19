@@ -46,10 +46,10 @@
                         foreach (var item in Model)
                         {
                             <tr>
-                                <td><span class="fw-bold text-dark">@item.Employee?.FullName</span></td>
+                                <td><span class="fw-bold text-dark">@(item.Employee?.FullName ?? "Desconhecido")</span></td>
                                 <td>
                                     <span class="badge bg-light text-dark border shadow-sm">
-                                        <i class="fas fa-location-dot me-1 text-danger"></i> @item.WorkLocation?.Name
+                                        <i class="fas fa-location-dot me-1 text-danger"></i> @(item.WorkLocation?.Name ?? "Sem Local")
                                     </span>
                                 </td>
                                 <td>

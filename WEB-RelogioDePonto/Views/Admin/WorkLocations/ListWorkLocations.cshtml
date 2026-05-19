@@ -51,13 +51,14 @@
                                 </td>
                                 <td>
                                     <span class="badge bg-light text-dark border shadow-sm">
-                                        <i class="fas fa-tag me-1 text-secondary"></i> @item.LocationType
+                                        <i class="fas fa-tag me-1 text-secondary"></i>
+                                        @Html.DisplayFor(modelItem => item.LocationType) @* Tradução automática ativada aqui *@
                                     </span>
                                 </td>
                                 <td>
-                                    <div class="fw-bold" style="font-size: 0.9rem;">@item.Organization?.Name</div>
+                                    <div class="fw-bold" style="font-size: 0.9rem;">@(item.Organization?.Name ?? "Sem Organização")</div>
                                     <div class="text-muted small text-truncate" style="max-width: 280px;" title="@item.Address">
-                                        <i class="fas fa-location-dot me-1"></i> @item.Address
+                                        <i class="fas fa-location-dot me-1"></i> @(string.IsNullOrEmpty(item.Address) ? "Sem morada configurada" : item.Address)
                                     </div>
                                 </td>
                                 <td>
@@ -93,3 +94,7 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+}

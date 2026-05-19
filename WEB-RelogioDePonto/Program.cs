@@ -3,8 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using WEB_RelogioDePonto.Data;
 
 var builder = WebApplication.CreateBuilder(args);
-
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(connectionString));
 
@@ -16,7 +16,21 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => {
 .AddRoles<IdentityRole>()
 .AddEntityFrameworkStores<ApplicationDbContext>();
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews()
+    .AddMvcOptions(options =>
+    {
+        options.ModelBindingMessageProvider.SetValueMustNotBeNullAccessor(
+            _ => "Este campo é de preenchimento obrigatório.");
+        options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor(
+            (value, field) => $"O valor '{value}' não é válido.");
+        options.ModelBindingMessageProvider.SetValueIsInvalidAccessor(
+            value => $"O valor '{value}' é inválido.");
+        options.ModelBindingMessageProvider.SetUnknownValueIsInvalidAccessor(
+            _ => "O valor introduzido é inválido.");
+        options.ModelBindingMessageProvider.SetValueMustBeANumberAccessor(
+            field => "O campo deve ser um número válido.");
+    });
+
 builder.Services.AddRazorPages();
 
 builder.Services.ConfigureApplicationCookie(options =>
@@ -26,6 +40,14 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddHttpContextAccessor();
+
+var supportedCultures = new[] { "pt-PT" };
+var localizationOptions = new RequestLocalizationOptions()
+    .SetDefaultCulture(supportedCultures[0])
+    .AddSupportedCultures(supportedCultures)
+    .AddSupportedUICultures(supportedCultures);
+
+localizationOptions.ApplyCurrentCultureToResponseHeaders = true;
 
 var app = builder.Build();
 
@@ -44,15 +66,15 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
-app.UseRouting(); 
+app.UseRequestLocalization(localizationOptions);
+
+app.UseRouting();
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapRazorPages();
-
 app.MapControllers();
-
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");

@@ -96,7 +96,7 @@ namespace WEB_RelogioDePonto.Controllers
                 EmployeeId = employee.Id,
                 EntryDateTime = DateTime.Now,
                 EntryType = type,
-                IsLocationValid = true, // <--------- VALIDAR A LOCALIZAÇÃO REAL AQUI
+                IsLocationValid = true,
                 CreatedAt = DateTime.Now
             };
 

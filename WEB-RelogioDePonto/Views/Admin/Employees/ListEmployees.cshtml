@@ -4,6 +4,14 @@
 
 @{
     ViewData["Title"] = "Lista de Colaboradores";
+
+    // Lemos os dados e usamos o método .Keep() ou o consumo direto para garantir que não duplicam
+    var successMessage = TempData["Success"]?.ToString();
+    var errorMessage = TempData["Error"]?.ToString();
+
+    // Forçamos a remoção manual para o ASP.NET não repetir o alerta no ciclo de renderização
+    TempData.Remove("Success");
+    TempData.Remove("Error");
 }
 
 <div class="container mt-4">
@@ -21,15 +29,31 @@
         </a>
     </div>
 
+    @* Bloco de Alertas Controlado (Apenas renderiza se a variável local tiver dados) *@
+    @if (!string.IsNullOrEmpty(successMessage))
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm mb-4" role="alert">
+            <i class="fas fa-check-circle me-2"></i> @successMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert">
+            <i class="fas fa-exclamation-triangle me-2"></i> @errorMessage
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
     <div class="card border-0 shadow-sm rounded">
         <div class="table-responsive">
             <table class="table table-hover bg-white align-middle mb-0">
                 <thead class="table-dark">
                     <tr>
                         <th style="width: 8%">Nº</th>
-                        <th style="width: 22%">Nome</th>
+                        <th style="width: 25%">Colaborador</th>
                         <th style="width: 15%">Acesso</th>
-                        <th style="width: 15%">Departamento</th>
+                        <th style="width: 12%">Departamento</th>
                         <th style="width: 12%">Organização</th>
                         <th style="width: 10%">Registado em</th>
                         <th style="width: 8%">Estado</th>
@@ -37,25 +61,46 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @if (!Model.Any())
+                    @if (Model == null || !Model.Any())
                     {
                         <tr>
                             <td colspan="8" class="text-center py-4 text-muted">
-                                <i class="fas fa-info-circle me-1"></i> Nenhum colaborador encontrado.
+                                <i class="fas fa-info-circle me-1"></i> Nenhum colaborador encontrado no sistema.
                             </td>
                         </tr>
                     }
                     else
                     {
-                        @foreach (var emp in Model)
+                        bool hasVisibleEmployees = false;
+
+                        foreach (var emp in Model)
                         {
                             var userRoles = emp.User != null ? await UserManager.GetRolesAsync(emp.User) : new List<string>();
-                            var isTargetAdmin = userRoles.Contains("Admin");
 
-                            <tr class="@(isTargetAdmin ? "table-light" : "")">
+                            // PROTEÇÃO: Se a conta tiver permissões de Admin, salta esta linha e não a desenha
+                            if (userRoles.Contains("Admin"))
+                            {
+                                continue;
+                            }
+
+                            hasVisibleEmployees = true;
+
+                            <tr>
                                 <td class="fw-bold text-primary">@emp.EmployeeNumber</td>
-                                <td class="fw-medium">@emp.FullName</td>
-                                
+
+                                @* NOME E EMAIL *@
+                                <td>
+                                    <div class="fw-medium text-dark">@emp.FullName</div>
+                                    @if (emp.User != null && !string.IsNullOrEmpty(emp.User.Email))
+                                    {
+                                        <small class="text-muted"><i class="fas fa-envelope me-1"></i>@emp.User.Email</small>
+                                    }
+                                    else
+                                    {
+                                        <small class="text-danger"><i class="fas fa-exclamation-circle me-1"></i>Sem Login</small>
+                                    }
+                                </td>
+
                                 @* ROLES *@
                                 <td>
                                     @if (userRoles.Any())
@@ -63,12 +108,7 @@
                                         <div class="d-flex flex-wrap gap-1">
                                             @foreach (var role in userRoles)
                                             {
-                                                // Tradução visual e amigável das roles
-                                                @if (role == "Admin")
-                                                {
-                                                    <span class="badge bg-dark shadow-sm"><i class="fas fa-shield-alt me-1"></i> Admin</span>
-                                                }
-                                                else if (role == "Manager")
+                                                if (role == "Manager")
                                                 {
                                                     <span class="badge bg-primary shadow-sm"><i class="fas fa-user-tie me-1"></i> Gestor</span>
                                                 }
@@ -83,44 +123,37 @@
                                             }
                                         </div>
                                     }
+                                </td>
+                                <td>@emp.Department</td>
+                                <td>@emp.Organization?.Name</td>
+                                <td>@emp.CreatedAt.ToString("dd/MM/yyyy")</td>
+
+                                @* ESTADO *@
+                                <td>
+                                    @if (emp.IsActive)
+                                    {
+                                        <span class="badge bg-success shadow-sm">Ativo</span>
+                                    }
                                     else
                                     {
-                                        <span class="text-muted small fst-italic">Sem acessos</span>
+                                        <span class="badge bg-danger shadow-sm">Inativo</span>
                                     }
                                 </td>
 
-                                <td><span class="text-muted">@emp.Department</span></td>
-                                <td>
-                                    @if (emp.Organization != null)
-                                    {
-                                        <span class="badge bg-info text-dark shadow-sm">
-                                            <i class="fas fa-building me-1"></i> @emp.Organization.Name
-                                        </span>
-                                    }
-                                </td>
-                                <td style="font-size: 0.85rem;">
-                                    <span><i class="far fa-calendar-alt me-1 text-secondary"></i> @emp.CreatedAt.ToString("dd/MM/yyyy")</span>
-                                </td>
-                                <td>
-                                    <span class="badge @(emp.IsActive ? "bg-success" : "bg-danger") shadow-sm">
-                                        @(emp.IsActive ? "Ativo" : "Inativo")
-                                    </span>
-                                </td>
+                                @* AÇÕES *@
                                 <td class="text-center">
-                                    @if (!isTargetAdmin)
-                                    {
-                                        <a asp-controller="Employee" asp-action="EditEmployee" asp-route-id="@emp.Id" class="btn btn-sm btn-warning shadow-sm px-3">
-                                            <i class="fas fa-edit me-1"></i> Editar
-                                        </a>
-                                    }
-                                    else
-                                    {
-                                        <div class="d-inline-flex flex-column align-items-center">
-                                            <span class="badge bg-secondary text-white px-3 py-2 shadow-sm" style="cursor: not-allowed; opacity: 0.8;">
-                                                <i class="fas fa-lock me-1"></i> Protegido
-                                            </span>
-                                        </div>
-                                    }
+                                    <a asp-action="EditEmployee" asp-route-id="@emp.Id" class="btn btn-sm btn-outline-primary shadow-sm" title="Editar">
+                                        <i class="fas fa-edit"></i> Editar
+                                    </a>
+                                </td>
+                            </tr>
+                        }
+
+                        if (!hasVisibleEmployees)
+                        {
+                            <tr>
+                                <td colspan="8" class="text-center py-4 text-muted">
+                                    <i class="fas fa-user-shield me-1"></i> Apenas contas de Administração disponíveis (Ocultas por segurança).
                                 </td>
                             </tr>
                         }

@@ -23,6 +23,8 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
+        // MÉTODOS AUXILIARES
+
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -38,7 +40,6 @@ namespace WEB_RelogioDePonto.Controllers
 
         private async Task PrepareViewModelLists(EmployeeWorkLocationViewModel vm, int? orgId)
         {
-            // Se for Admin, carrega a lista de todas as Organizações
             if (User.IsInRole("Admin"))
             {
                 vm.Organizations = await _context.Organizations
@@ -48,11 +49,9 @@ namespace WEB_RelogioDePonto.Controllers
                     .ToListAsync();
             }
 
-            // Queries Base com IgnoreQueryFilters para contornar restrições multi-tenant ao Admin
             var empQuery = _context.Employees.IgnoreQueryFilters().AsNoTracking();
             var locQuery = _context.WorkLocations.IgnoreQueryFilters().AsNoTracking();
 
-            // Filtros de escopo por papel (Role)
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 empQuery = empQuery.Where(e => e.OrganizationId == orgId);
@@ -65,7 +64,6 @@ namespace WEB_RelogioDePonto.Controllers
             }
             else
             {
-                // Se for Admin e ainda não escolheu Org, as listas de funcionários/locais começam vazias
                 vm.Employees = new List<SelectListItem>();
                 vm.WorkLocations = new List<SelectListItem>();
                 return;
@@ -80,7 +78,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .ToListAsync();
         }
 
-        // ENDPOINT AJAX: Carrega dados dinamicamente ao mudar a Organização (Usado pelo Admin)
         [HttpGet]
         [Route("GetOrgData/{orgId:int}")]
         public async Task<IActionResult> GetOrgData(int orgId)
@@ -170,8 +167,13 @@ namespace WEB_RelogioDePonto.Controllers
                     EmployeeId = vm.EmployeeId,
                     WorkLocationId = vm.WorkLocationId,
                     OrganizationId = vm.OrganizationId,
-                    StartDate = new DateTimeOffset(vm.StartDate, TimeSpan.Zero),
-                    EndDate = vm.EndDate.HasValue ? new DateTimeOffset(vm.EndDate.Value, TimeSpan.Zero) : null,
+
+                    // CORREÇÃO: Evita problemas de fuso horário garantindo data em formato UTC
+                    StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc)),
+                    EndDate = vm.EndDate.HasValue
+                        ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc))
+                        : null,
+
                     IsActive = vm.IsActive
                 };
 
@@ -185,9 +187,8 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
         }
 
-
         [HttpGet]
-        [Route("Edit/{id:int}")] // URL: /EmployeeWorkLocations/Edit/1
+        [Route("Edit/{id:int}")]
         public async Task<IActionResult> EditEmployeeWorkLocations(int id)
         {
             var assignment = await _context.EmployeeWorkLocations
@@ -199,7 +200,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             var managerOrgId = await GetLoggedUserOrganizationId();
 
-            // Proteção para o Manager não editar alocações de outras empresas
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 if (assignment.OrganizationId != managerOrgId) return Forbid();
@@ -216,7 +216,6 @@ namespace WEB_RelogioDePonto.Controllers
                 IsActive = assignment.IsActive
             };
 
-            // Prepara as listas (já filtradas para a Organização atual da alocação)
             await PrepareViewModelLists(vm, assignment.OrganizationId);
 
             return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
@@ -241,21 +240,23 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (assignment == null) return NotFound();
 
-            // Proteção de segurança no Post
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var managerOrgId = await GetLoggedUserOrganizationId();
                 if (assignment.OrganizationId != managerOrgId) return Forbid();
             }
 
-            // Atualiza os dados
             assignment.EmployeeId = vm.EmployeeId;
             assignment.WorkLocationId = vm.WorkLocationId;
-            assignment.StartDate = new DateTimeOffset(vm.StartDate, TimeSpan.Zero);
-            assignment.EndDate = vm.EndDate.HasValue ? new DateTimeOffset(vm.EndDate.Value, TimeSpan.Zero) : null;
+
+            // CORREÇÃO: Consistência na gravação de datas em UTC
+            assignment.StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
+            assignment.EndDate = vm.EndDate.HasValue
+                ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc))
+                : null;
+
             assignment.IsActive = vm.IsActive;
 
-            // Se for Admin, permite que a Organização da alocação também seja alterada
             if (User.IsInRole("Admin"))
             {
                 assignment.OrganizationId = vm.OrganizationId;
@@ -265,6 +266,33 @@ namespace WEB_RelogioDePonto.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Alocação atualizada com sucesso!";
+            return RedirectToAction(nameof(ListEmployeeWorkLocations));
+        }
+
+        [HttpPost]
+        [Route("DeleteAssignment/{id:int}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteAssignment(int id)
+        {
+            var assignment = await _context.EmployeeWorkLocations
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(ew => ew.Id == id);
+
+            if (assignment == null)
+                return NotFound();
+
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+            {
+                var managerOrgId = await GetLoggedUserOrganizationId();
+                if (assignment.OrganizationId != managerOrgId)
+                    return Forbid();
+            }
+
+            _context.EmployeeWorkLocations.Remove(assignment);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Alocação eliminada com sucesso!";
+
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
         }
     }

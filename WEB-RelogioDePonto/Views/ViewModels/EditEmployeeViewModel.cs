@@ -11,6 +11,9 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Nome Completo")]
         public string FullName { get; set; } = string.Empty;
 
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
         [Required(ErrorMessage = "O número de funcionário é obrigatório.")]
         [Display(Name = "Nº Mecanográfico")]
         public string EmployeeNumber { get; set; } = string.Empty;

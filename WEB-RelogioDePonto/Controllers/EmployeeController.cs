@@ -10,71 +10,86 @@ using WEB_RelogioDePonto.ViewModels;
 namespace WEB_RelogioDePonto.Controllers
 {
     [Authorize(Roles = "Admin,Manager")]
+    [Route("Employee")]
     public class EmployeeController : Controller
     {
-        private readonly UserManager<IdentityUser> _userManager;
         private readonly ApplicationDbContext _context;
-        private const string ViewBase = "~/Views/Admin/Employees/";
+        private readonly UserManager<IdentityUser> _userManager;
+        private readonly RoleManager<IdentityRole> _roleManager;
 
-        public EmployeeController(UserManager<IdentityUser> userManager, ApplicationDbContext context)
+        // CAMINHO CORRIGIDO: Aponta exatamente para a sua pasta Views/Admin/Employees/
+        private const string ViewPath = "~/Views/Admin/Employees/";
+
+        public EmployeeController(
+            ApplicationDbContext context,
+            UserManager<IdentityUser> userManager,
+            RoleManager<IdentityRole> roleManager)
         {
-            _userManager = userManager;
             _context = context;
+            _userManager = userManager;
+            _roleManager = roleManager;
         }
 
-        // MÉTODOS AUXILIARES
+        // --- MÉTODOS AUXILIARES ---
 
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
-            if (string.IsNullOrEmpty(userId)) return null;
+            if (userId == null) return null;
 
-            var employee = await _context.Employees
+            var emp = await _context.Employees
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(e => e.UserId == userId);
 
-            return employee?.OrganizationId;
+            return emp?.OrganizationId;
         }
 
-        private async Task<List<SelectListItem>> GetFilteredOrganizations(int? managerOrgId)
+        private async Task PopulateLists(EditEmployeeViewModel model, int? managerOrgId)
         {
-            var query = _context.Organizations.AsNoTracking();
-
-            if (!User.IsInRole("Admin"))
+            var orgsQuery = _context.Organizations.AsNoTracking();
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
-                query = query.Where(o => o.Id == managerOrgId);
+                orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
             }
 
-            return await query
+            model.Organizations = await orgsQuery
                 .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
+                .ToListAsync();
+
+            model.Roles = await _roleManager.Roles
+                .Where(r => r.Name != "Admin")
+                .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
                 .ToListAsync();
         }
 
-        private List<SelectListItem> GetAvailableRoles()
+        private async Task PopulateCreateLists(CreateEmployeeViewModel model, int? managerOrgId)
         {
-            var list = new List<SelectListItem>();
-            if (User.IsInRole("Admin"))
+            var orgsQuery = _context.Organizations.AsNoTracking();
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
-                list.Add(new SelectListItem { Value = "Manager", Text = "Gestor" });
-                list.Add(new SelectListItem { Value = "Employee", Text = "Colaborador" });
+                orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
             }
-            else
-            {
-                // Manager só pode criar Colaboradores
-                list.Add(new SelectListItem { Value = "Employee", Text = "Colaborador" });
-            }
-            return list;
+
+            model.Organizations = await orgsQuery
+                .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
+                .ToListAsync();
+
+            model.Roles = await _roleManager.Roles
+                .Where(r => r.Name != "Admin")
+                .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
+                .ToListAsync();
         }
 
-        // AÇÕES
+        // --- ACÇÕES CONTROLLER ---
 
+        [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
         {
             var query = _context.Employees
                 .IgnoreQueryFilters()
-                .Include(e => e.Organization)
                 .Include(e => e.User)
+                .Include(e => e.Organization)
                 .AsNoTracking()
                 .AsQueryable();
 
@@ -85,231 +100,282 @@ namespace WEB_RelogioDePonto.Controllers
             }
 
             var employees = await query.OrderBy(e => e.FullName).ToListAsync();
-            return View($"{ViewBase}ListEmployees.cshtml", employees);
+
+            // Força o ASP.NET a abrir o ficheiro na pasta correta
+            return View($"{ViewPath}ListEmployees.cshtml", employees);
         }
 
-        [HttpGet]
+        // --- NOVOS MÉTODOS DE CRIAÇÃO ---
+
+        [HttpGet("CreateEmployee")]
         public async Task<IActionResult> CreateEmployee()
         {
-            var orgId = await GetLoggedUserOrganizationId();
+            var model = new CreateEmployeeViewModel();
+            var managerOrgId = await GetLoggedUserOrganizationId();
 
-            if (orgId == null && !User.IsInRole("Admin"))
-            {
-                TempData["Error"] = "A sua conta não está vinculada a nenhuma organização.";
-                return RedirectToAction(nameof(ListEmployees));
-            }
+            await PopulateCreateLists(model, managerOrgId);
 
-            var model = new CreateEmployeeViewModel
-            {
-                Organizations = await GetFilteredOrganizations(orgId),
-                Roles = GetAvailableRoles(),
-                OrganizationId = orgId ?? 0,
-                SelectedRole = "Employee"
-            };
-
-            return View($"{ViewBase}CreateEmployee.cshtml", model);
+            return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
 
-        [HttpPost]
+        [HttpPost("CreateEmployee")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateEmployee(CreateEmployeeViewModel model)
         {
-            var currentOrgId = await GetLoggedUserOrganizationId();
+            var managerOrgId = await GetLoggedUserOrganizationId();
 
-            // Validação de Segurança para Managers
-            if (!User.IsInRole("Admin"))
+            if (!ModelState.IsValid)
             {
-                if (currentOrgId == null)
-                {
-                    ModelState.AddModelError(string.Empty, "Erro: A sua conta de gestor não está vinculada a uma empresa.");
-                }
-                else
-                {
-                    model.OrganizationId = currentOrgId.Value;
-                    model.SelectedRole = "Employee";
-                }
+                await PopulateCreateLists(model, managerOrgId);
+                return View($"{ViewPath}CreateEmployee.cshtml", model);
             }
 
-            if (ModelState.IsValid)
+            // 1. Criar utilizador de login (Identity)
+            var user = new IdentityUser
             {
-                // Criar o Utilizador de Autenticação
-                var user = new IdentityUser { UserName = model.Email, Email = model.Email, EmailConfirmed = true };
-                var result = await _userManager.CreateAsync(user, model.Password);
+                UserName = model.Email,
+                Email = model.Email
+            };
 
-                if (result.Succeeded)
+            var result = await _userManager.CreateAsync(user, model.Password);
+
+            if (result.Succeeded)
+            {
+                // 2. Atribuir a Role (Admin escolhe, Manager força "Employee")
+                var roleToAssign = User.IsInRole("Admin") && !string.IsNullOrEmpty(model.SelectedRole)
+                                   ? model.SelectedRole
+                                   : "Employee";
+
+                await _userManager.AddToRoleAsync(user, roleToAssign);
+
+                // 3. Criar a ficha do Colaborador
+                var newEmployee = new Employee
                 {
-                    await _userManager.AddToRoleAsync(user, model.SelectedRole ?? "Employee");
+                    FullName = model.FullName,
+                    EmployeeNumber = model.EmployeeNumber,
+                    Department = model.Department,
+                    IsActive = true,
+                    UserId = user.Id,
+                    OrganizationId = User.IsInRole("Admin") ? model.OrganizationId : (managerOrgId ?? 0),
+                    CreatedAt = DateTime.UtcNow
+                };
 
-                    var employee = new Employee
-                    {
-                        FullName = model.FullName,
-                        EmployeeNumber = model.EmployeeNumber,
-                        Department = model.Department,
-                        UserId = user.Id,
-                        OrganizationId = model.OrganizationId,
-                        IsActive = true,
-                        CreatedAt = DateTimeOffset.Now
-                    };
+                _context.Employees.Add(newEmployee);
+                await _context.SaveChangesAsync();
 
-                    _context.Employees.Add(employee);
-                    await _context.SaveChangesAsync();
-
-                    TempData["Success"] = "Colaborador criado com sucesso!";
-                    return RedirectToAction(nameof(ListEmployees));
-                }
-
-                foreach (var error in result.Errors)
-                    ModelState.AddModelError(string.Empty, error.Description);
+                TempData["Success"] = "Colaborador criado com sucesso!";
+                return RedirectToAction(nameof(ListEmployees));
             }
 
-            model.Organizations = await GetFilteredOrganizations(currentOrgId);
-            model.Roles = GetAvailableRoles();
-            return View($"{ViewBase}CreateEmployee.cshtml", model);
+            // Se falhar na criação da conta (ex: password fraca, email repetido)
+            foreach (var error in result.Errors)
+            {
+                ModelState.AddModelError(string.Empty, error.Description);
+            }
+
+            await PopulateCreateLists(model, managerOrgId);
+            return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
 
-        [HttpGet]
+        // --- MÉTODOS DE EDIÇÃO E ELIMINAÇÃO ---
+
+        [HttpGet("EditEmployee/{id:int}")]
         public async Task<IActionResult> EditEmployee(int id)
         {
-            var employee = await _context.Employees
+            var emp = await _context.Employees
                 .IgnoreQueryFilters()
                 .Include(e => e.User)
                 .FirstOrDefaultAsync(e => e.Id == id);
 
-            if (employee == null || employee.User == null) return NotFound();
+            if (emp == null) return NotFound();
 
             var managerOrgId = await GetLoggedUserOrganizationId();
-
-            if (!User.IsInRole("Admin") && employee.OrganizationId != managerOrgId)
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && emp.OrganizationId != managerOrgId)
             {
-                TempData["Error"] = "Acesso negado.";
-                return RedirectToAction(nameof(ListEmployees));
+                return Forbid();
             }
 
-            var currentRoles = await _userManager.GetRolesAsync(employee.User);
-            if (currentRoles.Contains("Admin"))
+            if (emp.User != null)
             {
-                TempData["Error"] = "Não é possível editar Administradores aqui.";
-                return RedirectToAction(nameof(ListEmployees));
+                var targetRoles = await _userManager.GetRolesAsync(emp.User);
+                if (targetRoles.Contains("Admin"))
+                {
+                    TempData["Error"] = "Ação revogada: Contas de Administração do Sistema são protegidas e imutáveis.";
+                    return RedirectToAction(nameof(ListEmployees));
+                }
+            }
+
+            string currentRole = "Employee";
+            if (emp.User != null)
+            {
+                var roles = await _userManager.GetRolesAsync(emp.User);
+                currentRole = roles.FirstOrDefault() ?? "Employee";
             }
 
             var model = new EditEmployeeViewModel
             {
-                Id = employee.Id,
-                FullName = employee.FullName,
-                EmployeeNumber = employee.EmployeeNumber,
-                Department = employee.Department,
-                OrganizationId = employee.OrganizationId,
-                IsActive = employee.IsActive,
-                SelectedRole = currentRoles.FirstOrDefault() ?? "Employee",
-                Organizations = await GetFilteredOrganizations(managerOrgId),
-                Roles = GetAvailableRoles()
+                Id = emp.Id,
+                FullName = emp.FullName,
+                Email = emp.User?.Email ?? string.Empty,
+                EmployeeNumber = emp.EmployeeNumber,
+                Department = emp.Department,
+                OrganizationId = emp.OrganizationId,
+                IsActive = emp.IsActive,
+                SelectedRole = currentRole
             };
 
-            return View($"{ViewBase}EditEmployee.cshtml", model);
+            await PopulateLists(model, managerOrgId);
+
+            return View($"{ViewPath}EditEmployee.cshtml", model);
         }
 
-        [HttpPost]
+        [HttpPost("EditEmployee/{id:int}")]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> EditEmployee(EditEmployeeViewModel model)
+        public async Task<IActionResult> EditEmployee(int id, EditEmployeeViewModel model)
         {
-            var employee = await _context.Employees
-                .IgnoreQueryFilters()
-                .Include(e => e.User)
-                .FirstOrDefaultAsync(e => e.Id == model.Id);
+            if (id != model.Id) return BadRequest();
 
-            if (employee == null || employee.User == null) return NotFound();
-
-            var managerOrgId = await GetLoggedUserOrganizationId();
-
-            if (ModelState.IsValid)
-            {
-                var currentRoles = await _userManager.GetRolesAsync(employee.User);
-
-                // Impedir alteração de Admin por quem não é Admin
-                if (currentRoles.Contains("Admin")) return Forbid();
-
-                employee.FullName = model.FullName;
-                employee.EmployeeNumber = model.EmployeeNumber;
-                employee.Department = model.Department;
-                employee.IsActive = model.IsActive;
-
-                if (User.IsInRole("Admin"))
-                {
-                    employee.OrganizationId = model.OrganizationId;
-                    if (model.SelectedRole != null && !currentRoles.Contains(model.SelectedRole))
-                    {
-                        await _userManager.RemoveFromRolesAsync(employee.User, currentRoles);
-                        await _userManager.AddToRoleAsync(employee.User, model.SelectedRole);
-                    }
-                }
-
-                _context.Update(employee);
-                await _context.SaveChangesAsync();
-
-                TempData["Success"] = "Atualizado com sucesso!";
-                return RedirectToAction(nameof(ListEmployees));
-            }
-
-            model.Organizations = await GetFilteredOrganizations(managerOrgId);
-            model.Roles = GetAvailableRoles();
-            return View($"{ViewBase}EditEmployee.cshtml", model);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [Authorize(Roles = "Admin")]
-        public async Task<IActionResult> DeleteEmployee(int id)
-        {
-            var employee = await _context.Employees
+            var emp = await _context.Employees
                 .IgnoreQueryFilters()
                 .Include(e => e.User)
                 .FirstOrDefaultAsync(e => e.Id == id);
 
-            if (employee == null) return NotFound();
+            if (emp == null) return NotFound();
 
-            var user = employee.User;
-
-            using var transaction = await _context.Database.BeginTransactionAsync();
-            try
+            var managerOrgId = await GetLoggedUserOrganizationId();
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
-                var timeEntries = await _context.TimeClockEntries
-                    .IgnoreQueryFilters()
-                    .Where(t => t.EmployeeId == id)
-                    .ToListAsync();
-                _context.TimeClockEntries.RemoveRange(timeEntries);
+                if (emp.OrganizationId != managerOrgId) return Forbid();
+                model.SelectedRole = "Employee";
+            }
 
-                var workLocs = await _context.EmployeeWorkLocations
-                    .IgnoreQueryFilters()
-                    .Where(w => w.EmployeeId == id)
-                    .ToListAsync();
-                _context.EmployeeWorkLocations.RemoveRange(workLocs);
-
-                _context.Employees.Remove(employee);
-                await _context.SaveChangesAsync();
-
-                if (user != null)
+            if (emp.User != null)
+            {
+                var targetRoles = await _userManager.GetRolesAsync(emp.User);
+                if (targetRoles.Contains("Admin"))
                 {
-                    if (user.Id == _userManager.GetUserId(User))
-                    {
-                        throw new Exception("Operação cancelada: Não pode apagar a sua própria conta de utilizador.");
-                    }
-
-                    var result = await _userManager.DeleteAsync(user);
-                    if (!result.Succeeded)
-                    {
-                        throw new Exception("Erro ao apagar login: " + string.Join(", ", result.Errors.Select(e => e.Description)));
-                    }
+                    TempData["Error"] = "Operação Proibida: Não pode modificar dados de Administradores globais.";
+                    return RedirectToAction(nameof(ListEmployees));
                 }
-
-                await transaction.CommitAsync();
-                TempData["Success"] = "Colaborador e todos os registos associados foram eliminados.";
             }
-            catch (Exception ex)
+
+            if (!ModelState.IsValid)
             {
-                await transaction.RollbackAsync();
-                TempData["Error"] = "Erro fatal: " + ex.Message;
+                await PopulateLists(model, managerOrgId);
+                return View($"{ViewPath}EditEmployee.cshtml", model);
             }
 
+            emp.FullName = model.FullName;
+            emp.EmployeeNumber = model.EmployeeNumber;
+            emp.Department = model.Department;
+            emp.IsActive = model.IsActive;
+
+            if (User.IsInRole("Admin"))
+            {
+                emp.OrganizationId = model.OrganizationId;
+            }
+
+            if (emp.User != null)
+            {
+                emp.User.Email = model.Email;
+                emp.User.UserName = model.Email;
+                emp.User.NormalizedEmail = model.Email.ToUpper();
+                emp.User.NormalizedUserName = model.Email.ToUpper();
+
+                var currentRoles = await _userManager.GetRolesAsync(emp.User);
+                if (!currentRoles.Contains(model.SelectedRole))
+                {
+                    await _userManager.RemoveFromRolesAsync(emp.User, currentRoles);
+                    await _userManager.AddToRoleAsync(emp.User, model.SelectedRole);
+                }
+            }
+
+            _context.Update(emp);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Colaborador atualizado com sucesso!";
+            return RedirectToAction(nameof(ListEmployees));
+        }
+
+        [HttpPost("ResetPassword")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ResetPassword(int id, string newPassword)
+        {
+            if (string.IsNullOrWhiteSpace(newPassword) || newPassword.Length < 6)
+            {
+                TempData["Error"] = "A nova password deve conter pelo menos 6 caracteres.";
+                return RedirectToAction(nameof(EditEmployee), new { id });
+            }
+
+            var emp = await _context.Employees
+                .IgnoreQueryFilters()
+                .Include(e => e.User)
+                .FirstOrDefaultAsync(e => e.Id == id);
+
+            if (emp == null || emp.User == null) return NotFound();
+
+            var managerOrgId = await GetLoggedUserOrganizationId();
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && emp.OrganizationId != managerOrgId)
+            {
+                return Forbid();
+            }
+
+            var targetRoles = await _userManager.GetRolesAsync(emp.User);
+            if (targetRoles.Contains("Admin"))
+            {
+                TempData["Error"] = "Impossível processar: A password de uma conta Admin não pode ser alterada externamente.";
+                return RedirectToAction(nameof(ListEmployees));
+            }
+
+            var token = await _userManager.GeneratePasswordResetTokenAsync(emp.User);
+            var result = await _userManager.ResetPasswordAsync(emp.User, token, newPassword);
+
+            if (result.Succeeded)
+            {
+                TempData["Success"] = "Password redefinida com sucesso!";
+            }
+            else
+            {
+                TempData["Error"] = "Erro ao redefinir password: " + string.Join(", ", result.Errors.Select(e => e.Description));
+            }
+
+            return RedirectToAction(nameof(EditEmployee), new { id });
+        }
+
+        [HttpPost("DeleteEmployee/{id:int}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteEmployee(int id)
+        {
+            if (!User.IsInRole("Admin")) return Forbid();
+
+            var emp = await _context.Employees
+                .IgnoreQueryFilters()
+                .Include(e => e.User)
+                .FirstOrDefaultAsync(e => e.Id == id);
+
+            if (emp == null) return NotFound();
+
+            if (emp.User != null)
+            {
+                var targetRoles = await _userManager.GetRolesAsync(emp.User);
+                if (targetRoles.Contains("Admin"))
+                {
+                    TempData["Error"] = "Ação Inválida: Uma conta de Administrador não pode ser eliminada.";
+                    return RedirectToAction(nameof(ListEmployees));
+                }
+            }
+
+            var identityUser = emp.User;
+
+            _context.Employees.Remove(emp);
+            await _context.SaveChangesAsync();
+
+            if (identityUser != null)
+            {
+                await _userManager.DeleteAsync(identityUser);
+            }
+
+            TempData["Success"] = "Colaborador e conta de utilizador removidos com sucesso.";
             return RedirectToAction(nameof(ListEmployees));
         }
     }

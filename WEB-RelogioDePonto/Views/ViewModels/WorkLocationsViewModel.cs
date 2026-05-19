@@ -33,6 +33,8 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Ativar Limitação por Raio (Geofence)")]
         public bool RequiresGeofence { get; set; }
 
+        // MUDANÇA AQUI: Adicionado o limite numérico com mensagem traduzida
+        [Range(100, 1000, ErrorMessage = "Por favor, introduza um valor entre 100 e 1000 metros.")]
         [Display(Name = "Raio Permitido (Metros)")]
         public double? AllowedRadiusMeters { get; set; }
 

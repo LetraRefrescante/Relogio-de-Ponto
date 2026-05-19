@@ -1,8 +1,190 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+﻿@model WEB_RelogioDePonto.ViewModels.HomeIndexViewModel
+@using WEB_RelogioDePonto.Models
+
+@{
+    ViewData["Title"] = "Registo de Ponto";
+
+    // MÁQUINA DE ESTADOS (Lógica de exibição dos botões)
+    bool canClockIn = Model.LastEntryType == null || Model.LastEntryType == EntryType.ClockOut;
+    bool canClockOut = Model.LastEntryType == EntryType.ClockIn || Model.LastEntryType == EntryType.EndBreak;
+    bool canStartBreak = Model.LastEntryType == EntryType.ClockIn || Model.LastEntryType == EntryType.EndBreak;
+    bool canEndBreak = Model.LastEntryType == EntryType.StartBreak;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6 text-center">
+            <div class="card shadow border-0">
+                <div class="card-body p-5">
+                    <h2 class="fw-bold mb-2">Olá, @Model.Employee?.FullName!</h2>
+                    <p class="text-muted mb-4">Empresa: <strong>@Model.Employee?.Organization?.Name</strong></p>
+
+                    <div id="clock" class="h3 fw-bold text-primary mb-4"></div>
+
+                    <!-- 1. SELEÇÃO DA OBRA -->
+                    <div class="mb-4 text-start">
+                        <label class="form-label fw-bold"><i class="fas fa-map-marker-alt me-2"></i>Selecione o Local / Obra:</label>
+                        <select id="workLocationSelect" class="form-select form-select-lg shadow-sm">
+                            <option value="">-- Escolha um local autorizado --</option>
+                            @foreach (var loc in Model.AllowedLocations)
+                            {
+                                <!-- Injeta as coordenadas no HTML para validação em JS -->
+                                <option value="@loc.Id" data-lat="@loc.Latitude" data-lng="@loc.Longitude" data-radius="100">
+                                    @loc.Name
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- MENSAGEM DE ERRO GPS -->
+                    <div id="gpsError" class="alert alert-danger d-none shadow-sm text-start" role="alert">
+                        <i class="fas fa-exclamation-triangle me-2"></i><span id="gpsErrorMessage"></span>
+                    </div>
+
+                    <!-- 2. BOTÕES DE AÇÃO -->
+                    <div class="d-grid gap-3 mt-4">
+
+                        <form id="timeClockForm" asp-controller="SelfService" asp-action="RegisterTime" method="post">
+                            <input type="hidden" id="selectedLocationId" name="WorkLocationId" />
+                            <input type="hidden" id="selectedEntryType" name="EntryType" />
+                            <input type="hidden" id="userLat" name="Latitude" />
+                            <input type="hidden" id="userLng" name="Longitude" />
+
+                            @if (canClockIn)
+                            {
+                                <button type="button" class="btn btn-success btn-lg py-3 shadow-sm w-100 action-btn" data-type="ClockIn">
+                                    <i class="fas fa-sign-in-alt me-2"></i> Registar Entrada
+                                </button>
+                            }
+
+                            @if (canStartBreak)
+                            {
+                                <button type="button" class="btn btn-warning btn-lg py-3 shadow-sm w-100 action-btn" data-type="StartBreak">
+                                    <i class="fas fa-coffee me-2"></i> Iniciar Pausa
+                                </button>
+                            }
+
+                            @if (canEndBreak)
+                            {
+                                <button type="button" class="btn btn-info text-white btn-lg py-3 shadow-sm w-100 action-btn" data-type="EndBreak">
+                                    <i class="fas fa-briefcase me-2"></i> Terminar Pausa
+                                </button>
+                            }
+
+                            @if (canClockOut)
+                            {
+                                <button type="button" class="btn btn-danger btn-lg py-3 shadow-sm w-100 action-btn" data-type="ClockOut">
+                                    <i class="fas fa-sign-out-alt me-2"></i> Registar Saída
+                                </button>
+                            }
+                        </form>
+                    </div>
+
+                    <hr class="my-4">
+
+                    <a asp-controller="SelfService" asp-action="MyTimeClock" class="btn btn-outline-primary w-100">
+                        <i class="fas fa-history me-2"></i> Ver o Meu Histórico
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script>
+        // 1. Relógio em tempo real
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString();
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // 2. Cálculo da Distância (Fórmula de Haversine)
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // Raio da terra em metros
+            const φ1 = lat1 * Math.PI/180;
+            const φ2 = lat2 * Math.PI/180;
+            const Δφ = (lat2-lat1) * Math.PI/180;
+            const Δλ = (lon2-lon1) * Math.PI/180;
+
+            const a = Math.sin(Δφ/2) * Math.sin(Δφ/2) +
+                      Math.cos(φ1) * Math.cos(φ2) *
+                      Math.sin(Δλ/2) * Math.sin(Δλ/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c; // Distância em metros
+        }
+
+        // 3. Fluxo de cliques nos botões
+        document.querySelectorAll('.action-btn').forEach(btn => {
+            btn.addEventListener('click', function () {
+                const select = document.getElementById('workLocationSelect');
+                const errorDiv = document.getElementById('gpsError');
+                const errorMsg = document.getElementById('gpsErrorMessage');
+
+                errorDiv.classList.add('d-none'); // Esconder erro anterior
+
+                // Validar se escolheu local
+                if (select.value === "") {
+                    errorMsg.innerText = "Por favor, selecione primeiro a Obra/Local.";
+                    errorDiv.classList.remove('d-none');
+                    return;
+                }
+
+                // Definir a ação que está a ser feita no form hidden
+                document.getElementById('selectedEntryType').value = this.getAttribute('data-type');
+                document.getElementById('selectedLocationId').value = select.value;
+
+                // Obter dados da obra selecionada
+                const selectedOption = select.options[select.selectedIndex];
+                const workLat = parseFloat(selectedOption.getAttribute('data-lat'));
+                const workLng = parseFloat(selectedOption.getAttribute('data-lng'));
+                const workRadius = parseFloat(selectedOption.getAttribute('data-radius')) || 100; // default 100m
+
+                // Pedir GPS
+                if (navigator.geolocation) {
+                    // Mudar texto do botão para mostrar carregamento
+                    const originalHtml = this.innerHTML;
+                    this.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>A validar localização...';
+                    this.disabled = true;
+
+                    navigator.geolocation.getCurrentPosition(
+                        function (position) {
+                            const userLat = position.coords.latitude;
+                            const userLng = position.coords.longitude;
+
+                            // Guardar coordenadas no form
+                            document.getElementById('userLat').value = userLat;
+                            document.getElementById('userLng').value = userLng;
+
+                            // Calcular distância
+                            const distance = calculateDistance(userLat, userLng, workLat, workLng);
+
+                            if (distance > workRadius) {
+                                // ERRO: Fora do raio
+                                errorMsg.innerText = "Não é possível registar o ponto porque se encontra fora do local autorizado para esta obra (" + Math.round(distance) + "m de distância).";
+                                errorDiv.classList.remove('d-none');
+                                btn.innerHTML = originalHtml;
+                                btn.disabled = false;
+                            } else {
+                                // SUCESSO: Submeter formulário
+                                document.getElementById('timeClockForm').submit();
+                            }
+                        },
+                        function (error) {
+                            errorMsg.innerText = "Tem de permitir o acesso à localização para registar o ponto.";
+                            errorDiv.classList.remove('d-none');
+                            btn.innerHTML = originalHtml;
+                            btn.disabled = false;
+                        },
+                        { enableHighAccuracy: true, timeout: 10000 }
+                    );
+                } else {
+                    errorMsg.innerText = "O seu navegador não suporta geolocalização.";
+                    errorDiv.classList.remove('d-none');
+                }
+            });
+        });
+    </script>
+}

@@ -58,7 +58,7 @@
                                 <input asp-for="Email" class="form-control" placeholder="email@empresa.com" />
                                 <span asp-validation-for="Email" class="text-danger small"></span>
                             </div>
-                            
+
                             <div class="col-md-6 mb-3">
                                 <label asp-for="Password" class="form-label fw-bold">Password Inicial</label>
                                 <input asp-for="Password" class="form-control" type="password" placeholder="Mínimo 6 caracteres" />
@@ -78,23 +78,20 @@
                                 <span asp-validation-for="Department" class="text-danger small"></span>
                             </div>
 
-                            @* ROLES *@
-                            <div class="col-md-12 mb-3">
-                                <label asp-for="SelectedRole" class="form-label fw-bold">Nível de Acesso (Função)</label>
-                                @if (User.IsInRole("Admin"))
-                                {
+                            @* ROLES (Só fica visível e estruturado se for Administrador) *@
+                            @if (User.IsInRole("Admin"))
+                            {
+                                <div class="col-md-12 mb-3">
+                                    <label asp-for="SelectedRole" class="form-label fw-bold">Nível de Acesso (Função)</label>
                                     <select asp-for="SelectedRole" asp-items="Model.Roles" class="form-select border-primary"></select>
-                                }
-                                else
-                                {
-                                    <div class="input-group">
-                                        <input type="text" class="form-control bg-light" value="Colaborador (Employee)" readonly />
-                                        <span class="input-group-text bg-light text-muted"><i class="fas fa-user-lock"></i></span>
-                                    </div>
-                                    <input type="hidden" asp-for="SelectedRole" value="Employee" />
-                                }
-                                <span asp-validation-for="SelectedRole" class="text-danger small"></span>
-                            </div>
+                                    <span asp-validation-for="SelectedRole" class="text-danger small"></span>
+                                </div>
+                            }
+                            else
+                            {
+                                @* Se for Manager, não vê o campo, mas o formulário assume automaticamente a role padrão *@
+                                <input type="hidden" asp-for="SelectedRole" value="Employee" />
+                            }
                         </div>
 
                         <hr class="my-4">

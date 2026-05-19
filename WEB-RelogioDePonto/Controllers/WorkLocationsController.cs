@@ -23,12 +23,12 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // --- MÉTODOS AUXILIARES ---
+        // MÉTODOS AUXILIARES
 
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
-            if (string.IsNullOrEmpty(userId)) return null;
+            if (userId == null) return null;
 
             var emp = await _context.Employees
                 .IgnoreQueryFilters()
@@ -90,7 +90,7 @@ namespace WEB_RelogioDePonto.Controllers
             {
                 OrganizationId = orgId ?? 0,
                 IsActive = true,
-                RequiresGeofence = false, // Desativado por padrão
+                RequiresGeofence = false,
                 AllowedRadiusMeters = null,
                 Organizations = await GetOrgsList(orgId)
             };
@@ -116,7 +116,6 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
-            // MODIFICADO: Validação foca-se exclusivamente na Checkmark / Switch
             if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
             {
                 ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 1000 metros.");
@@ -132,10 +131,7 @@ namespace WEB_RelogioDePonto.Controllers
                     OrganizationId = model.OrganizationId,
                     Latitude = model.Latitude ?? 0,
                     Longitude = model.Longitude ?? 0,
-
-                    // Se a checkmark estiver ativa, grava o valor, caso contrário limpa para 0
                     AllowedRadiusMeters = model.RequiresGeofence ? (model.AllowedRadiusMeters ?? 0) : 0,
-
                     IsActive = model.IsActive
                 };
 
@@ -180,11 +176,8 @@ namespace WEB_RelogioDePonto.Controllers
                 OrganizationId = loc.OrganizationId,
                 Latitude = loc.Latitude,
                 Longitude = loc.Longitude,
-
-                // Se na base de dados o raio for maior que 0, a Checkmark inicia como ativa (true)
                 RequiresGeofence = loc.AllowedRadiusMeters > 0,
                 AllowedRadiusMeters = loc.AllowedRadiusMeters > 0 ? loc.AllowedRadiusMeters : null,
-
                 IsActive = loc.IsActive,
                 Organizations = await GetOrgsList(managerOrgId)
             };
@@ -198,7 +191,6 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
 
-            // MODIFICADO: Validação idêntica baseada na Checkmark para o método de Edição
             if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
             {
                 ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 1000 metros.");
@@ -224,12 +216,12 @@ namespace WEB_RelogioDePonto.Controllers
             loc.Name = model.Name;
             loc.Address = model.Address;
             loc.LocationType = model.LocationType;
-            loc.Latitude = model.Latitude ?? loc.Latitude;
-            loc.Longitude = model.Longitude ?? loc.Longitude;
 
-            // Se o switch estiver ligado, salva o raio submetido. Caso contrário, repõe a 0.
+            // CORREÇÃO: Força o 0 se o utilizador limpar o campo GPS
+            loc.Latitude = model.Latitude ?? 0;
+            loc.Longitude = model.Longitude ?? 0;
+
             loc.AllowedRadiusMeters = model.RequiresGeofence ? (model.AllowedRadiusMeters ?? 0) : 0;
-
             loc.IsActive = model.IsActive;
 
             if (User.IsInRole("Admin"))

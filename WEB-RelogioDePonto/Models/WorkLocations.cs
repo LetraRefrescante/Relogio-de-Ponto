@@ -1,6 +1,34 @@
-﻿namespace WEB_RelogioDePonto.Models
+﻿using System;
+using System.ComponentModel.DataAnnotations;
+
+namespace WEB_RelogioDePonto.Models
 {
-    public enum LocationType { Office, Shop, Factory, Warehouse, ConstructionSite, Client, DistanceWork, Other }
+    public enum LocationType
+    {
+        [Display(Name = "Escritório")]
+        Office,
+
+        [Display(Name = "Loja")]
+        Shop,
+
+        [Display(Name = "Fábrica")]
+        Factory,
+
+        [Display(Name = "Armazém")]
+        Warehouse,
+
+        [Display(Name = "Obra")]
+        ConstructionSite,
+
+        [Display(Name = "Cliente")]
+        Client,
+
+        [Display(Name = "Trabalho Remoto")]
+        DistanceWork,
+
+        [Display(Name = "Outro")]
+        Other
+    }
 
     public class WorkLocation
     {

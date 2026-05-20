@@ -116,9 +116,10 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
+            // Validação de intervalo atualizada para 100-500
             if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
             {
-                ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 1000 metros.");
+                ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 500 metros.");
             }
 
             if (ModelState.IsValid)
@@ -191,9 +192,10 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
 
+            // Validação de intervalo atualizada para 100-500
             if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
             {
-                ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 1000 metros.");
+                ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 500 metros.");
             }
 
             if (!ModelState.IsValid)
@@ -217,7 +219,6 @@ namespace WEB_RelogioDePonto.Controllers
             loc.Address = model.Address;
             loc.LocationType = model.LocationType;
 
-            // CORREÇÃO: Força o 0 se o utilizador limpar o campo GPS
             loc.Latitude = model.Latitude ?? 0;
             loc.Longitude = model.Longitude ?? 0;
 

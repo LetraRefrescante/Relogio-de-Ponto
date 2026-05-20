@@ -1,56 +1,273 @@
 ﻿@model WEB_RelogioDePonto.Models.Employee
-
+@using WEB_RelogioDePonto.Models
 @{
     ViewData["Title"] = "Registo de Ponto";
+    var currentState = (EntryType?)ViewBag.CurrentState;
+    var todayEntries = (IEnumerable<TimeClockEntry>)ViewBag.TodayEntries ?? new List<TimeClockEntry>();
 }
 
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-6 text-center">
-            <div class="card shadow border-0">
-                <div class="card-body p-5">
-                    <h2 class="fw-bold mb-2">Olá, @Model.FullName!</h2>
-                    <p class="text-muted mb-4">Empresa: <strong>@Model.Organization?.Name</strong></p>
-                    
-                    <div id="clock" class="h4 fw-bold text-primary mb-4"></div>
+<div class="container mt-4">
+    <div class="row g-4">
 
-                    <div class="d-grid gap-3">
-                        @* FORMULÁRIO DE ENTRADA *@
-                        <form asp-controller="SelfService" asp-action="ClockIn" method="post">
-                            <button type="submit" class="btn btn-success btn-lg py-3 shadow-sm w-100">
-                                <i class="fas fa-sign-in-alt me-2"></i> Registar Entrada (Clock-In)
-                            </button>
-                        </form>
-                        
-                        @* FORMULÁRIO DE SAÍDA *@
-                        <form asp-controller="SelfService" asp-action="ClockOut" method="post">
-                            <button type="submit" class="btn btn-danger btn-lg py-3 shadow-sm w-100">
-                                <i class="fas fa-sign-out-alt me-2"></i> Registar Saída (Clock-Out)
-                            </button>
+        <!-- COLUNA DA ESQUERDA: INTERAÇÃO E CARTÃO PRINCIPAL -->
+        <div class="col-lg-5">
+            <div class="card shadow border-0 rounded-3 text-center h-100">
+                <div class="card-body p-5 d-flex flex-column justify-content-between">
+                    <div>
+                        <h3 class="fw-bold mb-1">Olá, @Model.FullName!</h3>
+                        <p class="text-muted small mb-4">Empresa: <strong>@Model.Organization?.Name</strong></p>
+
+                        <!-- Exibição do Estado Atual -->
+                        <div class="mb-4">
+                            <span class="text-muted d-block small uppercase fw-bold mb-1">Estado Atual</span>
+                            @if (currentState == null || currentState == EntryType.ClockOut)
+                            {
+                                <span class="badge bg-secondary fs-5 px-4 py-2 rounded-pill"><i class="fas fa-moon me-2"></i>Fora de Serviço</span>
+                            }
+                            else if (currentState == EntryType.ClockIn || currentState == EntryType.EndBreak)
+                            {
+                                <span class="badge bg-success fs-5 px-4 py-2 rounded-pill"><i class="fas fa-briefcase me-2"></i>Em Serviço</span>
+                            }
+                            else if (currentState == EntryType.StartBreak)
+                            {
+                                <span class="badge bg-warning text-dark fs-5 px-4 py-2 rounded-pill"><i class="fas fa-coffee me-2"></i>Em Pausa</span>
+                            }
+                        </div>
+
+                        <!-- Relógio Digital Dinâmico -->
+                        <div class="bg-light rounded-3 py-3 px-4 mb-4 border border-dashed">
+                            <div class="text-muted small fw-medium">@DateTime.Today.ToString("dd 'de' MMMM 'de' yyyy")</div>
+                            <div id="clock" class="display-6 fw-bold text-primary my-1">00:00:00</div>
+                        </div>
+
+                        <!-- Formulário de Ação Único Dinâmico -->
+                        <form id="timeClockForm" asp-controller="SelfService" asp-action="RegisterTimeEntry" method="post" class="needs-validation">
+                            @Html.AntiForgeryToken()
+
+                            <!-- Inputs Ocultos de Geolocalização -->
+                            <input type="hidden" id="Latitude" name="Latitude" />
+                            <input type="hidden" id="Longitude" name="Longitude" />
+
+                            <!-- Seleção obrigatória da Obra / Localização -->
+                            <div class="text-start mb-4">
+                                <label for="WorkLocationId" class="form-label fw-bold text-muted small">Selecionar Local / Obra Autorizada</label>
+                                <div class="input-group">
+                                    <span class="input-group-text bg-white"><i class="fas fa-map-marked-alt text-primary"></i></span>
+                                    <select id="WorkLocationId" name="WorkLocationId" class="form-select shadow-none" required>
+                                        <option value="">-- Escolha a obra onde se encontra --</option>
+                                        @if (ViewBag.AvailableLocations != null)
+                                        {
+                                            foreach (var loc in ViewBag.AvailableLocations)
+                                            {
+                                                <option value="@loc.Id">@loc.Name (Raio: @loc.AllowedRadiusMeters metros)</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                                <div class="invalid-feedback d-block mt-1" id="location-error-msg" style="display:none;"></div>
+                            </div>
+
+                            <!-- Botão Principal Contextual -->
+                            <div class="d-grid gap-2">
+                                @if (currentState == null || currentState == EntryType.ClockOut)
+                                {
+                                    <button type="submit" class="btn btn-success btn-lg py-3 shadow-sm fw-bold action-btn" data-type="ClockIn">
+                                        <i class="fas fa-sign-in-alt me-2"></i> Registar Entrada (Clock-In)
+                                    </button>
+                                }
+                                else if (currentState == EntryType.ClockIn || currentState == EntryType.EndBreak)
+                                {
+                                    <button type="submit" class="btn btn-warning btn-lg py-3 shadow-sm fw-bold text-dark action-btn mb-2" data-type="StartBreak">
+                                        <i class="fas fa-coffee me-2"></i> Iniciar Pausa
+                                    </button>
+                                    <button type="submit" class="btn btn-danger btn-lg py-3 shadow-sm fw-bold action-btn" data-type="ClockOut">
+                                        <i class="fas fa-sign-out-alt me-2"></i> Registar Saída (Clock-Out)
+                                    </button>
+                                }
+                                else if (currentState == EntryType.StartBreak)
+                                {
+                                    <button type="submit" class="btn btn-info btn-lg py-3 shadow-sm fw-bold text-dark action-btn" data-type="EndBreak">
+                                        <i class="fas fa-history me-2"></i> Terminar Pausa (Fim Pausa)
+                                    </button>
+                                }
+                                <input type="hidden" id="EntryTypeSubmit" name="EntryTypeSubmit" value="" />
+                            </div>
                         </form>
                     </div>
 
-                    <hr class="my-4">
-
-                    <a asp-controller="SelfService" asp-action="MyTimeClock" class="btn btn-outline-primary w-100">
-                        <i class="fas fa-history me-2"></i> Ver o Meu Histórico
-                    </a>
+                    <div class="mt-4 pt-3 border-top">
+                        <a asp-controller="SelfService" asp-action="MyTimeClock" class="btn btn-outline-primary btn-sm w-100 rounded-pill">
+                            <i class="fas fa-list me-2"></i> Ver Todo o Histórico
+                        </a>
+                    </div>
                 </div>
             </div>
-            <p class="mt-4 text-muted small">
-                <i class="fas fa-map-marker-alt text-danger"></i> A sua localização e fuso horário serão capturados automaticamente.
-            </p>
         </div>
+
+        <!-- COLUNA DA DIREITA: DASHBOARD DIÁRIO / MÉTRICAS -->
+        <div class="col-lg-7">
+            <!-- Métricas Calculadas -->
+            <div class="row g-3 mb-4">
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card p-3 border-0 shadow-sm rounded-3 bg-white border-start border-primary border-4">
+                        <small class="text-muted text-uppercase fw-bold">Trabalhado</small>
+                        <h4 class="fw-bold mb-0 text-primary mt-1">@ViewBag.TotalWorkedTime</h4>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card p-3 border-0 shadow-sm rounded-3 bg-white border-start border-warning border-4">
+                        <small class="text-muted text-uppercase fw-bold">Em Pausa</small>
+                        <h4 class="fw-bold mb-0 text-warning mt-1">@ViewBag.TotalBreakTime</h4>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card p-3 border-0 shadow-sm rounded-3 bg-white border-start border-success border-4">
+                        <small class="text-muted text-uppercase fw-bold">1ª Entrada</small>
+                        <h4 class="fw-bold mb-0 text-success mt-1">@ViewBag.FirstClockIn</h4>
+                    </div>
+                </div>
+                <div class="col-sm-6 col-xl-3">
+                    <div class="card p-3 border-0 shadow-sm rounded-3 bg-white border-start border-danger border-4">
+                        <small class="text-muted text-uppercase fw-bold">Última Saída</small>
+                        <h4 class="fw-bold mb-0 text-danger mt-1">@ViewBag.LastClockOut</h4>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Histórico do Próprio Dia -->
+            <div class="card shadow border-0 rounded-3">
+                <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center">
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-history me-2 text-muted"></i>Registos de Hoje</h5>
+                    <span class="badge bg-light text-dark border fw-medium px-2 py-1">@todayEntries.Count() Registos</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Hora</th>
+                                    <th>Evento</th>
+                                    <th>Obra / Local</th>
+                                    <th class="text-center">Localização</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (todayEntries.Any())
+                                {
+                                    foreach (var entry in todayEntries)
+                                    {
+                                        <tr>
+                                            <td class="ps-3 fw-bold">@entry.EntryDateTime.ToLocalTime().ToString("HH:mm:ss")</td>
+                                            <td>
+                                                @switch (entry.EntryType)
+                                                {
+                                                    case EntryType.ClockIn:
+                                                        <span class="badge bg-success rounded-pill px-3">Entrada</span>
+                                                        break;
+                                                    case EntryType.ClockOut:
+                                                        <span class="badge bg-danger rounded-pill px-3">Saída</span>
+                                                        break;
+                                                    case EntryType.StartBreak:
+                                                        <span class="badge bg-warning text-dark rounded-pill px-3">Início Pausa</span>
+                                                        break;
+                                                    case EntryType.EndBreak:
+                                                        <span class="badge bg-info text-dark rounded-pill px-3">Fim Pausa</span>
+                                                        break;
+                                                }
+                                            </td>
+                                            <td>
+                                                <small class="fw-medium text-dark">@(entry.WorkLocation?.Name ?? "N/A")</small>
+                                                @if (entry.DistanceMeters > 0)
+                                                {
+                                                    <span class="d-block text-muted" style="font-size: 0.75rem;">A @Math.Round(entry.DistanceMeters, 0)m do centro</span>
+                                                }
+                                            </td>
+                                            <td class="text-center">
+                                                @if (entry.IsLocationValid)
+                                                {
+                                                    <i class="fas fa-check-circle text-success fs-5" title="Dentro do raio autorizado"></i>
+                                                }
+                                                else
+                                                {
+                                                    <i class="fas fa-exclamation-triangle text-warning fs-5" title="Fora do raio autorizado / Inválido"></i>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center py-5 text-muted">
+                                            <i class="fas fa-fingerprint fa-2x opacity-25 d-block mb-2"></i>
+                                            Nenhum ponto batido no dia de hoje.
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
     </div>
 </div>
 
 @section Scripts {
     <script>
+        // Relógio em tempo real
         function updateClock() {
             const now = new Date();
-            document.getElementById('clock').innerText = now.toLocaleTimeString();
+            document.getElementById('clock').innerText = now.toLocaleTimeString('pt-PT');
         }
         setInterval(updateClock, 1000);
         updateClock();
+
+        // Captura o tipo de clique no botão e solicita coordenadas GPS
+        document.querySelectorAll('.action-btn').forEach(button => {
+            button.addEventListener('click', function(e) {
+                e.preventDefault();
+
+                const form = document.getElementById('timeClockForm');
+                const workLocationSelect = document.getElementById('WorkLocationId');
+                const typeInput = document.getElementById('EntryTypeSubmit');
+
+                // Validação manual da seleção de obra
+                if (!workLocationSelect.value) {
+                    workLocationSelect.classList.add('is-invalid');
+                    return;
+                }
+                workLocationSelect.classList.remove('is-invalid');
+                typeInput.value = this.getAttribute('data-type');
+
+                // Solicita Geolocalização HTML5 do navegador
+                if (navigator.geolocation) {
+                    button.disabled = true;
+                    const originalText = button.innerHTML;
+                    button.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span> A validar GPS...`;
+
+                    navigator.geolocation.getCurrentPosition(
+                        function(position) {
+                            document.getElementById('Latitude').value = position.coords.latitude;
+                            document.getElementById('Longitude').value = position.coords.longitude;
+                            form.submit();
+                        },
+                        function(error) {
+                            button.disabled = false;
+                            button.innerHTML = originalText;
+                            let errorMsg = "Necessita de ativar a localização no navegador para poder picar o ponto.";
+                            if (error.code === error.PERMISSION_DENIED) {
+                                errorMsg = "Permissão de localização recusada. Por favor, autorize o acesso ao GPS.";
+                            }
+                            alert(errorMsg);
+                        },
+                        { enableHighAccuracy: true, timeout: 10000 }
+                    );
+                } else {
+                    alert("O seu navegador não suporta geolocalização por GPS.");
+                }
+            });
+        });
     </script>
 }

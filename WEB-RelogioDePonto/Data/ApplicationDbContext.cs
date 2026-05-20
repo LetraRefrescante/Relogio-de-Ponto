@@ -1,8 +1,8 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using WEB_RelogioDePonto.Models;
 using System.Security.Claims;
-using Microsoft.AspNetCore.Identity; // Adicionado para IdentityUserToken
+using WEB_RelogioDePonto.Models;
 
 namespace WEB_RelogioDePonto.Data
 {
@@ -10,6 +10,7 @@ namespace WEB_RelogioDePonto.Data
     {
         private readonly int _userOrganizationId;
         private readonly bool _isAdmin;
+        private readonly string? _currentUserId;
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IHttpContextAccessor httpContextAccessor)
             : base(options)
@@ -20,14 +21,33 @@ namespace WEB_RelogioDePonto.Data
             if (user?.Identity?.IsAuthenticated == true && !_isAdmin)
             {
                 var userId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                _currentUserId = userId;
+
                 if (!string.IsNullOrEmpty(userId))
                 {
-                    _userOrganizationId = this.Set<Employee>()
-                        .IgnoreQueryFilters()
-                        .AsNoTracking()
-                        .Where(e => e.UserId == userId)
-                        .Select(e => e.OrganizationId)
-                        .FirstOrDefault();
+                    try
+                    {
+                        using (var lookupContext = new DbContext(options))
+                        {
+                            // Acedemos à tabela de forma direta através do Set<T> nativo do EF
+                            var orgId = lookupContext.Set<Employee>()
+                                .IgnoreQueryFilters()
+                                .AsNoTracking()
+                                .Where(e => e.UserId == userId)
+                                .Select(e => e.OrganizationId)
+                                .FirstOrDefault();
+
+                            if (orgId > 0)
+                            {
+                                _userOrganizationId = orgId;
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        // Falha segura se a BD ainda não estiver pronta
+                        _userOrganizationId = 0;
+                    }
                 }
             }
         }
@@ -46,7 +66,7 @@ namespace WEB_RelogioDePonto.Data
             });
 
             // FILTROS GLOBAIS
-            modelBuilder.Entity<Employee>().HasQueryFilter(e => _isAdmin || e.OrganizationId == _userOrganizationId);
+            modelBuilder.Entity<Employee>().HasQueryFilter(e => _isAdmin || e.OrganizationId == _userOrganizationId || (_userOrganizationId == 0 && e.UserId == _currentUserId));
             modelBuilder.Entity<WorkLocation>().HasQueryFilter(w => _isAdmin || w.OrganizationId == _userOrganizationId);
             modelBuilder.Entity<TimeClockEntry>().HasQueryFilter(t => _isAdmin || t.OrganizationId == _userOrganizationId);
             modelBuilder.Entity<EmployeeWorkLocation>().HasQueryFilter(ew => _isAdmin || ew.OrganizationId == _userOrganizationId);
@@ -64,8 +84,6 @@ namespace WEB_RelogioDePonto.Data
             modelBuilder.Entity<EmployeeWorkLocation>(entity => {
                 entity.HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(e => e.WorkLocation).WithMany().HasForeignKey(e => e.WorkLocationId).OnDelete(DeleteBehavior.NoAction);
-
-                // Força a propriedade OrganizationId
                 entity.Property(e => e.OrganizationId).IsRequired();
             });
 

@@ -12,7 +12,10 @@
                     <h5 class="mb-0"><i class="fas fa-user-plus me-2"></i>Registar Novo Colaborador</h5>
                 </div>
                 <div class="card-body p-4">
-                    <form asp-controller="Employee" asp-action="CreateEmployee" method="post">
+
+                    <!-- ADICIONADO ID: createForm para o script detetar o envio -->
+                    <form asp-controller="Employee" asp-action="CreateEmployee" method="post" id="createForm">
+
                         <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3 py-2 small"></div>
 
                         <div class="row">
@@ -78,7 +81,7 @@
                                 <span asp-validation-for="Department" class="text-danger small"></span>
                             </div>
 
-                            @* ROLES (Só fica visível e estruturado se for Administrador) *@
+                            @* ROLES *@
                             @if (User.IsInRole("Admin"))
                             {
                                 <div class="col-md-12 mb-3">
@@ -89,7 +92,6 @@
                             }
                             else
                             {
-                                @* Se for Manager, não vê o campo, mas o formulário assume automaticamente a role padrão *@
                                 <input type="hidden" asp-for="SelectedRole" value="Employee" />
                             }
                         </div>
@@ -100,7 +102,9 @@
                             <a asp-action="ListEmployees" class="btn btn-outline-secondary">
                                 <i class="fas fa-arrow-left me-1"></i> Voltar à Lista
                             </a>
-                            <button type="submit" class="btn btn-primary px-5 fw-bold shadow-sm">
+
+                            <!-- ADICIONADO ID: btnSubmit para o script desativar o botão -->
+                            <button type="submit" id="btnSubmit" class="btn btn-primary px-5 fw-bold shadow-sm">
                                 <i class="fas fa-save me-1"></i> Criar Colaborador
                             </button>
                         </div>
@@ -115,4 +119,16 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+
+    <script>
+        // Previne submissões múltiplas (Race conditions no clique do utilizador)
+        $('#createForm').on('submit', function (e) {
+            // Verifica se o formulário é válido antes de bloquear
+            if ($(this).valid()) {
+                const btn = $('#btnSubmit');
+                btn.prop('disabled', true);
+                btn.html('<i class="fas fa-spinner fa-spin me-1"></i> A processar...');
+            }
+        });
+    </script>
 }

@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Diagnostics;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
 using WEB_RelogioDePonto.ViewModels;
@@ -12,37 +11,36 @@ namespace WEB_RelogioDePonto.Controllers
     [Authorize]
     public class HomeController : Controller
     {
-        private readonly ILogger<HomeController> _logger;
         private readonly ApplicationDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
 
-        public HomeController(
-            ILogger<HomeController> logger,
-            ApplicationDbContext context,
-            UserManager<IdentityUser> userManager)
+        public HomeController(ApplicationDbContext context, UserManager<IdentityUser> userManager)
         {
-            _logger = logger;
             _context = context;
             _userManager = userManager;
         }
 
         public async Task<IActionResult> Index()
         {
+            if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+            {
+                return RedirectToAction("Index", "Admin");
+            }
+
             var userId = _userManager.GetUserId(User);
             if (userId == null) return Challenge();
 
+            // Busca única e segura. 
+            // O IgnoreQueryFilters garante que, mesmo que o user esteja 'inativo', o sistema o encontra.
             var employee = await _context.Employees
+                .IgnoreQueryFilters()
                 .Include(e => e.Organization)
                 .FirstOrDefaultAsync(e => e.UserId == userId);
 
+            // SE NÃO EXISTIR, NÃO CRIA! Retorna um aviso.
             if (employee == null)
             {
-                if (User.IsInRole("Admin") || User.IsInRole("Manager"))
-                {
-                    return RedirectToAction("Index", "Admin");
-                }
-
-                return NotFound("Perfil de colaborador não encontrado.");
+                return View("ErrorAccess", (object)"O seu perfil de colaborador não foi encontrado. Contacte o administrador.");
             }
 
             var allowedLocations = await _context.EmployeeWorkLocations
@@ -65,24 +63,6 @@ namespace WEB_RelogioDePonto.Controllers
             };
 
             return View(viewModel);
-        }
-
-        [AllowAnonymous]
-        public IActionResult Privacy()
-        {
-            return View();
-        }
-
-        public IActionResult Map()
-        {
-            return View();
-        }
-
-        [AllowAnonymous]
-        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult Error()
-        {
-            return View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
     }
 }

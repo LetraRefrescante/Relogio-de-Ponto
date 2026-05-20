@@ -1,37 +1,72 @@
 ﻿@using Microsoft.AspNetCore.Identity
 @using WEB_RelogioDePonto.Data
-@using Microsoft.EntityFrameworkCore @* IMPORTANTE: Adicione esta linha para libertar o IgnoreQueryFilters *@
+@using Microsoft.EntityFrameworkCore
 @inject SignInManager<IdentityUser> SignInManager
 @inject UserManager<IdentityUser> UserManager
 @inject ApplicationDbContext DbContextApp
 
-<ul class="navbar-nav">
-    @if (SignInManager.IsSignedIn(User))
-    {
+<ul class="navbar-nav align-items-center">
+@if (SignInManager.IsSignedIn(User))
+{
+        // 1. Obtém o ID do utilizador (GUID do AspNetUsers)
         var currentUserId = UserManager.GetUserId(User);
+
+        // 2. Procura na tabela de Employees APENAS pelo UserId (Foreign Key correta)
+        // Usamos o AsNoTracking() para performance, já que é apenas para leitura no menu
         var currentEmployee = !string.IsNullOrEmpty(currentUserId)
-            ? DbContextApp.Employees.IgnoreQueryFilters().FirstOrDefault(e => e.UserId == currentUserId)
+            ? DbContextApp.Employees
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefault(e => e.UserId == currentUserId)
             : null;
 
-        var userDisplayName = !string.IsNullOrWhiteSpace(currentEmployee?.FullName)
+        // 3. Define o nome de exibição
+        var userDisplayName = currentEmployee != null && !string.IsNullOrWhiteSpace(currentEmployee.FullName)
             ? currentEmployee.FullName
             : (User.Identity?.Name ?? "Utilizador");
 
-        <li class="nav-item">
-            <a class="nav-link text-dark fw-medium" asp-area="Identity" asp-page="/Account/Manage/Index" title="Gerir Conta">
-                <i class="fas fa-user-circle me-1 text-primary"></i> Olá, @userDisplayName!
+        <!-- MENU DROPDOWN DO UTILIZADOR -->
+        <li class="nav-item dropdown">
+            <!-- O Botão Redondo com o Nome do Colaborador -->
+            <a class="nav-link dropdown-toggle text-dark fw-semibold d-flex align-items-center gap-2 px-3 py-2 bg-light rounded-pill"
+               href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="fas fa-user-circle fs-5 text-primary"></i>
+                <span>Olá, @userDisplayName!</span>
             </a>
-        </li>
-        <li class="nav-item">
-            <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
-                <button type="submit" class="nav-link btn btn-link text-dark border-0">Sair</button>
-            </form>
+
+            <!-- O Painel de Opções que expande ao clicar -->
+            <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 rounded-3" aria-labelledby="userDropdown" style="min-width: 210px;">
+                <li>
+                    <a class="dropdown-item py-2 d-flex align-items-center" asp-area="Identity" asp-page="/Account/Manage/Index" title="Gerir Conta">
+                        <i class="fas fa-sliders-h me-2 text-muted" style="width: 20px;"></i>
+                        <span>Definições de Conta</span>
+                    </a>
+                </li>
+                <li>
+                    <a class="dropdown-item py-2 d-flex align-items-center" asp-controller="SelfService" asp-action="MyTimeClock">
+                        <i class="fas fa-history me-2 text-muted" style="width: 20px;"></i>
+                        <span>O Meu Ponto</span>
+                    </a>
+                </li>
+
+                <li><hr class="dropdown-divider"></li>
+
+                <li>
+                    <!-- O Botão Sair integrado de forma limpa dentro do formulário -->
+                    <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
+                        <button type="submit" class="dropdown-item py-2 text-danger fw-medium d-flex align-items-center border-0 bg-transparent w-100 text-start">
+                            <i class="fas fa-sign-out-alt me-2" style="width: 20px;"></i>
+                            <span>Sair</span>
+                        </button>
+                    </form>
+                </li>
+            </ul>
         </li>
     }
     else
     {
         <li class="nav-item">
-            <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">Login</a>
+            <a class="nav-link text-dark fw-bold px-3" asp-area="Identity" asp-page="/Account/Login">Login</a>
         </li>
     }
 </ul>

@@ -86,23 +86,37 @@ namespace WEB_RelogioDePonto.Controllers
         [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
         {
-            var query = _context.Employees
-                .IgnoreQueryFilters()
+            var employees = await _context.Employees
+                .IgnoreQueryFilters() 
                 .Include(e => e.User)
                 .Include(e => e.Organization)
                 .AsNoTracking()
-                .AsQueryable();
+                .ToListAsync();
 
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+            var userRolesDict = new Dictionary<string, IList<string>>();
+
+            foreach (var emp in employees)
             {
-                var orgId = await GetLoggedUserOrganizationId();
-                query = query.Where(e => e.OrganizationId == orgId);
+                if (emp.User != null && !string.IsNullOrEmpty(emp.UserId))
+                {
+                    var roles = await _userManager.GetRolesAsync(emp.User);
+                    userRolesDict[emp.UserId] = roles;
+                }
+                else
+                {
+                    userRolesDict[emp.UserId ?? "SEM_ID_" + emp.Id] = new List<string>();
+                }
             }
 
-            var employees = await query.OrderBy(e => e.FullName).ToListAsync();
+            // 2. Passamos os dados necessários para a View
+            ViewBag.UserRoles = userRolesDict;
 
-            // Força o ASP.NET a abrir o ficheiro na pasta correta
-            return View($"{ViewPath}ListEmployees.cshtml", employees);
+            // 3. Isto vai enviar o contador para a página. 
+            // Na View, o Debug block que criámos anteriormente lerá isto.
+            ViewBag.DebugCount = employees.Count;
+
+            // 4. CAMINHO EXPLÍCITO (Isto resolve o erro 'View not found')
+            return View("~/Views/Admin/Employees/ListEmployees.cshtml", employees);
         }
 
         // --- NOVOS MÉTODOS DE CRIAÇÃO ---
@@ -130,47 +144,70 @@ namespace WEB_RelogioDePonto.Controllers
                 return View($"{ViewPath}CreateEmployee.cshtml", model);
             }
 
-            // 1. Criar utilizador de login (Identity)
-            var user = new IdentityUser
+            // Validação de email existente
+            var existingUser = await _userManager.FindByEmailAsync(model.Email);
+            if (existingUser != null)
             {
-                UserName = model.Email,
-                Email = model.Email
-            };
-
-            var result = await _userManager.CreateAsync(user, model.Password);
-
-            if (result.Succeeded)
-            {
-                // 2. Atribuir a Role (Admin escolhe, Manager força "Employee")
-                var roleToAssign = User.IsInRole("Admin") && !string.IsNullOrEmpty(model.SelectedRole)
-                                   ? model.SelectedRole
-                                   : "Employee";
-
-                await _userManager.AddToRoleAsync(user, roleToAssign);
-
-                // 3. Criar a ficha do Colaborador
-                var newEmployee = new Employee
-                {
-                    FullName = model.FullName,
-                    EmployeeNumber = model.EmployeeNumber,
-                    Department = model.Department,
-                    IsActive = true,
-                    UserId = user.Id,
-                    OrganizationId = User.IsInRole("Admin") ? model.OrganizationId : (managerOrgId ?? 0),
-                    CreatedAt = DateTime.UtcNow
-                };
-
-                _context.Employees.Add(newEmployee);
-                await _context.SaveChangesAsync();
-
-                TempData["Success"] = "Colaborador criado com sucesso!";
-                return RedirectToAction(nameof(ListEmployees));
+                ModelState.AddModelError("Email", "Já existe um utilizador registado com este e-mail.");
+                await PopulateCreateLists(model, managerOrgId);
+                return View($"{ViewPath}CreateEmployee.cshtml", model);
             }
 
-            // Se falhar na criação da conta (ex: password fraca, email repetido)
-            foreach (var error in result.Errors)
+            using var transaction = await _context.Database.BeginTransactionAsync();
+
+            try
             {
-                ModelState.AddModelError(string.Empty, error.Description);
+                var user = new IdentityUser { UserName = model.Email, Email = model.Email, EmailConfirmed = true };
+                var result = await _userManager.CreateAsync(user, model.Password);
+
+                if (result.Succeeded)
+                {
+                    var roleToAssign = User.IsInRole("Admin") && !string.IsNullOrEmpty(model.SelectedRole) ? model.SelectedRole : "Employee";
+                    await _userManager.AddToRoleAsync(user, roleToAssign);
+
+                    var newEmployee = new Employee
+                    {
+                        FullName = model.FullName,
+                        EmployeeNumber = model.EmployeeNumber,
+                        Department = model.Department,
+                        IsActive = true,
+                        UserId = user.Id,
+                        OrganizationId = User.IsInRole("Admin") ? model.OrganizationId : (managerOrgId ?? 0),
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                    _context.Employees.Add(newEmployee);
+
+                    // --- AQUI ESTÁ A ALTERAÇÃO ---
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+
+                    TempData["Success"] = "Colaborador criado com sucesso!";
+                    return RedirectToAction(nameof(ListEmployees));
+                }
+
+                foreach (var error in result.Errors)
+                {
+                    ModelState.AddModelError(string.Empty, error.Description);
+                }
+            }
+            catch (DbUpdateException ex) // Captura erro de Unique Constraint do SQL
+            {
+                await transaction.RollbackAsync();
+                // 2627 é o código de erro SQL para violação de Unique Constraint
+                if (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx && sqlEx.Number == 2627)
+                {
+                    ModelState.AddModelError("EmployeeNumber", "Este Nº Mecanográfico já existe para esta organização.");
+                }
+                else
+                {
+                    ModelState.AddModelError(string.Empty, "Erro ao gravar na base de dados.");
+                }
+            }
+            catch (Exception)
+            {
+                await transaction.RollbackAsync();
+                ModelState.AddModelError(string.Empty, "Ocorreu um erro crítico. Tente novamente.");
             }
 
             await PopulateCreateLists(model, managerOrgId);
@@ -341,41 +378,81 @@ namespace WEB_RelogioDePonto.Controllers
 
             return RedirectToAction(nameof(EditEmployee), new { id });
         }
-
         [HttpPost("DeleteEmployee/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteEmployee(int id)
         {
             if (!User.IsInRole("Admin")) return Forbid();
 
-            var emp = await _context.Employees
-                .IgnoreQueryFilters()
-                .Include(e => e.User)
-                .FirstOrDefaultAsync(e => e.Id == id);
+            using var transaction = await _context.Database.BeginTransactionAsync();
 
-            if (emp == null) return NotFound();
-
-            if (emp.User != null)
+            try
             {
-                var targetRoles = await _userManager.GetRolesAsync(emp.User);
-                if (targetRoles.Contains("Admin"))
+                // 1. Procurar o colaborador que queremos eliminar
+                var emp = await _context.Employees
+                    .IgnoreQueryFilters()
+                    .FirstOrDefaultAsync(e => e.Id == id);
+
+                if (emp == null) return NotFound();
+
+                string? userId = emp.UserId;
+
+                // 2. Proteção contra eliminação de Administradores
+                if (!string.IsNullOrEmpty(userId))
                 {
-                    TempData["Error"] = "Ação Inválida: Uma conta de Administrador não pode ser eliminada.";
-                    return RedirectToAction(nameof(ListEmployees));
+                    var identityUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+                    if (identityUser != null)
+                    {
+                        var targetRoles = await _userManager.GetRolesAsync(identityUser);
+                        if (targetRoles.Contains("Admin"))
+                        {
+                            TempData["Error"] = "Ação Inválida: Uma conta de Administrador não pode ser eliminada.";
+                            return RedirectToAction(nameof(ListEmployees));
+                        }
+                    }
                 }
+
+                // 3. Limpar tabelas dependentes do EmployeeId (Picagens e Localizações)
+                var linkedLocations = await _context.Set<EmployeeWorkLocation>().Where(wl => wl.EmployeeId == id).ToListAsync();
+                if (linkedLocations.Any()) _context.RemoveRange(linkedLocations);
+
+                var linkedEntries = await _context.TimeClockEntries.IgnoreQueryFilters().Where(t => t.EmployeeId == id).ToListAsync();
+                if (linkedEntries.Any()) _context.TimeClockEntries.RemoveRange(linkedEntries);
+
+                // 4. Apagar o Colaborador alvo
+                _context.Employees.Remove(emp);
+                await _context.SaveChangesAsync(); // Grava imediatamente para libertar este registo
+
+                // 5. VERIFICAÇÃO CRUCIAL PARA DUPLICADOS:
+                // Verificamos se ainda existe OUTRO colaborador na base de dados a usar o mesmo UserId
+                if (!string.IsNullOrEmpty(userId))
+                {
+                    bool userAindaEmUso = await _context.Employees
+                        .IgnoreQueryFilters()
+                        .AnyAsync(e => e.UserId == userId);
+
+                    // Só tentamos apagar o utilizador do Identity se MAIS NINGUÉM o estiver a usar
+                    if (!userAindaEmUso)
+                    {
+                        var userInContext = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
+                        if (userInContext != null)
+                        {
+                            _context.Users.Remove(userInContext);
+                            await _context.SaveChangesAsync();
+                        }
+                    }
+                }
+
+                await transaction.CommitAsync();
+                TempData["Success"] = "Registo eliminado com sucesso da base de dados.";
             }
-
-            var identityUser = emp.User;
-
-            _context.Employees.Remove(emp);
-            await _context.SaveChangesAsync();
-
-            if (identityUser != null)
+            catch (Exception ex)
             {
-                await _userManager.DeleteAsync(identityUser);
+                await transaction.RollbackAsync();
+                var realMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                TempData["Error"] = $"Erro ao eliminar: {realMessage}";
             }
 
-            TempData["Success"] = "Colaborador e conta de utilizador removidos com sucesso.";
             return RedirectToAction(nameof(ListEmployees));
         }
     }

@@ -2,7 +2,11 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using System.Security.Claims;
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading.Tasks;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
 
@@ -20,217 +24,223 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // MÉTODO CENTRAL: CARREGA O PAINEL DO COLABORADOR
+        // ==============================================================================
+        // 1. PÁGINA PRINCIPAL: REGISTAR PONTO
+        // Retorna: Views/SelfService/Index.cshtml
+        // Espera na View: @model WEB_RelogioDePonto.Models.Employee
+        // ==============================================================================
+        [Authorize(Roles = "Employee")]
         public async Task<IActionResult> Index()
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
+            // Busca o colaborador (com IgnoreQueryFilters para evitar erros de tenant nulo)
             var employee = await _context.Employees
+                .IgnoreQueryFilters()
                 .Include(e => e.Organization)
-                .FirstOrDefaultAsync(e => e.UserId == userId);
+                .FirstOrDefaultAsync(e => e.UserId == userId && e.IsActive);
 
-            if (employee == null)
-            {
-                TempData["Error"] = "Perfil de colaborador não configurado ou em falta.";
-                return RedirectToAction("Index", "Home");
-            }
+            if (employee == null) return NotFound("Colaborador não encontrado ou inativo.");
 
-            if (!employee.IsActive)
-            {
-                TempData["Error"] = "A sua conta de colaborador encontra-se inativa.";
-                return RedirectToAction("Index", "Home");
-            }
+            // Listagem de pontos de hoje
+            var localToday = DateTime.Today;
+            var startOfDayUtc = new DateTimeOffset(localToday, TimeZoneInfo.Local.GetUtcOffset(localToday));
 
-            // Obter locais ativos associados à organização do colaborador (Usando o teu WorkLocation)
-            var locations = await _context.WorkLocations
-                .Where(wl => wl.OrganizationId == employee.OrganizationId && wl.IsActive)
-                .ToListAsync();
-            ViewBag.AvailableLocations = locations;
-
-            // Filtrar os registos do dia de hoje (UTC Date base)
             var todayEntries = await _context.TimeClockEntries
+                .IgnoreQueryFilters()
                 .Include(t => t.WorkLocation)
-                .Where(t => t.EmployeeId == employee.Id && t.EntryDateTime >= DateTimeOffset.UtcNow.Date)
+                .Where(t => t.EmployeeId == employee.Id && t.EntryDateTime >= startOfDayUtc)
                 .OrderBy(t => t.EntryDateTime)
                 .ToListAsync();
 
-            ViewBag.TodayEntries = todayEntries.OrderByDescending(t => t.EntryDateTime).ToList();
+            // Carregamento de obras com IgnoreQueryFilters para segurança total
+            var assignedLocationIds = await _context.EmployeeWorkLocations
+                .IgnoreQueryFilters()
+                .Where(ew => ew.EmployeeId == employee.Id && ew.IsActive)
+                .Select(ew => ew.WorkLocationId)
+                .ToListAsync();
 
-            // Determinar o Estado Atual
-            var lastEntry = await _context.TimeClockEntries
-                .Where(t => t.EmployeeId == employee.Id)
-                .OrderByDescending(t => t.EntryDateTime)
-                .FirstOrDefaultAsync();
+            List<WorkLocation> locations;
+            if (assignedLocationIds.Any())
+            {
+                locations = await _context.WorkLocations
+                    .IgnoreQueryFilters()
+                    .Where(w => assignedLocationIds.Contains(w.Id) && w.IsActive)
+                    .ToListAsync();
+            }
+            else
+            {
+                locations = await _context.WorkLocations
+                    .IgnoreQueryFilters()
+                    .Where(w => w.OrganizationId == employee.OrganizationId && w.IsActive)
+                    .ToListAsync();
+            }
 
-            ViewBag.CurrentState = lastEntry?.EntryType;
+            ViewBag.CurrentState = todayEntries.LastOrDefault()?.EntryType;
+            ViewBag.AvailableLocations = locations ?? new List<WorkLocation>();
+            ViewBag.TodayEntries = todayEntries;
 
-            // Calcular Métricas diárias
-            CalculateDailyMetrics(todayEntries);
+            CalculateMetrics(todayEntries);
 
+            // RETORNA O MODELO EMPLOYEE CORRETO
             return View(employee);
         }
 
-        // POST: REGISTO DA PICAGEM DE PONTO
-       [HttpPost]
-[ValidateAntiForgeryToken]
-public async Task<IActionResult> RegisterTimeEntry(int workLocationId, double latitude, double longitude, string entryTypeSubmit)
-{
-    var userId = _userManager.GetUserId(User);
-    
-    // Iniciar a Transação (Isto cria um "trinco" na base de dados para esta operação)
-    using (var transaction = await _context.Database.BeginTransactionAsync())
-    {
-        try
-        {
-            // 1. Obter Employee dentro da transação
-            var employee = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == userId);
-            if (employee == null || !employee.IsActive) 
-                return RedirectToAction(nameof(Index));
-
-            if (!Enum.TryParse(entryTypeSubmit, out EntryType requestedType))
-                return RedirectToAction(nameof(Index));
-
-            // 2. OBTER O ESTADO ATUAL (AGORA DENTRO DA TRANSAÇÃO)
-            // Isto garante que nenhum outro pedido possa ler ou escrever enquanto estamos a validar
-            var lastEntry = await _context.TimeClockEntries
-                .Where(t => t.EmployeeId == employee.Id)
-                .OrderByDescending(t => t.EntryDateTime)
-                .FirstOrDefaultAsync();
-
-            var currentState = lastEntry?.EntryType;
-
-            // --- Validações de Máquina de Estados ---
-            if (requestedType == EntryType.ClockIn && currentState != null && currentState != EntryType.ClockOut)
-            {
-                TempData["Error"] = "Serviço anterior ainda aberto.";
-                return RedirectToAction(nameof(Index));
-            }
-            
-            // ... (coloca aqui as tuas outras validações de estado) ...
-
-            // 3. Validação Geográfica
-            var location = await _context.WorkLocations.FirstOrDefaultAsync(l => l.Id == workLocationId);
-            if (location == null) return RedirectToAction(nameof(Index));
-
-            double distance = CalculateDistance(latitude, longitude, location.Latitude, location.Longitude);
-            if (distance > location.AllowedRadiusMeters)
-            {
-                TempData["Error"] = "Fora de raio.";
-                return RedirectToAction(nameof(Index));
-            }
-
-            // 4. Gravação
-            var entry = new TimeClockEntry
-            {
-                OrganizationId = employee.OrganizationId,
-                EmployeeId = employee.Id,
-                WorkLocationId = location.Id,
-                EntryType = requestedType,
-                EntryDateTime = DateTimeOffset.UtcNow,
-                Latitude = latitude,
-                Longitude = longitude,
-                DistanceMeters = distance,
-                IsLocationValid = true,
-                IpAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "0.0.0.0",
-                UserAgent = Request.Headers["User-Agent"].ToString() ?? "Desconhecido",
-                Source = Source.Web,
-                CreatedAt = DateTimeOffset.UtcNow,
-                CreatedByUserId = userId
-            };
-
-            _context.TimeClockEntries.Add(entry);
-            
-            // Gravar alterações
-            await _context.SaveChangesAsync();
-
-            // COMMIT: Confirma a transação
-            await transaction.CommitAsync();
-
-            TempData["Success"] = "Registo efetuado com sucesso!";
-            return RedirectToAction(nameof(Index));
-        }
-        catch (Exception)
-        {
-            // Em caso de erro, a transação é automaticamente descartada (Rollback)
-            // Isso evita lixo na base de dados
-            TempData["Error"] = "Ocorreu um erro ao processar o registo. Tente novamente.";
-            return RedirectToAction(nameof(Index));
-        }
-    }
-}
-
+        // ==============================================================================
+        // 2. HISTÓRICO COMPLETO: "O MEU PONTO"
+        // Retorna: Views/SelfService/MyTimeClock.cshtml
+        // Espera na View: @model IEnumerable<WEB_RelogioDePonto.Models.TimeClockEntry>
+        // ==============================================================================
+        [Authorize(Roles = "Employee")]
         public async Task<IActionResult> MyTimeClock()
         {
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
-            var entries = await _context.TimeClockEntries
+            // Busca o colaborador de forma segura
+            var employee = await _context.Employees
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(e => e.UserId == userId && e.IsActive);
+
+            if (employee == null) return NotFound("Colaborador não encontrado ou inativo.");
+
+            // Carrega todo o histórico
+            var totalHistory = await _context.TimeClockEntries
+                .IgnoreQueryFilters()
                 .Include(t => t.WorkLocation)
-                .Where(t => t.Employee != null && t.Employee.UserId == userId)
+                .Where(t => t.EmployeeId == employee.Id)
                 .OrderByDescending(t => t.EntryDateTime)
                 .ToListAsync();
 
-            return View(entries);
+            // RETORNA A LISTA DE ENTRADAS QUE A VIEW ESPERA
+            return View(totalHistory);
         }
 
-        #region Cálculos e Métricas
-        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
+        // ==============================================================================
+        // 3. PROCESSO: REGISTAR ENTRADA/SAÍDA (POST)
+        // ==============================================================================
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [Authorize(Roles = "Employee")]
+        public async Task<IActionResult> RegisterTimeEntry(int workLocationId, string latitude, string longitude, string entryTypeSubmit)
         {
-            double r = 6371000; // Metros
-            double dLat = ToRadians(lat2 - lat1);
-            double dLon = ToRadians(lon2 - lon1);
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId)) return Challenge();
 
-            double a = Math.Sin(dLat / 2) * Math.Sin(dLat / 2) +
-                       Math.Cos(ToRadians(lat1)) * Math.Cos(ToRadians(lat2)) *
-                       Math.Sin(dLon / 2) * Math.Sin(dLon / 2);
-
-            double c = 2 * Math.Asin(Math.Sqrt(a));
-            return r * c;
-        }
-
-        private double ToRadians(double angle) => (Math.PI / 180) * angle;
-
-        private void CalculateDailyMetrics(List<TimeClockEntry> entries)
-        {
-            TimeSpan workedTotal = TimeSpan.Zero;
-            TimeSpan breakTotal = TimeSpan.Zero;
-
-            DateTimeOffset? firstIn = entries.FirstOrDefault(e => e.EntryType == EntryType.ClockIn)?.EntryDateTime;
-            DateTimeOffset? lastOut = entries.LastOrDefault(e => e.EntryType == EntryType.ClockOut)?.EntryDateTime;
-
-            for (int i = 0; i < entries.Count; i++)
+            if (!Enum.TryParse(entryTypeSubmit, out EntryType requestedType))
             {
-                var current = entries[i];
-                if (i + 1 < entries.Count)
-                {
-                    var next = entries[i + 1];
-                    var diff = next.EntryDateTime - current.EntryDateTime;
-
-                    if (current.EntryType == EntryType.ClockIn || current.EntryType == EntryType.EndBreak)
-                    {
-                        if (next.EntryType == EntryType.StartBreak || next.EntryType == EntryType.ClockOut)
-                            workedTotal += diff;
-                    }
-                    if (current.EntryType == EntryType.StartBreak && next.EntryType == EntryType.EndBreak)
-                    {
-                        breakTotal += diff;
-                    }
-                }
-                else
-                {
-                    if (current.EntryType == EntryType.ClockIn || current.EntryType == EntryType.EndBreak)
-                        workedTotal += (DateTimeOffset.UtcNow - current.EntryDateTime);
-                    if (current.EntryType == EntryType.StartBreak)
-                        breakTotal += (DateTimeOffset.UtcNow - current.EntryDateTime);
-                }
+                TempData["Error"] = "Ação de ponto inválida.";
+                return RedirectToAction(nameof(Index));
             }
 
-            ViewBag.TotalWorkedTime = $"{(int)workedTotal.TotalHours:00}:{workedTotal.Minutes:00}";
-            ViewBag.TotalBreakTime = $"{(int)breakTotal.TotalHours:00}:{breakTotal.Minutes:00}";
-            ViewBag.FirstClockIn = firstIn.HasValue ? firstIn.Value.ToLocalTime().ToString("HH:mm") : "--:--";
-            ViewBag.LastClockOut = lastOut.HasValue ? lastOut.Value.ToLocalTime().ToString("HH:mm") : "--:--";
+            if (!double.TryParse(latitude, NumberStyles.Any, CultureInfo.InvariantCulture, out double lat) ||
+                !double.TryParse(longitude, NumberStyles.Any, CultureInfo.InvariantCulture, out double lon))
+            {
+                TempData["Error"] = "Erro de geolocalização.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            using (var transaction = await _context.Database.BeginTransactionAsync())
+            {
+                try
+                {
+                    var employee = await _context.Employees
+                        .FromSqlRaw("SELECT * FROM Employees WITH (UPDLOCK, ROWLOCK) WHERE UserId = {0}", userId)
+                        .IgnoreQueryFilters()
+                        .FirstOrDefaultAsync();
+
+                    if (employee == null || !employee.IsActive) return RedirectToAction(nameof(Index));
+
+                    var location = await _context.WorkLocations
+                        .IgnoreQueryFilters()
+                        .FirstOrDefaultAsync(l => l.Id == workLocationId && l.IsActive);
+
+                    if (location == null)
+                    {
+                        TempData["Error"] = "Local inválido ou não autorizado.";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    double distance = CalculateDistance(lat, lon, location.Latitude, location.Longitude);
+                    if (location.AllowedRadiusMeters > 0 && distance > location.AllowedRadiusMeters)
+                    {
+                        TempData["Error"] = $"Fora do raio. Distância: {Math.Round(distance)}m.";
+                        return RedirectToAction(nameof(Index));
+                    }
+
+                    var entry = new TimeClockEntry
+                    {
+                        OrganizationId = employee.OrganizationId,
+                        EmployeeId = employee.Id,
+                        WorkLocationId = location.Id,
+                        EntryType = requestedType,
+                        EntryDateTime = DateTimeOffset.UtcNow,
+                        Latitude = lat,
+                        Longitude = lon,
+                        DistanceMeters = distance,
+                        IsLocationValid = true,
+                        IpAddress = HttpContext.Connection?.RemoteIpAddress?.ToString() ?? "0.0.0.0",
+                        UserAgent = Request.Headers["User-Agent"].ToString(),
+                        Source = Source.Web,
+                        CreatedAt = DateTimeOffset.UtcNow,
+                        CreatedByUserId = userId
+                    };
+
+                    _context.TimeClockEntries.Add(entry);
+                    await _context.SaveChangesAsync();
+                    await transaction.CommitAsync();
+
+                    // MENSAGEM AMIGÁVEL DEFINIDA AQUI:
+                    TempData["Success"] = requestedType switch
+                    {
+                        EntryType.ClockIn => "Entrada registada com sucesso!",
+                        EntryType.ClockOut => "Saída registada com sucesso!",
+                        EntryType.StartBreak => "Pausa iniciada com sucesso!",
+                        EntryType.EndBreak => "Trabalho retomado com sucesso!",
+                        _ => "Registo efetuado com sucesso!"
+                    };
+
+                    return RedirectToAction(nameof(Index));
+                }
+                catch
+                {
+                    TempData["Error"] = "Erro ao gravar. Tente novamente.";
+                    return RedirectToAction(nameof(Index));
+                }
+            }
         }
-        #endregion
+
+        // ==============================================================================
+        // MÉTODOS AUXILIARES: MÉTRICAS E GEOLOCALIZAÇÃO
+        // ==============================================================================
+        private void CalculateMetrics(List<TimeClockEntry> entries)
+        {
+            TimeSpan totalWorked = TimeSpan.Zero, totalBreak = TimeSpan.Zero;
+            DateTimeOffset? lastIn = null, lastBreak = null;
+
+            foreach (var e in entries)
+            {
+                if (e.EntryType == EntryType.ClockIn) lastIn = e.EntryDateTime;
+                else if (e.EntryType == EntryType.StartBreak && lastIn.HasValue) { totalWorked += e.EntryDateTime - lastIn.Value; lastIn = null; lastBreak = e.EntryDateTime; }
+                else if (e.EntryType == EntryType.EndBreak && lastBreak.HasValue) { totalBreak += e.EntryDateTime - lastBreak.Value; lastBreak = null; lastIn = e.EntryDateTime; }
+                else if (e.EntryType == EntryType.ClockOut && lastIn.HasValue) { totalWorked += e.EntryDateTime - lastIn.Value; lastIn = null; }
+            }
+
+            ViewBag.TotalWorkedTime = $"{(int)totalWorked.TotalHours:D2}:{totalWorked.Minutes:D2}";
+            ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
+            ViewBag.FirstClockIn = entries.FirstOrDefault(t => t.EntryType == EntryType.ClockIn)?.EntryDateTime.ToLocalTime().ToString("HH:mm") ?? "--:--";
+            ViewBag.LastClockOut = entries.LastOrDefault(t => t.EntryType == EntryType.ClockOut)?.EntryDateTime.ToLocalTime().ToString("HH:mm") ?? "--:--";
+        }
+
+        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
+        {
+            var R = 6371e3; // Raio da Terra em metros
+            var phi1 = lat1 * Math.PI / 180; var phi2 = lat2 * Math.PI / 180;
+            var deltaPhi = (lat2 - lat1) * Math.PI / 180;
+            var deltaLambda = (lon2 - lon1) * Math.PI / 180;
+            var a = Math.Sin(deltaPhi / 2) * Math.Sin(deltaPhi / 2) + Math.Cos(phi1) * Math.Cos(phi2) * Math.Sin(deltaLambda / 2) * Math.Sin(deltaLambda / 2);
+            return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        }
     }
 }

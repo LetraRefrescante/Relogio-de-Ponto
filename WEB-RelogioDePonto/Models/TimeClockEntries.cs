@@ -16,8 +16,8 @@ namespace WEB_RelogioDePonto.Models
         public WorkLocation? WorkLocation { get; set; }
         public EntryType EntryType { get; set; }
         public DateTimeOffset EntryDateTime { get; set; } = DateTimeOffset.UtcNow;
-        public double Latitude { get; set; }
-        public double Longitude { get; set; }
+        public double? Latitude { get; set; }
+        public double? Longitude { get; set; }
         public double DistanceMeters { get; set; }
         public bool IsLocationValid { get; set; }
         public string IpAddress { get; set; } = string.Empty;

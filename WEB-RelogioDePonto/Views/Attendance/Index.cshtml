@@ -1,0 +1,211 @@
+﻿@model IEnumerable<WEB_RelogioDePonto.ViewModels.AttendanceEntryViewModel>
+
+<div class="container mt-4">
+    <!-- Cabeçalho -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-clipboard-list me-2"></i>Gestão de Assiduidade</h2>
+    </div>
+
+    <!-- Filtros -->
+    <div class="card border-0 shadow-sm rounded mb-4">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row align-items-end g-3">
+                <div class="col-md-4">
+                    <label class="form-label text-muted fw-semibold"><i class="fas fa-calendar-alt me-1"></i> Data Início</label>
+                    <input type="date" name="start" value="@ViewBag.StartDate" class="form-control shadow-sm" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label text-muted fw-semibold"><i class="fas fa-calendar-alt me-1"></i> Data Fim</label>
+                    <input type="date" name="end" value="@ViewBag.EndDate" class="form-control shadow-sm" />
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary w-100 shadow-sm">
+                        <i class="fas fa-filter me-1"></i> Filtrar
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Tabela -->
+    <div class="card border-0 shadow-sm rounded">
+        <div class="table-responsive">
+            <table class="table table-hover bg-white align-middle mb-0">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 15%">Data / Hora</th>
+                        <th style="width: 25%">Colaborador</th>
+                        <th style="width: 15%">Tipo</th>
+                        <th style="width: 15%">Local</th>
+                        <th style="width: 10%">Status</th>
+                        <th style="width: 20%" class="text-center">Ações</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model == null || !Model.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center py-4 text-muted">
+                                <i class="fas fa-info-circle me-1"></i> Nenhum registo de assiduidade encontrado para este período.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-medium text-dark">@item.Entry.EntryDateTime.ToString("dd/MM/yyyy")</div>
+                                    <small class="text-muted"><i class="fas fa-clock me-1"></i>@item.Entry.EntryDateTime.ToString("HH:mm")</small>
+                                </td>
+                                <td>
+                                    <div class="fw-bold text-primary">@(item.Entry.Employee?.FullName ?? "Sem nome")</div>
+                                </td>
+                                <td>
+                                    @if (item.Entry.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockIn)
+                                    {
+                                        <span class="badge bg-success text-white px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 140px; font-size: 0.85rem; font-weight: 600;">
+                                            <i class="fas fa-sign-in-alt me-2"></i> Entrada
+                                        </span>
+                                    }
+                                    else if (item.Entry.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockOut)
+                                    {
+                                        <span class="badge bg-danger text-white px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 140px; font-size: 0.85rem; font-weight: 600;">
+                                            <i class="fas fa-sign-out-alt me-2"></i> Saída
+                                        </span>
+                                    }
+                                    else if (item.Entry.EntryType.ToString() == "StartBreak")
+                                    {
+                                        <span class="badge px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="background-color: #fff9c4; color: #f57f17; min-width: 140px; font-size: 0.85rem; font-weight: 600;">
+                                            <i class="fas fa-coffee me-2"></i> Início de Pausa
+                                        </span>
+                                    }
+                                    else if (item.Entry.EntryType.ToString() == "EndBreak")
+                                    {
+                                        <span class="badge px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="background-color: #ffe0b2; color: #e65100; min-width: 140px; font-size: 0.85rem; font-weight: 600;">
+                                            <i class="fas fa-utensils me-2"></i> Fim de Pausa
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary text-white px-2 py-2 d-inline-flex align-items-center justify-content-center" style="min-width: 140px; font-size: 0.85rem; font-weight: 600;">
+                                            @item.Entry.EntryType
+                                        </span>
+                                    }
+                                </td>
+                                <td>
+                                    <div class="fw-medium text-secondary" style="font-size: 0.9rem;">
+                                        <i class="fas fa-map-pin me-1"></i>@(item.Entry.WorkLocation?.Name ?? "N/D")
+                                    </div>
+                                </td>
+                                <td>
+                                    @if (item.Review?.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Approved)
+                                    {
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 90px; font-size: 0.8rem; font-weight: 600;">
+                                            <i class="fas fa-check-circle me-1"></i> Apr.
+                                        </span>
+                                    }
+                                    else if (item.Review?.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Rejected)
+                                    {
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 90px; font-size: 0.8rem; font-weight: 600;">
+                                            <i class="fas fa-times-circle me-1"></i> Rej.
+                                        </span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center"
+                                              style="background-color: #ffca28; min-width: 90px; font-size: 0.8rem; font-weight: 700; color: #3e2723 !important; border: 1px solid #b7950b;">
+                                            <i class="fas fa-hourglass-half me-1"></i> Pend.
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-center">
+                                    <div class="d-flex justify-content-center gap-1">
+
+                                        <!-- Botão do Mapa -->
+                                        @if (item.Entry.Latitude.HasValue && item.Entry.Longitude.HasValue)
+                                        {
+                                            var lat = item.Entry.Latitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                            var lon = item.Entry.Longitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+                                            <a href="https://www.google.com/maps/search/?api=1&query=@lat,@lon" target="_blank" class="btn btn-sm btn-outline-info shadow-sm" title="Ver no Mapa">
+                                                <i class="fas fa-map-marker-alt"></i> Mapa
+                                            </a>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-outline-secondary shadow-sm" disabled title="Localização indisponível">
+                                                <i class="fas fa-map-marker-alt"></i> S/ Loc.
+                                            </button>
+                                        }
+
+                                        <!-- Botão Validar -->
+                                        <button class="btn btn-sm btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-@item.Entry.Id" title="Validar Ponto">
+                                            <i class="fas fa-clipboard-check"></i> Validar
+                                        </button>
+
+                                        <!-- Botão Editar (Apenas Admin) -->
+                                        @if (User.IsInRole("Admin"))
+                                        {
+                                            <a asp-action="Edit" asp-controller="TimeClock" asp-route-id="@item.Entry.Id" class="btn btn-sm btn-outline-warning shadow-sm" title="Editar Ponto">
+                                                <i class="fas fa-edit"></i>
+                                            </a>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modais de Validação -->
+@if (Model != null)
+{
+    @foreach (var item in Model)
+    {
+        <div class="modal fade" id="modal-@item.Entry.Id" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <form asp-action="Validate" asp-controller="Attendance" method="post" class="modal-content border-0 shadow">
+                    <input type="hidden" name="entryId" value="@item.Entry.Id" />
+
+                    <div class="modal-header bg-light border-bottom-0">
+                        <h5 class="modal-title fw-bold text-dark">
+                            <i class="fas fa-user-check text-primary me-2"></i>Validar Ponto
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <div class="alert alert-info border-0 shadow-sm mb-4">
+                            <strong>Colaborador:</strong> @(item.Entry.Employee?.FullName ?? "Desconhecido")<br />
+                            <strong>Data / Hora:</strong> @item.Entry.EntryDateTime.ToString("dd/MM/yyyy 'às' HH:mm")
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-muted">Estado da Validação</label>
+                            <select name="status" class="form-select shadow-sm">
+                                <option value="1">Aprovar Ponto</option>
+                                <option value="2">Rejeitar Ponto</option>
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-muted">Justificação <small class="text-muted fw-normal">(Opcional)</small></label>
+                            <textarea name="notes" class="form-control shadow-sm" rows="3" placeholder="Insira o motivo da decisão...">@item.Review?.ManagerNotes</textarea>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer border-top-0 bg-light">
+                        <button type="button" class="btn btn-secondary shadow-sm" data-bs-dismiss="modal">Cancelar</button>
+                        <button type="submit" class="btn btn-success shadow-sm"><i class="fas fa-save me-1"></i> Guardar Validação</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    }
+}

@@ -295,5 +295,25 @@ namespace WEB_RelogioDePonto.Controllers
 
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
         }
+        [HttpGet]
+        [Route("MyLocations")]
+        [Authorize(Roles = "Admin,Manager,Employee")]
+        public async Task<IActionResult> MyLocations()
+        {
+            // 1. Obter o ID do utilizador (IdentityUser) logado
+            var userId = _userManager.GetUserId(User);
+            if (userId == null) return Challenge();
+
+            // 2. Procurar na base de dados as atribuições onde o Employee.UserId corresponde ao logado
+            var myAssignments = await _context.EmployeeWorkLocations
+                .Include(ew => ew.WorkLocation)
+                .Include(ew => ew.Employee)
+                .Where(ew => ew.Employee!.UserId == userId)
+                .AsNoTracking()
+                .ToListAsync();
+
+            // 3. Retornar para uma nova view
+            return View("~/Views/Employee/MyLocations.cshtml", myAssignments);
+        }
     }
 }

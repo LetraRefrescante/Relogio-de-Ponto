@@ -32,6 +32,16 @@
                         transform: scale(1.1);
                     }
 
+                /* Classe para o menu ativo */
+                .sidebar-link.active-menu {
+                    background-color: #0d6efd;
+                    color: white !important;
+                }
+
+                    .sidebar-link.active-menu .sidebar-icon {
+                        color: white !important;
+                    }
+
             .sidebar-icon {
                 transition: all 0.2s ease-in-out;
                 color: #6c757d;
@@ -58,6 +68,14 @@
                 box-shadow: 4px 0 10px rgba(0,0,0,0.02) !important;
                 border-right: 1px solid rgba(0,0,0,0.05) !important;
             }
+
+            #alert-container {
+                position: fixed;
+                top: 80px;
+                right: 20px;
+                z-index: 9999;
+                min-width: 300px;
+            }
     </style>
 </head>
 <body class="@(SignInManager.IsSignedIn(User) ? "d-flex vh-100 bg-light overflow-hidden" : "bg-light")">
@@ -66,7 +84,9 @@
     {
         <!-- BARRA LATERAL -->
         <aside class="d-flex flex-column flex-shrink-0 p-3 bg-white app-sidebar" style="width: 280px; z-index: 1040;">
-            <a asp-controller="Home" asp-action="Index" class="d-flex align-items-center mb-4 mt-2 px-2 text-decoration-none text-dark">
+
+            <!-- Logótipo dinâmico -->
+            <a asp-controller="@(User.IsInRole("Employee") && !User.IsInRole("Admin") ? "SelfService" : "Admin")" asp-action="Index" class="d-flex align-items-center mb-4 mt-2 px-2 text-decoration-none text-dark">
                 <div class="bg-primary text-white rounded p-2 me-3 d-flex align-items-center justify-content-center shadow-sm">
                     <i class="fas fa-user-clock fs-5"></i>
                 </div>
@@ -77,13 +97,13 @@
                 @if (User.IsInRole("Employee"))
                 {
                     <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Home" asp-action="Index">
+                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="Index">
                             <i class="fas fa-clock fa-fw sidebar-icon me-3"></i> Registar Ponto
                         </a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="MyTimeClock">
-                            <i class="fas fa-history fa-fw sidebar-icon me-3"></i> O Meu Ponto
+                            <i class="fas fa-history fa-fw sidebar-icon me-3"></i> O Meu Histórico
                         </a>
                     </li>
                 }
@@ -96,12 +116,13 @@
                         </a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="MyTimeClock">
-                            <i class="fas fa-history fa-fw sidebar-icon me-3"></i> O Meu Ponto
-                        </a>
-                    </li>
-                    <li class="nav-item">
                         <span class="sidebar-heading d-block">Gestão Operacional</span>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Attendance" asp-action="Index">
+                            <i class="fas fa-check-double fa-fw sidebar-icon me-3"></i> Gestão
+                        </a>
                     </li>
 
                     <li class="nav-item">
@@ -172,9 +193,56 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+
     <script>
-        $(document).ready(function () { setTimeout(function () { $('.alert').alert('close'); }, 5000); });
+        $(document).ready(function () {
+        // Fechar alertas após 5 segundos
+        setTimeout(function () { $('.alert').alert('close'); }, 5000);
+
+        // Verifica se o utilizador atual é Employee
+        var isEmployee = @User.IsInRole("Employee").ToString().ToLower();
+
+        // 1. Obter e normalizar a URL
+        var currentUrl = window.location.pathname.toLowerCase().replace(/\/$/, "");
+
+        // Tratamento: Se for Employee e estiver na raiz, trata como /selfservice
+        if (isEmployee && (currentUrl === "" || currentUrl === "/" || currentUrl === "/home")) {
+        currentUrl = "/selfservice";
+        }
+
+        var menuFound = false;
+
+        // 2. Tenta encontrar a correspondência exata
+        $('.sidebar-link').each(function () {
+        var href = $(this).attr('href');
+        if (href) {
+        var lowerHref = href.toLowerCase().replace(/\/$/, "");
+
+        if (currentUrl === lowerHref || currentUrl === lowerHref + '/index' || lowerHref === currentUrl + '/index') {
+        $(this).addClass('active-menu');
+        menuFound = true;
+        return false;
+        }
+        }
+        });
+
+        // 3. Se não encontrou exata, procura por sub-pastas
+        if (!menuFound) {
+        $('.sidebar-link').each(function () {
+        var href = $(this).attr('href');
+        if (href) {
+        var lowerHref = href.toLowerCase().replace(/\/$/, "");
+        if (lowerHref !== '/' && currentUrl.startsWith(lowerHref + '/')) {
+        $(this).addClass('active-menu');
+        menuFound = true;
+        return false;
+        }
+        }
+        });
+        }
+        });
     </script>
+
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

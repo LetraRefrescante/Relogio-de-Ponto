@@ -6,13 +6,12 @@
 @inject ApplicationDbContext DbContextApp
 
 <ul class="navbar-nav align-items-center">
-@if (SignInManager.IsSignedIn(User))
-{
-        // 1. Obtém o ID do utilizador (GUID do AspNetUsers)
+    @if (SignInManager.IsSignedIn(User))
+    {
+        // 1. Obtém o ID do utilizador
         var currentUserId = UserManager.GetUserId(User);
 
-        // 2. Procura na tabela de Employees APENAS pelo UserId (Foreign Key correta)
-        // Usamos o AsNoTracking() para performance, já que é apenas para leitura no menu
+        // 2. Procura na tabela de Employees
         var currentEmployee = !string.IsNullOrEmpty(currentUserId)
             ? DbContextApp.Employees
                 .IgnoreQueryFilters()
@@ -27,14 +26,12 @@
 
         <!-- MENU DROPDOWN DO UTILIZADOR -->
         <li class="nav-item dropdown">
-            <!-- O Botão Redondo com o Nome do Colaborador -->
             <a class="nav-link dropdown-toggle text-dark fw-semibold d-flex align-items-center gap-2 px-3 py-2 bg-light rounded-pill"
                href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                 <i class="fas fa-user-circle fs-5 text-primary"></i>
                 <span>Olá, @userDisplayName!</span>
             </a>
 
-            <!-- O Painel de Opções que expande ao clicar -->
             <ul class="dropdown-menu dropdown-menu-end shadow border-0 mt-2 rounded-3" aria-labelledby="userDropdown" style="min-width: 210px;">
                 <li>
                     <a class="dropdown-item py-2 d-flex align-items-center" asp-area="Identity" asp-page="/Account/Manage/Index" title="Gerir Conta">
@@ -42,17 +39,12 @@
                         <span>Definições de Conta</span>
                     </a>
                 </li>
-                <li>
-                    <a class="dropdown-item py-2 d-flex align-items-center" asp-controller="SelfService" asp-action="MyTimeClock">
-                        <i class="fas fa-history me-2 text-muted" style="width: 20px;"></i>
-                        <span>O Meu Ponto</span>
-                    </a>
-                </li>
+
+                <!-- "O Meu Ponto" foi removido daqui -->
 
                 <li><hr class="dropdown-divider"></li>
 
                 <li>
-                    <!-- O Botão Sair integrado de forma limpa dentro do formulário -->
                     <form class="form-inline" asp-area="Identity" asp-page="/Account/Logout" asp-route-returnUrl="@Url.Action("Index", "Home", new { area = "" })">
                         <button type="submit" class="dropdown-item py-2 text-danger fw-medium d-flex align-items-center border-0 bg-transparent w-100 text-start">
                             <i class="fas fa-sign-out-alt me-2" style="width: 20px;"></i>

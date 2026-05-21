@@ -15,7 +15,6 @@
 
     <!-- Linha 1: Resumo Rápido -->
     <div class="row g-3 mb-4">
-        <!-- Em mobile ocupa 100% (col-12), em PC ocupa 1/3 (col-md-4) -->
         <div class="col-12 col-md-4">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-primary border-4 h-100">
                 <h6 class="text-muted">Total Colaboradores</h6>
@@ -37,12 +36,9 @@
     </div>
 
     <!-- Linha 2: Listas e Calendário -->
-    <!-- align-items-md-stretch garante que só esticam para ter a mesma altura no PC -->
     <div class="row g-4 mb-4 align-items-md-stretch">
-
         <!-- Coluna Esquerda: Status da Equipa -->
         <div class="col-12 col-lg-4 col-md-5 d-flex flex-column gap-3 gap-md-4">
-
             <!-- Em Trabalho -->
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-bold py-3"><i class="fas fa-user-check text-success me-2"></i> Em Trabalho</div>
@@ -83,24 +79,75 @@
         <div class="col-12 col-lg-8 col-md-7 d-flex flex-column">
             <div class="card shadow-sm border-0 w-100 h-100">
                 <div class="card-header bg-white fw-bold py-3"><i class="fas fa-calendar-alt text-primary me-2"></i> Calendário da Equipa</div>
-                <!-- Overflow-auto garante que se o calendário ficar muito grande num ecrã super pequeno, ele faz scroll horizontal sem partir o site -->
                 <div class="card-body p-2 p-md-3 d-flex flex-column overflow-auto">
                     <div id="calendar" class="flex-grow-1" style="min-width: 300px;"></div>
                 </div>
             </div>
         </div>
+    </div>
 
+    <!-- Linha 3: Últimas Atividades (Aproveitando os dados do Model) -->
+    <div class="row">
+        <div class="col-12">
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-bold py-3">
+                    <i class="fas fa-history text-secondary me-2"></i> Últimas 10 Picagens de Ponto
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 text-nowrap">
+                            <thead class="table-light">
+                                <tr>
+                                    <th class="ps-3">Colaborador</th>
+                                    <th>Data / Hora</th>
+                                    <th>Tipo</th>
+                                    <th class="pe-3">Local de Trabalho</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (Model != null && Model.Any())
+                                {
+                                    foreach (var item in Model)
+                                    {
+                                        <tr>
+                                            <td class="ps-3 fw-semibold text-dark">@(item.Employee?.FullName ?? "N/A")</td>
+                                            <td>@item.EntryDateTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                            <td>
+                                                @if (item.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockIn)
+                                                {
+                                                    <span class="badge bg-success-subtle text-success px-2 py-1"><i class="fas fa-sign-in-alt me-1"></i>Entrada</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-danger-subtle text-danger px-2 py-1"><i class="fas fa-sign-out-alt me-1"></i>Saída</span>
+                                                }
+                                            </td>
+                                            <td class="pe-3 text-muted">@(item.WorkLocation?.Name ?? "Não especificado")</td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-4">Nenhuma picagem recente registada.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 @section Scripts {
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pt.js"></script> 
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pt.js"></script>
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
         var calendarEl = document.getElementById('calendar');
-
         var isMobile = window.innerWidth < 768;
 
         var calendar = new FullCalendar.Calendar(calendarEl, {
@@ -113,10 +160,7 @@
         },
         height: isMobile ? 'auto' : 520,
         contentHeight: 'auto',
-        events: [
-        // Exemplo: { title: 'João (Férias)', start: '2026-05-10', end: '2026-05-15', color: '#ffc107' }
-        ],
-        // Este bloco reage se o utilizador virar o telemóvel de pé para deitado ou redimensionar a janela do PC
+        events: [],
         windowResize: function(arg) {
         if (window.innerWidth < 768) {
         calendar.setOption('height', 'auto');

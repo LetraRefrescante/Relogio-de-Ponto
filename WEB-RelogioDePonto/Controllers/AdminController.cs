@@ -1,6 +1,10 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
 
@@ -10,25 +14,51 @@ namespace WEB_RelogioDePonto.Controllers
     public class AdminController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly UserManager<IdentityUser> _userManager;
 
-        public AdminController(ApplicationDbContext context) => _context = context;
+        public AdminController(ApplicationDbContext context, UserManager<IdentityUser> userManager)
+        {
+            _context = context;
+            _userManager = userManager;
+        }
 
         public async Task<IActionResult> Index()
         {
             var hoje = DateTimeOffset.UtcNow.Date;
             var ontem = DateTimeOffset.UtcNow.AddDays(-1).Date;
 
-            // ==============================================================================
-            // GRAÇAS AOS TEUS FILTROS GLOBAIS:
-            // - Se for Admin: O EF Core desativa o filtro e traz os dados de TODAS as empresas.
-            // - Se for Manager: O EF Core injeta automaticamente o OrganizationId correto aqui!
-            // ==============================================================================
+            // 1. Descobrir o ID do Utilizador Identity logado
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId)) return Challenge();
 
-            // 1. Total Colaboradores Ativos (Filtrado automaticamente por Empresa se for Manager)
-            ViewBag.TotalEmployees = await _context.Employees.CountAsync(e => e.IsActive);
+            // 2. Descobrir a que organização pertence este utilizador
+            var currentEmployee = await _context.Employees
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.UserId == userId);
 
-            // 2. Em Trabalho Agora (Filtrado automaticamente por Empresa se for Manager)
-            var entriesHoje = await _context.TimeClockEntries
+            // SEGURANÇA: Se for Manager mas não tiver Employee, bloqueamos o acesso
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && currentEmployee == null)
+            {
+                return Forbid();
+            }
+
+            var employeeQuery = _context.Employees.IgnoreQueryFilters().AsQueryable();
+            var timeClockQuery = _context.TimeClockEntries.IgnoreQueryFilters().AsQueryable();
+
+            // Filtro manual seguro
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && currentEmployee != null)
+            {
+                var orgId = currentEmployee.OrganizationId;
+                employeeQuery = employeeQuery.Where(e => e.OrganizationId == orgId);
+                timeClockQuery = timeClockQuery.Where(t => t.OrganizationId == orgId);
+            }
+
+            // 1. Total Colaboradores Ativos
+            ViewBag.TotalEmployees = await employeeQuery.CountAsync(e => e.IsActive);
+
+            // 2. Em Trabalho Agora (CORRIGIDO: Processamento em memória para evitar erro SQL)
+            var entriesHoje = await timeClockQuery
                 .Where(t => t.EntryDateTime.Date == hoje)
                 .ToListAsync();
 
@@ -36,9 +66,8 @@ namespace WEB_RelogioDePonto.Controllers
                 .GroupBy(t => t.EmployeeId)
                 .Count(g => g.OrderByDescending(t => t.EntryDateTime).FirstOrDefault()?.EntryType == EntryType.ClockIn);
 
-            // 3. Alertas: Saídas pendentes de ontem (Filtrado automaticamente por Empresa se for Manager)
-            var queryOntem = _context.TimeClockEntries
-                .Where(t => t.EntryDateTime.Date == ontem);
+            // 3. Alertas: Saídas pendentes de ontem
+            var queryOntem = timeClockQuery.Where(t => t.EntryDateTime.Date == ontem);
 
             var inOntem = await queryOntem
                 .Where(t => t.EntryType == EntryType.ClockIn)
@@ -54,8 +83,8 @@ namespace WEB_RelogioDePonto.Controllers
 
             ViewBag.AlertasSaida = inOntem.Except(outOntem).Count();
 
-            // 4. Últimas 10 picagens para a tabela (Filtrado automaticamente por Empresa se for Manager)
-            var ultimasPicagens = await _context.TimeClockEntries
+            // 4. Últimas 10 picagens para a tabela
+            var ultimasPicagens = await timeClockQuery
                 .Include(t => t.Employee)
                 .Include(t => t.WorkLocation)
                 .OrderByDescending(t => t.EntryDateTime)

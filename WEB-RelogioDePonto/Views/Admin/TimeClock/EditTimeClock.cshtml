@@ -1,0 +1,45 @@
+﻿@model WEB_RelogioDePonto.Models.TimeClockEntry
+
+@{
+    ViewData["Title"] = "Editar Registo";
+}
+
+<div class="container mt-4" style="max-width: 600px;">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white p-3 border-0">
+            <h4 class="mb-0"><i class="fas fa-edit text-warning me-2"></i>Editar Registo</h4>
+        </div>
+        <div class="card-body p-4">
+            <form asp-action="Edit" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="Id" />
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Data e Hora</label>
+                    <input type="datetime-local" name="entryDateLocal" class="form-control"
+                           value="@Model.EntryDateTime.ToLocalTime().ToString("yyyy-MM-ddTHH:mm")" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Tipo de Registo</label>
+                    <select asp-for="EntryType" asp-items="ViewBag.EntryTypes" class="form-select"></select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Local de Trabalho</label>
+                    <select asp-for="WorkLocationId" asp-items="ViewBag.WorkLocations" class="form-select"></select>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">Notas de Correção</label>
+                    <textarea name="notes" class="form-control" rows="3" placeholder="Explique o motivo da alteração..."></textarea>
+                </div>
+
+                <div class="d-grid gap-2 mt-4">
+                    <button type="submit" class="btn btn-warning text-white"><i class="fas fa-save me-1"></i>Guardar Alterações</button>
+                    <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-secondary">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>

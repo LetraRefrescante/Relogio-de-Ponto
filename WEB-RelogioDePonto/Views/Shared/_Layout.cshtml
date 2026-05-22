@@ -1,6 +1,15 @@
 ﻿@using Microsoft.AspNetCore.Identity
 @inject SignInManager<IdentityUser> SignInManager
 @inject UserManager<IdentityUser> UserManager
+
+@{
+    var isSignedIn = SignInManager.IsSignedIn(User);
+    var isAdmin = User.IsInRole("Admin");
+    var isManager = User.IsInRole("Manager");
+    var isEmployee = User.IsInRole("Employee");
+    var canAccessAdminPanel = isAdmin || isManager;
+}
+
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -32,7 +41,6 @@
                         transform: scale(1.1);
                     }
 
-                /* Classe para o menu ativo */
                 .sidebar-link.active-menu {
                     background-color: #0d6efd;
                     color: white !important;
@@ -78,15 +86,13 @@
             }
     </style>
 </head>
-<body class="@(SignInManager.IsSignedIn(User) ? "d-flex vh-100 bg-light overflow-hidden" : "bg-light")">
 
-    @if (SignInManager.IsSignedIn(User))
+<body class="@(isSignedIn ? "d-flex vh-100 bg-light overflow-hidden" : "bg-light")">
+
+    @if (isSignedIn)
     {
-        <!-- BARRA LATERAL -->
         <aside class="d-flex flex-column flex-shrink-0 p-3 bg-white app-sidebar" style="width: 280px; z-index: 1040;">
-
-            <!-- Logótipo dinâmico -->
-            <a asp-controller="@(User.IsInRole("Employee") && !User.IsInRole("Admin") ? "SelfService" : "Admin")" asp-action="Index" class="d-flex align-items-center mb-4 mt-2 px-2 text-decoration-none text-dark">
+            <a asp-controller="@(isEmployee && !isAdmin ? "SelfService" : "Admin")" asp-action="Index" class="d-flex align-items-center mb-4 mt-2 px-2 text-decoration-none text-dark">
                 <div class="bg-primary text-white rounded p-2 me-3 d-flex align-items-center justify-content-center shadow-sm">
                     <i class="fas fa-user-clock fs-5"></i>
                 </div>
@@ -94,7 +100,7 @@
             </a>
 
             <ul class="nav nav-pills flex-column mb-auto gap-1">
-                @if (User.IsInRole("Employee"))
+                @if (isEmployee)
                 {
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="Index">
@@ -108,23 +114,19 @@
                     </li>
                 }
 
-                @if (User.IsInRole("Admin") || User.IsInRole("Manager"))
+                @if (canAccessAdminPanel)
                 {
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Admin" asp-action="Index">
                             <i class="fas fa-chart-line fa-fw sidebar-icon me-3"></i> Dashboard
                         </a>
                     </li>
-                    <li class="nav-item">
-                        <span class="sidebar-heading d-block">Gestão Operacional</span>
-                    </li>
-
+                    <li class="nav-item"><span class="sidebar-heading d-block">Gestão Operacional</span></li>
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Attendance" asp-action="Index">
                             <i class="fas fa-check-double fa-fw sidebar-icon me-3"></i> Gestão
                         </a>
                     </li>
-
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Employee" asp-action="ListEmployees">
                             <i class="fas fa-users-cog fa-fw sidebar-icon me-3"></i> Colaboradores
@@ -141,11 +143,9 @@
                         </a>
                     </li>
 
-                    @if (User.IsInRole("Admin"))
+                    @if (isAdmin)
                     {
-                        <li class="nav-item">
-                            <span class="sidebar-heading d-block">Administração</span>
-                        </li>
+                        <li class="nav-item"><span class="sidebar-heading d-block">Administração</span></li>
                         <li class="nav-item">
                             <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Organizations" asp-action="Index">
                                 <i class="fas fa-building fa-fw sidebar-icon me-3"></i> Organizações
@@ -196,53 +196,35 @@
 
     <script>
         $(document).ready(function () {
-        // Fechar alertas após 5 segundos
-        setTimeout(function () { $('.alert').alert('close'); }, 5000);
+        // Fecha alertas automaticamente após 5 segundos
+        setTimeout(function () {
+        $('.alert').alert('close');
+        }, 5000);
 
-        // Verifica se o utilizador atual é Employee
-        var isEmployee = @User.IsInRole("Employee").ToString().ToLower();
+        var isEmployee = @isEmployee.ToString().ToLower();
 
-        // 1. Obter e normalizar a URL
         var currentUrl = window.location.pathname.toLowerCase().replace(/\/$/, "");
 
-        // Tratamento: Se for Employee e estiver na raiz, trata como /selfservice
         if (isEmployee && (currentUrl === "" || currentUrl === "/" || currentUrl === "/home")) {
         currentUrl = "/selfservice";
         }
 
-        var menuFound = false;
-
-        // 2. Tenta encontrar a correspondência exata
         $('.sidebar-link').each(function () {
         var href = $(this).attr('href');
         if (href) {
         var lowerHref = href.toLowerCase().replace(/\/$/, "");
 
-        if (currentUrl === lowerHref || currentUrl === lowerHref + '/index' || lowerHref === currentUrl + '/index') {
-        $(this).addClass('active-menu');
-        menuFound = true;
-        return false;
-        }
-        }
-        });
+        if (currentUrl === lowerHref ||
+        currentUrl === lowerHref + '/index' ||
+        lowerHref === currentUrl + '/index') {
 
-        // 3. Se não encontrou exata, procura por sub-pastas
-        if (!menuFound) {
-        $('.sidebar-link').each(function () {
-        var href = $(this).attr('href');
-        if (href) {
-        var lowerHref = href.toLowerCase().replace(/\/$/, "");
-        if (lowerHref !== '/' && currentUrl.startsWith(lowerHref + '/')) {
         $(this).addClass('active-menu');
-        menuFound = true;
         return false;
         }
         }
         });
-        }
         });
     </script>
-
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

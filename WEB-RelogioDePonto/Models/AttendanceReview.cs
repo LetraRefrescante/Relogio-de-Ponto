@@ -1,9 +1,13 @@
-﻿using System;
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 
 namespace WEB_RelogioDePonto.Models
 {
-    public enum ApprovalStatus { Pending, Approved, Rejected }
+    public enum ApprovalStatus
+    {
+        Pending,
+        Approved,
+        Rejected
+    }
 
     public class AttendanceReview
     {
@@ -14,8 +18,7 @@ namespace WEB_RelogioDePonto.Models
 
         [Display(Name = "Notas do Gestor")]
         public string? ManagerNotes { get; set; }
-
         public string? ValidatedByUserId { get; set; }
-        public DateTimeOffset ValidatedAt { get; set; } = DateTimeOffset.UtcNow;
+        public DateTimeOffset? ValidatedAt { get; set; }
     }
 }

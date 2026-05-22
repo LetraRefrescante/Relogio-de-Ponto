@@ -17,17 +17,19 @@ namespace WEB_RelogioDePonto.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly TimeZoneInfo _ptZone;
 
         public SelfServiceController(ApplicationDbContext context, UserManager<IdentityUser> userManager)
         {
             _context = context;
             _userManager = userManager;
+            // Define o fuso horário de Portugal de forma resiliente
+            try { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Lisbon"); }
+            catch { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time"); }
         }
 
         // ==============================================================================
-        // 1. PÁGINA PRINCIPAL: REGISTAR PONTO
-        // Retorna: Views/SelfService/Index.cshtml
-        // Espera na View: @model WEB_RelogioDePonto.Models.Employee
+        // 1. PÁGINA PRINCIPAL
         // ==============================================================================
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> Index()
@@ -35,7 +37,6 @@ namespace WEB_RelogioDePonto.Controllers
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
-            // Busca o colaborador (com IgnoreQueryFilters para evitar erros de tenant nulo)
             var employee = await _context.Employees
                 .IgnoreQueryFilters()
                 .Include(e => e.Organization)
@@ -43,9 +44,10 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (employee == null) return NotFound("Colaborador não encontrado ou inativo.");
 
-            // Listagem de pontos de hoje
-            var localToday = DateTime.Today;
-            var startOfDayUtc = new DateTimeOffset(localToday, TimeZoneInfo.Local.GetUtcOffset(localToday));
+            // Correção de Fuso Horário para o início do dia
+            var nowInPt = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _ptZone);
+            var startOfDayInPt = nowInPt.Date;
+            var startOfDayUtc = TimeZoneInfo.ConvertTimeToUtc(startOfDayInPt, _ptZone);
 
             var todayEntries = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
@@ -54,7 +56,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .OrderBy(t => t.EntryDateTime)
                 .ToListAsync();
 
-            // Carregamento de obras com IgnoreQueryFilters para segurança total
             var assignedLocationIds = await _context.EmployeeWorkLocations
                 .IgnoreQueryFilters()
                 .Where(ew => ew.EmployeeId == employee.Id && ew.IsActive)
@@ -82,15 +83,11 @@ namespace WEB_RelogioDePonto.Controllers
             ViewBag.TodayEntries = todayEntries;
 
             CalculateMetrics(todayEntries);
-
-            // RETORNA O MODELO EMPLOYEE CORRETO
             return View(employee);
         }
 
         // ==============================================================================
-        // 2. HISTÓRICO COMPLETO: "O MEU PONTO"
-        // Retorna: Views/SelfService/MyTimeClock.cshtml
-        // Espera na View: @model IEnumerable<WEB_RelogioDePonto.Models.TimeClockEntry>
+        // 2. HISTÓRICO COMPLETO
         // ==============================================================================
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> MyTimeClock()
@@ -98,14 +95,12 @@ namespace WEB_RelogioDePonto.Controllers
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
-            // Busca o colaborador de forma segura
             var employee = await _context.Employees
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(e => e.UserId == userId && e.IsActive);
 
             if (employee == null) return NotFound("Colaborador não encontrado ou inativo.");
 
-            // Carrega todo o histórico
             var totalHistory = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .Include(t => t.WorkLocation)
@@ -113,12 +108,11 @@ namespace WEB_RelogioDePonto.Controllers
                 .OrderByDescending(t => t.EntryDateTime)
                 .ToListAsync();
 
-            // RETORNA A LISTA DE ENTRADAS QUE A VIEW ESPERA
             return View(totalHistory);
         }
 
         // ==============================================================================
-        // 3. PROCESSO: REGISTAR ENTRADA/SAÍDA (POST)
+        // 3. REGISTO DE PONTO (COM TRANSAÇÃO E GEO)
         // ==============================================================================
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -175,7 +169,7 @@ namespace WEB_RelogioDePonto.Controllers
                         EmployeeId = employee.Id,
                         WorkLocationId = location.Id,
                         EntryType = requestedType,
-                        EntryDateTime = DateTimeOffset.UtcNow,
+                        EntryDateTime = DateTime.UtcNow,
                         Latitude = lat,
                         Longitude = lon,
                         DistanceMeters = distance,
@@ -191,16 +185,7 @@ namespace WEB_RelogioDePonto.Controllers
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
 
-                    // MENSAGEM AMIGÁVEL DEFINIDA AQUI:
-                    TempData["Success"] = requestedType switch
-                    {
-                        EntryType.ClockIn => "Entrada registada com sucesso!",
-                        EntryType.ClockOut => "Saída registada com sucesso!",
-                        EntryType.StartBreak => "Pausa iniciada com sucesso!",
-                        EntryType.EndBreak => "Trabalho retomado com sucesso!",
-                        _ => "Registo efetuado com sucesso!"
-                    };
-
+                    TempData["Success"] = "Registo efetuado com sucesso.";
                     return RedirectToAction(nameof(Index));
                 }
                 catch
@@ -212,7 +197,7 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // ==============================================================================
-        // MÉTODOS AUXILIARES: MÉTRICAS E GEOLOCALIZAÇÃO
+        // MÉTODOS AUXILIARES
         // ==============================================================================
         private void CalculateMetrics(List<TimeClockEntry> entries)
         {
@@ -229,13 +214,23 @@ namespace WEB_RelogioDePonto.Controllers
 
             ViewBag.TotalWorkedTime = $"{(int)totalWorked.TotalHours:D2}:{totalWorked.Minutes:D2}";
             ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
-            ViewBag.FirstClockIn = entries.FirstOrDefault(t => t.EntryType == EntryType.ClockIn)?.EntryDateTime.ToLocalTime().ToString("HH:mm") ?? "--:--";
-            ViewBag.LastClockOut = entries.LastOrDefault(t => t.EntryType == EntryType.ClockOut)?.EntryDateTime.ToLocalTime().ToString("HH:mm") ?? "--:--";
+
+            // Correção: Guardar na variável 'firstIn' e verificar essa variável
+            var firstIn = entries.FirstOrDefault(t => t.EntryType == EntryType.ClockIn);
+            ViewBag.FirstClockIn = firstIn != null
+                ? TimeZoneInfo.ConvertTimeFromUtc(firstIn.EntryDateTime.UtcDateTime, _ptZone).ToString("HH:mm")
+                : "--:--";
+
+            // Correção: Guardar na variável 'lastOut' e verificar essa variável
+            var lastOut = entries.LastOrDefault(t => t.EntryType == EntryType.ClockOut);
+            ViewBag.LastClockOut = lastOut != null
+                ? TimeZoneInfo.ConvertTimeFromUtc(lastOut.EntryDateTime.UtcDateTime, _ptZone).ToString("HH:mm")
+                : "--:--";
         }
 
         private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
         {
-            var R = 6371e3; // Raio da Terra em metros
+            var R = 6371e3;
             var phi1 = lat1 * Math.PI / 180; var phi2 = lat2 * Math.PI / 180;
             var deltaPhi = (lat2 - lat1) * Math.PI / 180;
             var deltaLambda = (lon2 - lon1) * Math.PI / 180;

@@ -1,157 +1,144 @@
 ﻿@model IEnumerable<WEB_RelogioDePonto.ViewModels.AttendanceEntryViewModel>
+@using WEB_RelogioDePonto.Models
+
+@{
+    ViewData["Title"] = "Gestão de Assiduidade";
+
+    var startVal = Context.Request.Query["start"].ToString();
+    var endVal = Context.Request.Query["end"].ToString();
+    if (string.IsNullOrEmpty(startVal)) startVal = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
+    if (string.IsNullOrEmpty(endVal)) endVal = DateTime.Today.ToString("yyyy-MM-dd");
+
+    var total = Model.Count();
+    var pending = Model.Count(m => m.Review.Status == ApprovalStatus.Pending);
+    var approved = Model.Count(m => m.Review.Status == ApprovalStatus.Approved);
+    var rejected = Model.Count(m => m.Review.Status == ApprovalStatus.Rejected);
+}
+
+@functions {
+    public (string Class, string Icon, string Label) GetEntryTypeStyle(EntryType type) => type switch
+    {
+        EntryType.ClockIn => ("bg-success text-white", "fas fa-sign-in-alt", "Entrada"),
+        EntryType.ClockOut => ("bg-danger text-white", "fas fa-sign-out-alt", "Saída"),
+        EntryType.StartBreak => ("bg-warning text-dark", "fas fa-coffee", "Início Pausa"),
+        EntryType.EndBreak => ("bg-warning text-dark", "fas fa-utensils", "Fim Pausa"),
+        _ => ("bg-secondary text-white", "fas fa-question", type.ToString())
+    };
+
+    public (string Class, string Icon, string Label) GetStatusStyle(ApprovalStatus status) => status switch
+    {
+        ApprovalStatus.Approved => ("bg-success-subtle text-success border border-success-subtle", "fas fa-check-circle", "Aprovado"),
+        ApprovalStatus.Rejected => ("bg-danger-subtle text-danger border border-danger-subtle", "fas fa-times-circle", "Rejeitado"),
+        _ => ("bg-warning-subtle text-warning border border-warning-subtle", "fas fa-hourglass-half", "Pendente")
+    };
+}
 
 <div class="container mt-4">
-    <!-- Cabeçalho -->
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2><i class="fas fa-clipboard-list me-2"></i>Gestão de Assiduidade</h2>
+        <a asp-action="LiveStatus" asp-controller="Attendance" class="btn btn-outline-info shadow-sm">
+            <i class="fas fa-circle text-success me-1" style="font-size:0.6rem;vertical-align:middle;"></i> Estado ao Vivo
+        </a>
     </div>
 
-    <!-- Filtros -->
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
+            <i class="fas fa-check-circle me-1"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
+            <i class="fas fa-exclamation-circle me-1"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm text-center py-3"><div class="fs-3 fw-bold text-primary">@total</div><small class="text-muted">Total</small></div></div>
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm text-center py-3"><div class="fs-3 fw-bold text-warning">@pending</div><small class="text-muted">Pendentes</small></div></div>
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm text-center py-3"><div class="fs-3 fw-bold text-success">@approved</div><small class="text-muted">Aprovados</small></div></div>
+        <div class="col-6 col-md-3"><div class="card border-0 shadow-sm text-center py-3"><div class="fs-3 fw-bold text-danger">@rejected</div><small class="text-muted">Rejeitados</small></div></div>
+    </div>
+
     <div class="card border-0 shadow-sm rounded mb-4">
         <div class="card-body">
             <form method="get" asp-action="Index" class="row align-items-end g-3">
-                <div class="col-md-4">
-                    <label class="form-label text-muted fw-semibold"><i class="fas fa-calendar-alt me-1"></i> Data Início</label>
-                    <input type="date" name="start" value="@ViewBag.StartDate" class="form-control shadow-sm" />
-                </div>
-                <div class="col-md-4">
-                    <label class="form-label text-muted fw-semibold"><i class="fas fa-calendar-alt me-1"></i> Data Fim</label>
-                    <input type="date" name="end" value="@ViewBag.EndDate" class="form-control shadow-sm" />
-                </div>
-                <div class="col-md-2">
-                    <button type="submit" class="btn btn-primary w-100 shadow-sm">
-                        <i class="fas fa-filter me-1"></i> Filtrar
-                    </button>
-                </div>
+                <div class="col-md-4"><label class="form-label text-muted fw-semibold"><i class="fas fa-calendar-alt me-1"></i> Data Início</label><input type="date" name="start" value="@startVal" class="form-control shadow-sm" /></div>
+                <div class="col-md-4"><label class="form-label text-muted fw-semibold"><i class="fas fa-calendar-alt me-1"></i> Data Fim</label><input type="date" name="end" value="@endVal" class="form-control shadow-sm" /></div>
+                <div class="col-md-2"><button type="submit" class="btn btn-primary w-100 shadow-sm"><i class="fas fa-filter me-1"></i> Filtrar</button></div>
             </form>
         </div>
     </div>
 
-    <!-- Tabela -->
+    @* Botões de Ações em Massa *@
+    <div class="mb-3 d-flex gap-2 align-items-center">
+        <button type="button" class="btn btn-outline-success shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-bulk" data-bulk-status="Approved">
+            <i class="fas fa-check-double me-1"></i> Aprovar Selecionados
+        </button>
+        <button type="button" class="btn btn-outline-danger shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-bulk" data-bulk-status="Rejected">
+            <i class="fas fa-ban me-1"></i> Rejeitar Selecionados
+        </button>
+        <button type="button" class="btn btn-danger shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-bulk-delete">
+            <i class="fas fa-trash-alt me-1"></i> Apagar Selecionados
+        </button>
+        <span class="text-muted ms-2" id="selectedCount">0 selecionados</span>
+    </div>
+
     <div class="card border-0 shadow-sm rounded">
         <div class="table-responsive">
             <table class="table table-hover bg-white align-middle mb-0">
                 <thead class="table-dark">
                     <tr>
-                        <th style="width: 15%">Data / Hora</th>
-                        <th style="width: 25%">Colaborador</th>
-                        <th style="width: 15%">Tipo</th>
-                        <th style="width: 15%">Local</th>
-                        <th style="width: 10%">Status</th>
-                        <th style="width: 20%" class="text-center">Ações</th>
+                        <th class="text-center" style="width: 40px;"><input type="checkbox" id="selectAll" class="form-check-input" /></th>
+                        <th>Data / Hora</th>
+                        <th>Colaborador</th>
+                        <th>Tipo</th>
+                        <th>Local</th>
+                        <th>Dist.</th>
+                        <th>Estado</th>
+                        <th class="text-center">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @if (Model == null || !Model.Any())
+                    @if (!Model.Any())
                     {
-                        <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">
-                                <i class="fas fa-info-circle me-1"></i> Nenhum registo de assiduidade encontrado para este período.
-                            </td>
-                        </tr>
+                        <tr><td colspan="8" class="text-center py-4 text-muted"><i class="fas fa-info-circle me-1"></i> Nenhum registo encontrado.</td></tr>
                     }
                     else
                     {
                         @foreach (var item in Model)
                         {
+                            var typeStyle = GetEntryTypeStyle(item.Entry.EntryType);
+                            var statusStyle = GetStatusStyle(item.Review!.Status);
                             <tr>
+                                <td class="text-center"><input type="checkbox" value="@item.Entry.Id" class="form-check-input entry-checkbox" /></td>
                                 <td>
-                                    <div class="fw-medium text-dark">@item.Entry.EntryDateTime.ToString("dd/MM/yyyy")</div>
-                                    <small class="text-muted"><i class="fas fa-clock me-1"></i>@item.Entry.EntryDateTime.ToString("HH:mm")</small>
+                                    <div class="fw-medium text-dark">@item.Entry.EntryDateTime.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                                    <small class="text-muted"><i class="fas fa-clock me-1"></i>@item.Entry.EntryDateTime.ToLocalTime().ToString("HH:mm")</small>
                                 </td>
-                                <td>
-                                    <div class="fw-bold text-primary">@(item.Entry.Employee?.FullName ?? "Sem nome")</div>
-                                </td>
-                                <td>
-                                    @if (item.Entry.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockIn)
-                                    {
-                                        <span class="badge bg-success text-white px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 140px; font-size: 0.85rem; font-weight: 600;">
-                                            <i class="fas fa-sign-in-alt me-2"></i> Entrada
-                                        </span>
-                                    }
-                                    else if (item.Entry.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockOut)
-                                    {
-                                        <span class="badge bg-danger text-white px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 140px; font-size: 0.85rem; font-weight: 600;">
-                                            <i class="fas fa-sign-out-alt me-2"></i> Saída
-                                        </span>
-                                    }
-                                    else if (item.Entry.EntryType.ToString() == "StartBreak")
-                                    {
-                                        <span class="badge px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="background-color: #fff9c4; color: #f57f17; min-width: 140px; font-size: 0.85rem; font-weight: 600;">
-                                            <i class="fas fa-coffee me-2"></i> Início de Pausa
-                                        </span>
-                                    }
-                                    else if (item.Entry.EntryType.ToString() == "EndBreak")
-                                    {
-                                        <span class="badge px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="background-color: #ffe0b2; color: #e65100; min-width: 140px; font-size: 0.85rem; font-weight: 600;">
-                                            <i class="fas fa-utensils me-2"></i> Fim de Pausa
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary text-white px-2 py-2 d-inline-flex align-items-center justify-content-center" style="min-width: 140px; font-size: 0.85rem; font-weight: 600;">
-                                            @item.Entry.EntryType
-                                        </span>
-                                    }
-                                </td>
-                                <td>
-                                    <div class="fw-medium text-secondary" style="font-size: 0.9rem;">
-                                        <i class="fas fa-map-pin me-1"></i>@(item.Entry.WorkLocation?.Name ?? "N/D")
-                                    </div>
-                                </td>
-                                <td>
-                                    @if (item.Review?.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Approved)
-                                    {
-                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 90px; font-size: 0.8rem; font-weight: 600;">
-                                            <i class="fas fa-check-circle me-1"></i> Apr.
-                                        </span>
-                                    }
-                                    else if (item.Review?.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Rejected)
-                                    {
-                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center" style="min-width: 90px; font-size: 0.8rem; font-weight: 600;">
-                                            <i class="fas fa-times-circle me-1"></i> Rej.
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge px-2 py-2 shadow-sm d-inline-flex align-items-center justify-content-center"
-                                              style="background-color: #ffca28; min-width: 90px; font-size: 0.8rem; font-weight: 700; color: #3e2723 !important; border: 1px solid #b7950b;">
-                                            <i class="fas fa-hourglass-half me-1"></i> Pend.
-                                        </span>
-                                    }
-                                </td>
+                                <td><div class="fw-bold text-primary">@(item.Entry.Employee?.FullName ?? "—")</div></td>
+                                <td><span class="badge @typeStyle.Class px-2 py-2 shadow-sm" style="font-size:0.82rem;font-weight:600;"><i class="@typeStyle.Icon me-1"></i>@typeStyle.Label</span></td>
+                                <td><span class="text-secondary" style="font-size:0.9rem;"><i class="fas fa-map-pin me-1"></i>@(item.Entry.WorkLocation?.Name ?? "—")</span></td>
+                                <td><small class="text-muted">@(item.Entry.DistanceMeters > 0 ? $"{Math.Round(item.Entry.DistanceMeters)}m" : "—")</small></td>
+                                <td><span class="badge @statusStyle.Class px-2 py-1" style="font-size:0.78rem;font-weight:600;"><i class="@statusStyle.Icon me-1"></i>@statusStyle.Label</span></td>
                                 <td class="text-center">
-                                    <div class="d-flex justify-content-center gap-1">
-
-                                        <!-- Botão do Mapa -->
+                                    <div class="d-flex justify-content-center gap-1 flex-wrap">
+                                        <button type="button" class="btn btn-sm btn-outline-success shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-@item.Entry.Id" data-status="Approved" data-notes="@(item.Review?.ManagerNotes ?? "")" title="Aprovar"><i class="fas fa-check"></i></button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-@item.Entry.Id" data-status="Rejected" data-notes="@(item.Review?.ManagerNotes ?? "")" title="Rejeitar"><i class="fas fa-times"></i></button>
                                         @if (item.Entry.Latitude.HasValue && item.Entry.Longitude.HasValue)
                                         {
                                             var lat = item.Entry.Latitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
                                             var lon = item.Entry.Longitude.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                                            var mapsUrl = $"https://www.google.com/maps?q={lat},{lon}";
 
-                                            <a href="https://www.google.com/maps/search/?api=1&query=@lat,@lon" target="_blank" class="btn btn-sm btn-outline-info shadow-sm" title="Ver no Mapa">
-                                                <i class="fas fa-map-marker-alt"></i> Mapa
+                                            <a href="@mapsUrl" target="_blank" class="btn btn-sm btn-outline-primary shadow-sm" title="Ver Localização no Mapa">
+                                                <i class="fas fa-map-marker-alt"></i>
                                             </a>
                                         }
-                                        else
-                                        {
-                                            <button class="btn btn-sm btn-outline-secondary shadow-sm" disabled title="Localização indisponível">
-                                                <i class="fas fa-map-marker-alt"></i> S/ Loc.
-                                            </button>
-                                        }
-
-                                        <!-- Botão Validar -->
-                                        <button class="btn btn-sm btn-outline-primary shadow-sm" data-bs-toggle="modal" data-bs-target="#modal-@item.Entry.Id" title="Validar Ponto">
-                                            <i class="fas fa-clipboard-check"></i> Validar
-                                        </button>
-
-                                        <!-- Botão Editar (Apenas Admin) -->
-                                        @if (User.IsInRole("Admin"))
-                                        {
-                                            <a asp-action="Edit" asp-controller="TimeClock" asp-route-id="@item.Entry.Id" class="btn btn-sm btn-outline-warning shadow-sm" title="Editar Ponto">
-                                                <i class="fas fa-edit"></i>
-                                            </a>
-                                        }
+                                        <a asp-action="Edit" asp-controller="TimeClock" asp-route-id="@item.Entry.Id" class="btn btn-sm btn-outline-warning shadow-sm" title="Editar Registo"><i class="fas fa-edit"></i></a>
                                     </div>
                                 </td>
                             </tr>
@@ -163,49 +150,204 @@
     </div>
 </div>
 
-<!-- Modais de Validação -->
-@if (Model != null)
+@* Modais Individuais de Validação *@
+@foreach (var item in Model)
 {
-    @foreach (var item in Model)
-    {
-        <div class="modal fade" id="modal-@item.Entry.Id" tabindex="-1" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <form asp-action="Validate" asp-controller="Attendance" method="post" class="modal-content border-0 shadow">
-                    <input type="hidden" name="entryId" value="@item.Entry.Id" />
-
-                    <div class="modal-header bg-light border-bottom-0">
-                        <h5 class="modal-title fw-bold text-dark">
-                            <i class="fas fa-user-check text-primary me-2"></i>Validar Ponto
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+    <div class="modal fade" id="modal-@item.Entry.Id" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form asp-controller="Attendance" asp-action="Validate" method="post" class="modal-content">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="entryId" value="@item.Entry.Id" />
+                <input type="hidden" name="status" class="js-status" />
+                <div class="modal-header border-0">
+                    <h5 class="modal-title js-modal-title">Gestão</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="js-decision-badge p-2 rounded text-center fw-bold mb-3"></div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Notas do Gestor</label>
+                        <textarea name="notes" class="form-control js-notes" rows="3" placeholder="Insira uma justificação ou nota interna..."></textarea>
                     </div>
-
-                    <div class="modal-body">
-                        <div class="alert alert-info border-0 shadow-sm mb-4">
-                            <strong>Colaborador:</strong> @(item.Entry.Employee?.FullName ?? "Desconhecido")<br />
-                            <strong>Data / Hora:</strong> @item.Entry.EntryDateTime.ToString("dd/MM/yyyy 'às' HH:mm")
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold text-muted">Estado da Validação</label>
-                            <select name="status" class="form-select shadow-sm">
-                                <option value="1">Aprovar Ponto</option>
-                                <option value="2">Rejeitar Ponto</option>
-                            </select>
-                        </div>
-
-                        <div class="mb-3">
-                            <label class="form-label fw-semibold text-muted">Justificação <small class="text-muted fw-normal">(Opcional)</small></label>
-                            <textarea name="notes" class="form-control shadow-sm" rows="3" placeholder="Insira o motivo da decisão...">@item.Review?.ManagerNotes</textarea>
-                        </div>
-                    </div>
-
-                    <div class="modal-footer border-top-0 bg-light">
-                        <button type="button" class="btn btn-secondary shadow-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-success shadow-sm"><i class="fas fa-save me-1"></i> Guardar Validação</button>
-                    </div>
-                </form>
-            </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="btn js-submit-btn"><span class="js-submit-label">Confirmar</span></button>
+                </div>
+            </form>
         </div>
-    }
+    </div>
 }
+
+@* Modal de Validação em Massa *@
+<div class="modal fade" id="modal-bulk" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-controller="Attendance" asp-action="BulkValidate" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div id="bulk-ids-container"></div>
+            <input type="hidden" name="status" id="bulk-status" />
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold" id="bulk-title-display">Validação em Massa</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert shadow-sm" id="bulk-alert-container">
+                    <i id="bulk-icon-display" class="fas me-2"></i>
+                    Deseja aplicar a ação de <strong id="bulk-action-label">—</strong> a <strong id="count-display">0</strong> registos selecionados?
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold">Notas do Gestor (Comum a todos)</label>
+                    <textarea name="notes" class="form-control" rows="3" placeholder="Notas que serão aplicadas em lote..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" id="bulk-submit-btn" class="btn shadow-sm">Confirmar Ação em Lote</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@* Modal de Exclusão em Massa *@
+<div class="modal fade" id="modal-bulk-delete" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <form asp-controller="Attendance" asp-action="BulkDelete" method="post" class="modal-content">
+            @Html.AntiForgeryToken()
+            <div id="bulk-delete-ids-container"></div>
+            <div class="modal-header border-0 bg-danger text-white">
+                <h5 class="modal-title fw-bold"><i class="fas fa-exclamation-triangle me-2"></i> Confirmar Exclusão</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="alert alert-danger">
+                    Tem a certeza de que pretende <strong>APAGAR PERMANENTEMENTE</strong> <span id="delete-count-display">0</span> registo(s)?
+                    <br><br>
+                    Esta ação não pode ser desfeita.
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger shadow-sm">Sim, Apagar Definitivamente</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+
+        document.body.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            if (!button) return;
+            var modal = event.target;
+
+            // 1. LÓGICA DO MODAL EM MASSA (Aprovar/Rejeitar)
+            if (modal.id === 'modal-bulk') {
+                const selected = document.querySelectorAll('.entry-checkbox:checked');
+                if (selected.length === 0) {
+                    event.preventDefault();
+                    alert('Por favor, selecione pelo menos um registo da tabela.');
+                    return;
+                }
+                const status = button.getAttribute('data-bulk-status');
+                const container = document.getElementById('bulk-ids-container');
+                container.innerHTML = '';
+                selected.forEach((cb, index) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = `selectedIds[${index}]`;
+                    input.value = cb.value;
+                    container.appendChild(input);
+                });
+                document.getElementById('bulk-status').value = status;
+                document.getElementById('count-display').textContent = selected.length;
+
+                const alertBox = document.getElementById('bulk-alert-container');
+                const iconDisplay = document.getElementById('bulk-icon-display');
+                const actionLabel = document.getElementById('bulk-action-label');
+                const submitBtn = document.getElementById('bulk-submit-btn');
+                const titleDisplay = document.getElementById('bulk-title-display');
+
+                if (status === 'Approved') {
+                    titleDisplay.textContent = "Aprovação Coletiva";
+                    actionLabel.textContent = "APROVAÇÃO EM MASSA";
+                    alertBox.className = "alert alert-success shadow-sm";
+                    iconDisplay.className = "fas fa-check-double me-2";
+                    submitBtn.className = "btn btn-success shadow-sm";
+                    submitBtn.textContent = "Aprovar em Lote";
+                } else {
+                    titleDisplay.textContent = "Rejeição Coletiva";
+                    actionLabel.textContent = "REJEIÇÃO EM MASSA";
+                    alertBox.className = "alert alert-danger shadow-sm";
+                    iconDisplay.className = "fas fa-ban me-2";
+                    submitBtn.className = "btn btn-danger shadow-sm";
+                    submitBtn.textContent = "Rejeitar em Lote";
+                }
+                return;
+            }
+
+            // 2. LÓGICA DO MODAL DE EXCLUSÃO (Apagar)
+            if (modal.id === 'modal-bulk-delete') {
+                const selected = document.querySelectorAll('.entry-checkbox:checked');
+                if (selected.length === 0) {
+                    event.preventDefault();
+                    alert('Por favor, selecione pelo menos um registo para apagar.');
+                    return;
+                }
+                const container = document.getElementById('bulk-delete-ids-container');
+                container.innerHTML = '';
+                selected.forEach((cb, index) => {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = `selectedIds[${index}]`;
+                    input.value = cb.value;
+                    container.appendChild(input);
+                });
+                document.getElementById('delete-count-display').textContent = selected.length;
+                return;
+            }
+
+            // 3. LÓGICA DOS MODAIS INDIVIDUAIS
+            if (button.id === 'selectAll') return;
+            var status = button.getAttribute('data-status');
+            var notes = button.getAttribute('data-notes') || "";
+            if (!status) return;
+
+            modal.querySelector('.js-status').value = status;
+            modal.querySelector('.js-notes').value = notes;
+            var badge = modal.querySelector('.js-decision-badge');
+            var submitBtn = modal.querySelector('.js-submit-btn');
+            var titleSpan = modal.querySelector('.js-modal-title');
+
+            if (status === 'Approved') {
+                titleSpan.textContent = 'Aprovar Ponto';
+                badge.textContent = 'Ação: Aprovar este registo';
+                badge.className = 'js-decision-badge p-2 rounded text-center fw-bold bg-success-subtle text-success border border-success-subtle';
+                submitBtn.className = 'btn btn-success js-submit-btn shadow-sm';
+                submitBtn.querySelector('.js-submit-label').textContent = 'Aprovar';
+            } else {
+                titleSpan.textContent = 'Rejeitar Ponto';
+                badge.textContent = 'Ação: Rejeitar este registo';
+                badge.className = 'js-decision-badge p-2 rounded text-center fw-bold bg-danger-subtle text-danger border border-danger-subtle';
+                submitBtn.className = 'btn btn-danger js-submit-btn shadow-sm';
+                submitBtn.querySelector('.js-submit-label').textContent = 'Rejeitar';
+            }
+        });
+
+        document.getElementById('selectAll').addEventListener('change', function() {
+            document.querySelectorAll('.entry-checkbox').forEach(cb => cb.checked = this.checked);
+            updateSelectedCount();
+        });
+
+        document.body.addEventListener('change', function(e) {
+            if (e.target && e.target.classList.contains('entry-checkbox')) {
+                updateSelectedCount();
+            }
+        });
+    });
+
+    function updateSelectedCount() {
+        var totalChecked = document.querySelectorAll('.entry-checkbox:checked').length;
+        document.getElementById('selectedCount').textContent = totalChecked + ' selecionados';
+    }
+</script>

@@ -1,0 +1,56 @@
+﻿@model IEnumerable<WEB_RelogioDePonto.ViewModels.EmployeeStatusViewModel>
+
+@{
+    ViewData["Title"] = "Estado em Tempo Real";
+}
+
+<head>
+    <meta http-equiv="refresh" content="60">
+</head>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-satellite-dish text-danger me-2"></i>Estado em Tempo Real</h2>
+        <a asp-action="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Voltar</a>
+    </div>
+
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+        @if (Model != null && Model.Any())
+        {
+            @foreach (var item in Model)
+            {
+                <div class="col">
+                    <div class="card h-100 border-0 shadow-sm @(item.IsInside ? "border-start border-success border-4" : "border-start border-secondary border-4")">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <h5 class="card-title fw-bold">@item.FullName</h5>
+                                <span class="badge @(item.IsInside ? "bg-success" : "bg-secondary")">
+                                    @(item.IsInside ? "Dentro" : "Fora")
+                                </span>
+                            </div>
+                            <p class="card-text text-muted small mt-2">
+                                @if (item.LastEntryDate.HasValue)
+                                {
+                                    <span><i class="fas fa-clock me-1"></i>@item.LastEntryDate.Value.ToString("dd/MM HH:mm")</span><br />
+                                    <span><i class="fas fa-tag me-1"></i>@item.LastAction</span>
+                                }
+                                else
+                                {
+                                    <span>Sem registos hoje.</span>
+                                }
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="col-12">
+                <div class="alert alert-warning">
+                    Nenhum colaborador ativo ou com registos encontrado.
+                </div>
+            </div>
+        }
+    </div>
+</div>

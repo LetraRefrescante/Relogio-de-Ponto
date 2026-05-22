@@ -29,7 +29,7 @@ namespace WEB_RelogioDePonto.Migrations
                     Status = table.Column<int>(type: "int", nullable: false),
                     ManagerNotes = table.Column<string>(type: "nvarchar(max)", nullable: true),
                     ValidatedByUserId = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    ValidatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false)
+                    ValidatedAt = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: true)
                 },
                 constraints: table =>
                 {

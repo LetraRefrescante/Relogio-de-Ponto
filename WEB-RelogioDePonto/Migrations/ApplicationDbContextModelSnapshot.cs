@@ -241,7 +241,7 @@ namespace WEB_RelogioDePonto.Migrations
                     b.Property<int>("TimeClockEntryId")
                         .HasColumnType("int");
 
-                    b.Property<DateTimeOffset>("ValidatedAt")
+                    b.Property<DateTimeOffset?>("ValidatedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("ValidatedByUserId")
@@ -249,7 +249,8 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TimeClockEntryId");
+                    b.HasIndex("TimeClockEntryId")
+                        .IsUnique();
 
                     b.ToTable("AttendanceReviews");
                 });
@@ -394,10 +395,10 @@ namespace WEB_RelogioDePonto.Migrations
                     b.Property<bool>("IsLocationValid")
                         .HasColumnType("bit");
 
-                    b.Property<double>("Latitude")
+                    b.Property<double?>("Latitude")
                         .HasColumnType("float");
 
-                    b.Property<double>("Longitude")
+                    b.Property<double?>("Longitude")
                         .HasColumnType("float");
 
                     b.Property<string>("Notes")
@@ -528,8 +529,8 @@ namespace WEB_RelogioDePonto.Migrations
             modelBuilder.Entity("WEB_RelogioDePonto.Models.AttendanceReview", b =>
                 {
                     b.HasOne("WEB_RelogioDePonto.Models.TimeClockEntry", "TimeClockEntry")
-                        .WithMany()
-                        .HasForeignKey("TimeClockEntryId")
+                        .WithOne("Review")
+                        .HasForeignKey("WEB_RelogioDePonto.Models.AttendanceReview", "TimeClockEntryId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -613,6 +614,11 @@ namespace WEB_RelogioDePonto.Migrations
                         .IsRequired();
 
                     b.Navigation("Organization");
+                });
+
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.TimeClockEntry", b =>
+                {
+                    b.Navigation("Review");
                 });
 #pragma warning restore 612, 618
         }

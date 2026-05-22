@@ -2,80 +2,98 @@
 @{
     ViewData["Title"] = "Dashboard de Gestão";
 }
-
-<!-- CDN do FullCalendar para o Calendário -->
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
 
 <div class="container-fluid py-3 py-md-4">
-    <!-- Cabeçalho -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-2">
         <h3 class="fw-bold text-dark mb-0"><i class="fas fa-chart-line me-2"></i>Dashboard de Gestão</h3>
         <span class="text-muted small bg-light px-3 py-1 rounded-pill">@DateTime.Now.ToString("dd 'de' MMMM, yyyy")</span>
     </div>
 
-    <!-- Linha 1: Resumo Rápido -->
     <div class="row g-3 mb-4">
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-primary border-4 h-100">
                 <h6 class="text-muted">Total Colaboradores</h6>
                 <h3 class="fw-bold mb-0">@ViewBag.TotalEmployees</h3>
             </div>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-success border-4 h-100">
-                <h6 class="text-muted">Em Trabalho Agora</h6>
+                <h6 class="text-muted">Em Trabalho</h6>
                 <h3 class="fw-bold mb-0">@ViewBag.WorkingNow</h3>
             </div>
         </div>
-        <div class="col-12 col-md-4">
+        <div class="col-12 col-md-3">
+            <div class="card p-3 shadow-sm border-0 bg-white border-start border-warning border-4 h-100">
+                <h6 class="text-muted">Pendentes</h6>
+                <h3 class="fw-bold mb-0">@ViewBag.TotalPendentes</h3>
+            </div>
+        </div>
+        <div class="col-12 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-danger border-4 h-100">
-                <h6 class="text-muted">Faltas / Saídas Pendentes</h6>
-                <h3 class="fw-bold mb-0">@ViewBag.AlertasSaida</h3>
+                <h6 class="text-muted">Faltas Hoje</h6>
+                <h3 class="fw-bold mb-0">@ViewBag.TotalFaltas</h3>
             </div>
         </div>
     </div>
 
-    <!-- Linha 2: Listas e Calendário -->
     <div class="row g-4 mb-4 align-items-md-stretch">
-        <!-- Coluna Esquerda: Status da Equipa -->
         <div class="col-12 col-lg-4 col-md-5 d-flex flex-column gap-3 gap-md-4">
-            <!-- Em Trabalho -->
+
+            @* 1. Card Em Trabalho *@
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-bold py-3"><i class="fas fa-user-check text-success me-2"></i> Em Trabalho</div>
                 <div class="card-body p-3">
                     @if (ViewBag.WorkingNow == 0)
                     {
-                        <p class="text-muted small mb-0">Nenhum colaborador a trabalhar no momento.</p>
+                        <p class="text-muted small mb-0">Nenhum colaborador a trabalhar.</p>
                     }
                     else
                     {
+
                         <p class="text-muted small mb-0">@ViewBag.WorkingNow colaborador(es) no ativo.</p>
                     }
                 </div>
             </div>
 
-            <!-- Faltas / Férias Atuais -->
+            @* 2. Card Aprovações Pendentes *@
             <div class="card shadow-sm border-0">
-                <div class="card-header bg-white fw-bold py-3"><i class="fas fa-user-times text-danger me-2"></i> Ausentes Agora</div>
-                <div class="card-body p-3">
-                    <h6 class="fw-bold text-dark small mb-1">Falta</h6>
-                    <p class="text-muted small mb-3">Nenhum colaborador em falta de momento.</p>
-
-                    <h6 class="fw-bold text-dark small mb-1">Férias</h6>
-                    <p class="text-muted small mb-0">Nenhum colaborador de férias de momento.</p>
+                <div class="card-header bg-white fw-bold py-3 text-warning">
+                    <i class="fas fa-tasks me-2"></i> Aprovações Pendentes
+                </div>
+                <div class="card-body p-3 text-center">
+                    <h2 class="fw-bold mb-1">@ViewBag.TotalPendentes</h2>
+                    <p class="text-muted small mb-3">Registos aguardando validação.</p>
+                    <a asp-controller="Attendance" asp-action="Index" class="btn btn-sm btn-outline-warning w-100">Gerir Assiduidade</a>
                 </div>
             </div>
 
-            <!-- Próximas Ausências -->
-            <div class="card shadow-sm border-0 flex-grow-1">
-                <div class="card-header bg-white fw-bold py-3"><i class="fas fa-calendar-minus text-warning me-2"></i> Próximas Ausências</div>
+            @* 3. Card de Faltas Hoje *@
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white fw-bold py-3">
+                    <i class="fas fa-user-times text-danger me-2"></i> Quem faltou hoje?
+                </div>
                 <div class="card-body p-3">
-                    <p class="text-muted small mb-0">Nenhuma ausência próxima registada.</p>
+                    @if (ViewBag.ListaFaltosos == null || !((List<WEB_RelogioDePonto.Models.Employee>)ViewBag.ListaFaltosos).Any())
+                    {
+                        <p class="text-muted small mb-0"><i class="fas fa-check-circle text-success me-1"></i> Todos picaram ponto hoje.</p>
+                    }
+                    else
+                    {
+                        <div class="d-flex flex-column gap-2" style="max-height: 210px; overflow-y: auto;">
+                            @foreach (var emp in (List<WEB_RelogioDePonto.Models.Employee>)ViewBag.ListaFaltosos)
+                            {
+                                <div class="p-2 bg-light rounded d-flex justify-content-between align-items-center border-start border-danger border-3">
+                                    <span class="fw-semibold text-dark small">@emp.FullName</span>
+                                    <span class="badge bg-danger-subtle text-danger">Faltou</span>
+                                </div>
+                            }
+                        </div>
+                    }
                 </div>
             </div>
         </div>
 
-        <!-- Coluna Direita: Calendário -->
         <div class="col-12 col-lg-8 col-md-7 d-flex flex-column">
             <div class="card shadow-sm border-0 w-100 h-100">
                 <div class="card-header bg-white fw-bold py-3"><i class="fas fa-calendar-alt text-primary me-2"></i> Calendário da Equipa</div>
@@ -86,7 +104,6 @@
         </div>
     </div>
 
-    <!-- Linha 3: Últimas Atividades (Aproveitando os dados do Model) -->
     <div class="row">
         <div class="col-12">
             <div class="card shadow-sm border-0">

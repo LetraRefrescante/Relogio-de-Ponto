@@ -27,5 +27,6 @@ namespace WEB_RelogioDePonto.Models
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public string? CreatedByUserId { get; set; }
         public IdentityUser? CreatedByUser { get; set; }
+        public virtual AttendanceReview? Review { get; set; }
     }
 }

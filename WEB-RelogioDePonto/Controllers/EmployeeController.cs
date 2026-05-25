@@ -17,7 +17,6 @@ namespace WEB_RelogioDePonto.Controllers
         private readonly UserManager<IdentityUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
 
-        // CAMINHO CORRIGIDO: Aponta exatamente para a sua pasta Views/Admin/Employees/
         private const string ViewPath = "~/Views/Admin/Employees/";
 
         public EmployeeController(
@@ -45,9 +44,32 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
+        // CORREÇÃO: Adicionado .IgnoreQueryFilters() para o dropdown carregar com sucesso
+        private async Task<List<SelectListItem>> GetDepartmentsAsync(int? organizationId)
+        {
+            var query = _context.Departments
+                .IgnoreQueryFilters() // <-- FUNDAMENTAL AQUI!
+                .AsNoTracking();
+
+            // Se for Manager (ou Admin a editar alguém de uma Org ativa), filtra.
+            // Se for Admin e o valor for 0 ou nulo, não filtra e traz todos para o dropdown.
+            if (organizationId.HasValue && organizationId.Value > 0)
+            {
+                query = query.Where(d => d.OrganizationId == organizationId.Value);
+            }
+
+            return await query
+                .Select(d => new SelectListItem
+                {
+                    Value = d.Id.ToString(),
+                    Text = d.Name
+                })
+                .ToListAsync();
+        }
+
         private async Task PopulateLists(EditEmployeeViewModel model, int? managerOrgId)
         {
-            var orgsQuery = _context.Organizations.AsNoTracking();
+            var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking(); // Adicionado Ignore global por segurança
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
@@ -61,11 +83,14 @@ namespace WEB_RelogioDePonto.Controllers
                 .Where(r => r.Name != "Admin")
                 .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
                 .ToListAsync();
+
+            int? targetOrgId = User.IsInRole("Admin") ? model.OrganizationId : managerOrgId;
+            model.Departments = await GetDepartmentsAsync(targetOrgId);
         }
 
         private async Task PopulateCreateLists(CreateEmployeeViewModel model, int? managerOrgId)
         {
-            var orgsQuery = _context.Organizations.AsNoTracking();
+            var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking(); // Adicionado Ignore global por segurança
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
@@ -79,47 +104,68 @@ namespace WEB_RelogioDePonto.Controllers
                 .Where(r => r.Name != "Admin")
                 .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
                 .ToListAsync();
+
+            // CORREÇÃO: Se for Admin e a model.OrganizationId for 0, passa nulo para o helper trazer TODOS os departamentos iniciais
+            int? targetOrgId = User.IsInRole("Admin") ? (model.OrganizationId > 0 ? model.OrganizationId : null) : managerOrgId;
+            model.Departments = await GetDepartmentsAsync(targetOrgId);
         }
 
-        // --- ACÇÕES CONTROLLER ---
+        // --- AÇÕES CONTROLLER ---
 
         [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
         {
-            var employees = await _context.Employees
-                .IgnoreQueryFilters() 
+            var query = _context.Employees
+                .IgnoreQueryFilters()
                 .Include(e => e.User)
                 .Include(e => e.Organization)
-                .AsNoTracking()
-                .ToListAsync();
+                .Include(e => e.Department)
+                .AsQueryable();
 
-            var userRolesDict = new Dictionary<string, IList<string>>();
-
-            foreach (var emp in employees)
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
-                if (emp.User != null && !string.IsNullOrEmpty(emp.UserId))
+                var managerOrgId = await GetLoggedUserOrganizationId();
+                if (managerOrgId != null)
                 {
-                    var roles = await _userManager.GetRolesAsync(emp.User);
-                    userRolesDict[emp.UserId] = roles;
+                    query = query.Where(e => e.OrganizationId == managerOrgId);
                 }
                 else
                 {
-                    userRolesDict[emp.UserId ?? "SEM_ID_" + emp.Id] = new List<string>();
+                    query = query.Where(e => false);
                 }
             }
 
-            // 2. Passamos os dados necessários para a View
+            var allEmployees = await query.AsNoTracking().ToListAsync();
+
+            var userRolesDict = new Dictionary<string, IList<string>>();
+            var filteredEmployees = new List<Employee>();
+
+            foreach (var emp in allEmployees)
+            {
+                IList<string> roles = new List<string>();
+
+                if (emp.User != null && !string.IsNullOrEmpty(emp.UserId))
+                {
+                    roles = await _userManager.GetRolesAsync(emp.User);
+                }
+
+                if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+                {
+                    if (roles.Contains("Admin") || roles.Contains("Manager"))
+                    {
+                        continue;
+                    }
+                }
+
+                userRolesDict[emp.UserId ?? "SEM_ID_" + emp.Id] = roles;
+                filteredEmployees.Add(emp);
+            }
+
             ViewBag.UserRoles = userRolesDict;
+            ViewBag.DebugCount = filteredEmployees.Count;
 
-            // 3. Isto vai enviar o contador para a página. 
-            // Na View, o Debug block que criámos anteriormente lerá isto.
-            ViewBag.DebugCount = employees.Count;
-
-            // 4. CAMINHO EXPLÍCITO (Isto resolve o erro 'View not found')
-            return View("~/Views/Admin/Employees/ListEmployees.cshtml", employees);
+            return View($"{ViewPath}ListEmployees.cshtml", filteredEmployees);
         }
-
-        // --- NOVOS MÉTODOS DE CRIAÇÃO ---
 
         [HttpGet("CreateEmployee")]
         public async Task<IActionResult> CreateEmployee()
@@ -144,7 +190,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return View($"{ViewPath}CreateEmployee.cshtml", model);
             }
 
-            // Validação de email existente
             var existingUser = await _userManager.FindByEmailAsync(model.Email);
             if (existingUser != null)
             {
@@ -169,7 +214,7 @@ namespace WEB_RelogioDePonto.Controllers
                     {
                         FullName = model.FullName,
                         EmployeeNumber = model.EmployeeNumber,
-                        Department = model.Department,
+                        DepartmentId = model.DepartmentId == 0 ? null : model.DepartmentId,
                         IsActive = true,
                         UserId = user.Id,
                         OrganizationId = User.IsInRole("Admin") ? model.OrganizationId : (managerOrgId ?? 0),
@@ -177,8 +222,6 @@ namespace WEB_RelogioDePonto.Controllers
                     };
 
                     _context.Employees.Add(newEmployee);
-
-                    // --- AQUI ESTÁ A ALTERAÇÃO ---
                     await _context.SaveChangesAsync();
                     await transaction.CommitAsync();
 
@@ -191,10 +234,9 @@ namespace WEB_RelogioDePonto.Controllers
                     ModelState.AddModelError(string.Empty, error.Description);
                 }
             }
-            catch (DbUpdateException ex) // Captura erro de Unique Constraint do SQL
+            catch (DbUpdateException ex)
             {
                 await transaction.RollbackAsync();
-                // 2627 é o código de erro SQL para violação de Unique Constraint
                 if (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx && sqlEx.Number == 2627)
                 {
                     ModelState.AddModelError("EmployeeNumber", "Este Nº Mecanográfico já existe para esta organização.");
@@ -213,8 +255,6 @@ namespace WEB_RelogioDePonto.Controllers
             await PopulateCreateLists(model, managerOrgId);
             return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
-
-        // --- MÉTODOS DE EDIÇÃO E ELIMINAÇÃO ---
 
         [HttpGet("EditEmployee/{id:int}")]
         public async Task<IActionResult> EditEmployee(int id)
@@ -255,14 +295,13 @@ namespace WEB_RelogioDePonto.Controllers
                 FullName = emp.FullName,
                 Email = emp.User?.Email ?? string.Empty,
                 EmployeeNumber = emp.EmployeeNumber,
-                Department = emp.Department,
+                DepartmentId = emp.DepartmentId ?? 0,
                 OrganizationId = emp.OrganizationId,
                 IsActive = emp.IsActive,
                 SelectedRole = currentRole
             };
 
             await PopulateLists(model, managerOrgId);
-
             return View($"{ViewPath}EditEmployee.cshtml", model);
         }
 
@@ -304,7 +343,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             emp.FullName = model.FullName;
             emp.EmployeeNumber = model.EmployeeNumber;
-            emp.Department = model.Department;
+            emp.DepartmentId = model.DepartmentId == 0 ? null : model.DepartmentId;
             emp.IsActive = model.IsActive;
 
             if (User.IsInRole("Admin"))
@@ -378,6 +417,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             return RedirectToAction(nameof(EditEmployee), new { id });
         }
+
         [HttpPost("DeleteEmployee/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteEmployee(int id)
@@ -388,7 +428,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             try
             {
-                // 1. Procurar o colaborador que queremos eliminar
                 var emp = await _context.Employees
                     .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(e => e.Id == id);
@@ -397,7 +436,6 @@ namespace WEB_RelogioDePonto.Controllers
 
                 string? userId = emp.UserId;
 
-                // 2. Proteção contra eliminação de Administradores
                 if (!string.IsNullOrEmpty(userId))
                 {
                     var identityUser = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -412,26 +450,21 @@ namespace WEB_RelogioDePonto.Controllers
                     }
                 }
 
-                // 3. Limpar tabelas dependentes do EmployeeId (Picagens e Localizações)
                 var linkedLocations = await _context.Set<EmployeeWorkLocation>().Where(wl => wl.EmployeeId == id).ToListAsync();
                 if (linkedLocations.Any()) _context.RemoveRange(linkedLocations);
 
                 var linkedEntries = await _context.TimeClockEntries.IgnoreQueryFilters().Where(t => t.EmployeeId == id).ToListAsync();
                 if (linkedEntries.Any()) _context.TimeClockEntries.RemoveRange(linkedEntries);
 
-                // 4. Apagar o Colaborador alvo
                 _context.Employees.Remove(emp);
-                await _context.SaveChangesAsync(); // Grava imediatamente para libertar este registo
+                await _context.SaveChangesAsync();
 
-                // 5. VERIFICAÇÃO CRUCIAL PARA DUPLICADOS:
-                // Verificamos se ainda existe OUTRO colaborador na base de dados a usar o mesmo UserId
                 if (!string.IsNullOrEmpty(userId))
                 {
                     bool userAindaEmUso = await _context.Employees
                         .IgnoreQueryFilters()
                         .AnyAsync(e => e.UserId == userId);
 
-                    // Só tentamos apagar o utilizador do Identity se MAIS NINGUÉM o estiver a usar
                     if (!userAindaEmUso)
                     {
                         var userInContext = await _context.Users.FirstOrDefaultAsync(u => u.Id == userId);

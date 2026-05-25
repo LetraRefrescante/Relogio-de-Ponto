@@ -159,41 +159,77 @@
 </div>
 
 @section Scripts {
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pt.js"></script>
+
+    <style>
+        /* Estilização de Alto Contraste */
+        .fc-event {
+        background-color: #d9534f !important; /* Vermelho forte e sólido */
+        color: #ffffff !important; /* Texto branco para contraste máximo */
+        border: none !important;
+        padding: 3px 6px !important;
+        border-radius: 4px !important;
+        font-weight: 600 !important;
+        cursor: pointer;
+        }
+
+        /* Melhoria na leitura do texto */
+        .fc-event-title {
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        display: block;
+        font-size: 0.8rem; /* Ligeiramente maior para ler melhor */
+        }
+
+        /* Ajustes das células da grelha para ficarem mais nítidas */
+        .fc-daygrid-day-number {
+        font-weight: bold;
+        color: #333;
+        }
+
+        .fc-col-header-cell-cushion {
+        color: #555;
+        }
+    </style>
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
         var calendarEl = document.getElementById('calendar');
-        var isMobile = window.innerWidth < 768;
-
         var calendar = new FullCalendar.Calendar(calendarEl, {
         initialView: 'dayGridMonth',
         locale: 'pt',
+        dayMaxEvents: 2,
+        fixedWeekCount: false,
+        height: 520,
+
         headerToolbar: {
         left: 'prev,next',
         center: 'title',
-        right: isMobile ? 'today' : 'dayGridMonth,timeGridWeek,today'
-        },
-        height: isMobile ? 'auto' : 520,
-        contentHeight: 'auto',
-        events: [],
-        windowResize: function(arg) {
-        if (window.innerWidth < 768) {
-        calendar.setOption('height', 'auto');
-        calendar.setOption('headerToolbar', {
-        left: 'prev,next',
-        center: 'title',
         right: 'today'
-        });
-        } else {
-        calendar.setOption('height', 520);
-        calendar.setOption('headerToolbar', {
-        left: 'prev,next',
-        center: 'title',
-        right: 'dayGridMonth,timeGridWeek,today'
-        });
-        }
+        },
+
+        events: function(fetchInfo, successCallback, failureCallback) {
+        var year = fetchInfo.start.getFullYear();
+        fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/PT`)
+        .then(response => response.json())
+        .then(data => {
+        var nationalHolidays = data.filter(h => h.global === true);
+        var events = nationalHolidays.map(h => ({
+        title: h.localName,
+        start: h.date,
+        allDay: true
+        }));
+        successCallback(events);
+        })
+        .catch(error => failureCallback(error));
+        },
+
+        // O Tooltip continua a ser a melhor forma de ler nomes longos sem quebrar o layout
+        eventDidMount: function(info) {
+        info.el.setAttribute('title', info.event.title);
         }
         });
 

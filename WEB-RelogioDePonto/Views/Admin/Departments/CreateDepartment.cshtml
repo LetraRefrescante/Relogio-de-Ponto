@@ -1,0 +1,56 @@
+﻿@model WEB_RelogioDePonto.Models.Department
+@{
+    ViewData["Title"] = "Criar Departamento";
+}
+
+<div class="container mt-5">
+    <div class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="card shadow border-0">
+                <div class="card-header bg-primary text-white py-3">
+                    <h5 class="mb-0"><i class="fas fa-folder-plus me-2"></i>Adicionar Departamento</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form asp-action="CreateDepartment" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                        @if (User.IsInRole("Admin"))
+                        {
+                            <div class="mb-3">
+                                <label asp-for="OrganizationId" class="form-label fw-bold">Associar à Organização</label>
+                                <select asp-for="OrganizationId" asp-items="ViewBag.Organizations" class="form-select border-primary">
+                                    <option value="">-- Selecione a Empresa --</option>
+                                </select>
+                                <span asp-validation-for="OrganizationId" class="text-danger small"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <input type="hidden" asp-for="OrganizationId" />
+                        }
+
+                        <div class="mb-3">
+                            <label asp-for="Name" class="form-label fw-bold">Nome do Departamento / Secção</label>
+                            <input asp-for="Name" class="form-control" placeholder="Ex: Cozinha, Sala, Balcão, Logística..." required />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <hr class="my-4">
+
+                        <div class="d-flex justify-content-between">
+                            <a asp-action="ListDepartments" class="btn btn-outline-secondary">Voltar</a>
+                            <button type="submit" class="btn btn-primary px-4 fw-bold">Criar Secção</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+
+}

@@ -21,8 +21,10 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Número Mecanográfico")]
         public string EmployeeNumber { get; set; } = string.Empty;
 
+        // ALTERAÇÃO AQUI: De string para int? para aceitar o ID selecionado
         [Required(ErrorMessage = "O departamento é obrigatório")]
-        public string Department { get; set; } = string.Empty;
+        [Display(Name = "Departamento")]
+        public int? DepartmentId { get; set; }
 
         [Required(ErrorMessage = "Selecione uma organização")]
         [Display(Name = "Organização")]
@@ -31,5 +33,6 @@ namespace WEB_RelogioDePonto.ViewModels
 
         public string SelectedRole { get; set; } = "Employee";
         public List<SelectListItem>? Roles { get; set; }
+        public List<SelectListItem>? Departments { get; set; }
     }
 }

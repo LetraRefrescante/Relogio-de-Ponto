@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using WEB_RelogioDePonto.Data;
+using WEB_RelogioDePonto.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -41,6 +42,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddHttpContextAccessor();
 
+builder.Services.AddScoped<TimeBankCalculator>();
+
 var supportedCultures = new[] { "pt-PT" };
 var localizationOptions = new RequestLocalizationOptions()
     .SetDefaultCulture(supportedCultures[0])
@@ -48,6 +51,7 @@ var localizationOptions = new RequestLocalizationOptions()
     .AddSupportedUICultures(supportedCultures);
 
 localizationOptions.ApplyCurrentCultureToResponseHeaders = true;
+
 
 var app = builder.Build();
 

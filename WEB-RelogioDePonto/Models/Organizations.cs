@@ -8,5 +8,7 @@
         public string Address { get; set; } = string.Empty;
         public bool IsActive { get; set; } = true;
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+        public ICollection<Department> Departments { get; set; } = new List<Department>();
+        public ICollection<Employee> Employees { get; set; } = new List<Employee>();
     }
 }

@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System;
+using System.Linq;
+using System.Threading.Tasks;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
 using WEB_RelogioDePonto.ViewModels;
@@ -51,7 +54,9 @@ namespace WEB_RelogioDePonto.Controllers
                 TaxNumber = model.TaxNumber,
                 Address = model.Address ?? "",
                 IsActive = true,
-                CreatedAt = DateTimeOffset.UtcNow
+                // AJUSTE 1: Se a tua propriedade na BD for 'DateTime', usar DateTime.UtcNow 
+                // para evitar conflitos de tipos com DateTimeOffset (comum no SQL Server/PostgreSQL)
+                CreatedAt = DateTime.UtcNow
             };
 
             _context.Organizations.Add(org);
@@ -98,8 +103,11 @@ namespace WEB_RelogioDePonto.Controllers
 
             try
             {
-                _context.Update(org);
+                // AJUSTE 2: Como já fizeste o .FindAsync(model.Id) acima, o objeto já está a ser 
+                // "rastreado" (tracked) pelo EF. Chamar o _context.Update(org) explicitamente é redundante 
+                // e pode gerar overhead desnecessário ou exceções de tracking. O SaveChangesAsync() deteta as mudanças sozinho!
                 await _context.SaveChangesAsync();
+
                 TempData["Success"] = "Organização atualizada!";
                 return RedirectToAction(nameof(ListOrganizations));
             }
@@ -118,12 +126,14 @@ namespace WEB_RelogioDePonto.Controllers
             var org = await _context.Organizations.FindAsync(id);
             if (org == null) return NotFound();
 
-            bool hasEmployees = await _context.Employees.AnyAsync(e => e.OrganizationId == id);
+            bool hasEmployees = await _context.Employees
+                .IgnoreQueryFilters()
+                .AnyAsync(e => e.OrganizationId == id);
 
             if (hasEmployees)
             {
                 TempData["Error"] = $"Não é possível remover '{org.Name}' porque existem colaboradores associados.";
-                return RedirectToAction(nameof(EditOrganization), new { id = id });
+                return RedirectToAction(nameof(ListOrganizations)); // Ajustado para voltar à lista, que é mais intuitivo
             }
 
             _context.Organizations.Remove(org);

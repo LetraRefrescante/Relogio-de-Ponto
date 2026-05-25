@@ -14,6 +14,7 @@ namespace WEB_RelogioDePonto.Models
         public int Id { get; set; }
         public int TimeClockEntryId { get; set; }
         public TimeClockEntry? TimeClockEntry { get; set; }
+        public int OrganizationId { get; set; }
         public ApprovalStatus Status { get; set; } = ApprovalStatus.Pending;
 
         [Display(Name = "Notas do Gestor")]

@@ -91,7 +91,7 @@
                                         }
                                     </div>
                                 </td>
-                                <td>@emp.Department</td>
+                                <td>@(emp.Department?.Name ?? "Sem Departamento")</td>
                                 <td>@emp.Organization?.Name</td>
                                 <td>@emp.CreatedAt.ToString("dd/MM/yyyy")</td>
                                 <td>

@@ -20,7 +20,6 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // CORRIGIDO: Validação robusta contra Entity Framework Navigation Properties nulas
         private async Task<bool> CanManageEntry(TimeClockEntry entry)
         {
             if (User.IsInRole("Admin")) return true;
@@ -35,7 +34,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (emp == null) return false;
 
-            // Se o Employee veio nulo por causa de Query Filters, fazemos a busca direta pelo EmployeeId
             int? employeeOrgId = entry.Employee?.OrganizationId;
             if (employeeOrgId == null)
             {
@@ -46,6 +44,9 @@ namespace WEB_RelogioDePonto.Controllers
 
                 employeeOrgId = directEmployee?.OrganizationId;
             }
+
+            // PERMISSÃO PARA LEGADO: Se for 0, o Manager pode gerir (dado antigo)
+            if (employeeOrgId == 0) return true;
 
             return employeeOrgId != null && employeeOrgId == emp.OrganizationId;
         }
@@ -67,26 +68,26 @@ namespace WEB_RelogioDePonto.Controllers
                 .IgnoreQueryFilters()
                 .Include(t => t.Employee)
                 .Include(t => t.WorkLocation)
+                .Include(t => t.Review)
                 .Where(t => t.EntryDateTime >= startDate && t.EntryDateTime <= endDate.AddDays(1));
 
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var orgId = await GetLoggedUserOrganizationId();
                 if (orgId == null) return View(new List<AttendanceEntryViewModel>());
-                query = query.Where(t => t.Employee != null && t.Employee.OrganizationId == orgId);
+
+                // FILTRO PARA LEGADO: Inclui dados da org do Manager OU dados antigos (0)
+                query = query.Where(t => t.Employee != null && (t.Employee.OrganizationId == orgId || t.Employee.OrganizationId == 0));
             }
 
-            var entries = await query.AsNoTracking().OrderByDescending(t => t.EntryDateTime).ToListAsync();
-            var entryIds = entries.Select(e => e.Id).ToList();
-
-            var reviews = await _context.AttendanceReviews.AsNoTracking()
-                .Where(r => entryIds.Contains(r.TimeClockEntryId)).ToListAsync();
+            var entries = await query.AsNoTracking()
+                .OrderByDescending(t => t.EntryDateTime)
+                .ToListAsync();
 
             var result = entries.Select(e => new AttendanceEntryViewModel
             {
                 Entry = e,
-                Review = reviews.FirstOrDefault(r => r.TimeClockEntryId == e.Id) ??
-                         new AttendanceReview { Status = ApprovalStatus.Pending, ManagerNotes = "" }
+                Review = e.Review ?? new AttendanceReview { Status = ApprovalStatus.Pending, ManagerNotes = "" }
             }).ToList();
 
             return View(result);
@@ -115,7 +116,12 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (review == null)
             {
-                review = new AttendanceReview { TimeClockEntryId = entryId };
+                review = new AttendanceReview
+                {
+                    TimeClockEntryId = entryId,
+                    // Se o employee não tiver org (ou for 0), força 0 para não quebrar
+                    OrganizationId = entry.Employee?.OrganizationId ?? 0
+                };
                 _context.AttendanceReviews.Add(review);
             }
 
@@ -162,7 +168,11 @@ namespace WEB_RelogioDePonto.Controllers
 
                 if (review == null)
                 {
-                    review = new AttendanceReview { TimeClockEntryId = entry.Id };
+                    review = new AttendanceReview
+                    {
+                        TimeClockEntryId = entry.Id,
+                        OrganizationId = entry.Employee?.OrganizationId ?? 0
+                    };
                     _context.AttendanceReviews.Add(review);
                 }
 
@@ -183,6 +193,7 @@ namespace WEB_RelogioDePonto.Controllers
             }
             return RedirectToAction("Index");
         }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> BulkDelete(List<int> selectedIds)
@@ -241,21 +252,17 @@ namespace WEB_RelogioDePonto.Controllers
 
         public async Task<IActionResult> LiveStatus()
         {
-            // 1. Vai buscar todos os empregados ativos
             var employees = await _context.Employees
                 .IgnoreQueryFilters()
                 .Where(e => e.IsActive)
                 .ToListAsync();
 
-            // 2. Vai buscar todas as picagens (para evitar N+1 queries)
             var allEntries = await _context.TimeClockEntries
                 .OrderByDescending(t => t.EntryDateTime)
                 .ToListAsync();
 
-            // 3. Vai buscar todas as reviews (para filtrar rejeitadas)
             var allReviews = await _context.AttendanceReviews.ToListAsync();
 
-            // 4. Mapeia para o ViewModel
             var statusList = employees.Select(e => {
                 var lastEntry = allEntries.FirstOrDefault(t => t.EmployeeId == e.Id);
                 var review = lastEntry != null ? allReviews.FirstOrDefault(r => r.TimeClockEntryId == lastEntry.Id) : null;

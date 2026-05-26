@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using PublicHoliday;
 using WEB_RelogioDePonto.Models;
@@ -13,7 +14,7 @@ namespace WEB_RelogioDePonto.Services
 
         public (TimeSpan saldo, TimeSpan totalTrabalhado) CalcularEmMemoria(
             List<TimeClockEntry> picagens,
-            List<TimeOff> ausencias,
+            List<Anomalies> anomalias,
             DateTime start,
             DateTime end)
         {
@@ -23,54 +24,87 @@ namespace WEB_RelogioDePonto.Services
 
             for (DateTime date = start.Date; date <= end.Date; date = date.AddDays(1))
             {
-                var diaPicagens = picagens.Where(p => p.EntryDateTime.Date == date.Date).OrderBy(p => p.EntryDateTime).ToList();
-                var diaAusencia = ausencias.FirstOrDefault(a => date >= a.StartDate.Date && date <= a.EndDate.Date);
+                // Converte sempre para hora local para evitar erros de offset UTC
+                var diaPicagens = picagens
+                    .Where(p => p.EntryDateTime.ToLocalTime().Date == date.Date)
+                    .OrderBy(p => p.EntryDateTime)
+                    .ToList();
 
-                if (diaAusencia != null)
+                var diaAnomalia = anomalias.FirstOrDefault(a =>
+                    date.Date >= a.StartDate.Date && date.Date <= a.EndDate.Date);
+
+                if (diaAnomalia != null)
                 {
-                    saldoTotal += CalcularSaldoPorOcorrencia(diaAusencia);
+                    saldoTotal += CalcularSaldoPorOcorrencia(diaAnomalia);
                 }
                 else if (diaPicagens.Any())
                 {
-                    var tempo = CalcularTempoEfetivo(diaPicagens);
-                    var tempoAjustado = tempo.TotalHours > 5 ? tempo - _lunchBreak : tempo;
+                    var tempoBruto = CalcularTempoEfetivo(diaPicagens);
+
+                    // Desconta almoço apenas se for picagem simples (1 entrada + 1 saída) e trabalhou mais de 5h
+                    TimeSpan tempoAjustado = (diaPicagens.Count <= 2 && tempoBruto.TotalHours > 5)
+                        ? tempoBruto - _lunchBreak
+                        : tempoBruto;
 
                     totalTrabalhado += tempoAjustado;
                     saldoTotal += (tempoAjustado - _contractedHours);
                 }
-                else if (date.DayOfWeek != DayOfWeek.Saturday && date.DayOfWeek != DayOfWeek.Sunday && !portugalCalendar.IsPublicHoliday(date))
+                else if (!IsDiaDeDescanso(date, portugalCalendar))
                 {
-                    saldoTotal -= _contractedHours; // Falta injustificada
+                    // Se entra aqui sem picagem e sem anomalia → falta injustificada
+                    Debug.WriteLine($"[TimeBankCalculator] FALTA DETETADA: {date:dd/MM/yyyy}");
+                    saldoTotal -= _contractedHours;
                 }
             }
+
             return (saldoTotal, totalTrabalhado);
+        }
+
+        private TimeSpan CalcularSaldoPorOcorrencia(Anomalies anomalia)
+        {
+            TimeSpan valor = TimeSpan.FromHours((double)anomalia.Quantity);
+
+            return anomalia.Type switch
+            {
+                AnomalyType.GozoDeFerias => TimeSpan.Zero,
+                AnomalyType.FaltaJustificada => TimeSpan.Zero,
+                AnomalyType.FaltaInjustificada => -_contractedHours,
+                AnomalyType.FaltasDeGreve => -_contractedHours,
+                AnomalyType.GozoHoraExtra => -valor,
+                AnomalyType.HoraExtra100 => valor,
+                AnomalyType.HoraExtra150 => valor,
+                AnomalyType.HoraExtra200 => valor,
+                _ => TimeSpan.Zero
+            };
         }
 
         private TimeSpan CalcularTempoEfetivo(List<TimeClockEntry> entries)
         {
             TimeSpan total = TimeSpan.Zero;
+            // Ordena por data/hora garantidamente
             var sorted = entries.OrderBy(e => e.EntryDateTime).ToList();
 
-            // Emparelhamento robusto
             for (int i = 0; i < sorted.Count - 1; i++)
             {
-                if (sorted[i].EntryType == EntryType.ClockIn && sorted[i + 1].EntryType == EntryType.ClockOut)
+                var atual = sorted[i];
+                var proximo = sorted[i + 1];
+
+                // Se for um par de entrada/saída "limpo", calcula a diferença
+                if (atual.EntryType == EntryType.ClockIn && proximo.EntryType == EntryType.ClockOut)
                 {
-                    total += (sorted[i + 1].EntryDateTime - sorted[i].EntryDateTime);
-                    i++; // Pula a saída porque já a processamos
+                    total += (proximo.EntryDateTime.ToLocalTime() - atual.EntryDateTime.ToLocalTime());
+                    i++; // Pula o próximo pois já processamos o par
                 }
+                // Se encontrarmos pausas, o tempo entre elas não deve contar, 
+                // ou o próprio sistema de relógio já faz o desconto. 
+                // Com este código, focamo-nos apenas no que é tempo de trabalho real.
             }
             return total;
         }
 
-        private TimeSpan CalcularSaldoPorOcorrencia(TimeOff ocorrencia)
-        {
-            // Oculto a logica de tipos de ausencia...
-            return ocorrencia.Type switch
-            {
-                TimeOffType.FaltaInjustificada => -_contractedHours,
-                _ => TimeSpan.Zero
-            };
-        }
+        private bool IsDiaDeDescanso(DateTime date, PortugalPublicHoliday calendar) =>
+            date.DayOfWeek == DayOfWeek.Saturday ||
+            date.DayOfWeek == DayOfWeek.Sunday ||
+            calendar.IsPublicHoliday(date);
     }
 }

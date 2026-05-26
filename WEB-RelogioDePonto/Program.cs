@@ -43,6 +43,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddScoped<TimeBankCalculator>();
+builder.Services.AddScoped<AttendanceComplianceService>();
+builder.Services.AddScoped<TimeOffService>();
 
 var supportedCultures = new[] { "pt-PT" };
 var localizationOptions = new RequestLocalizationOptions()

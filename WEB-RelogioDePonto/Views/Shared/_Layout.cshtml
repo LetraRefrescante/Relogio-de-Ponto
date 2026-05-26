@@ -20,6 +20,7 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@@1.11.3/font/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/WEB_RelogioDePonto.styles.css" asp-append-version="true" />
 
     <style>
@@ -109,7 +110,19 @@
                     </li>
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="MyTimeClock">
-                            <i class="fas fa-history fa-fw sidebar-icon me-3"></i> O Meu Histórico
+                            <i class="fas fa-history fa-fw sidebar-icon me-3"></i> Histórico
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="TimeOffRequests">
+                            <i class="fas fa-umbrella-beach fa-fw sidebar-icon me-3"></i> As Minhas Férias
+                        </a>
+                    </li>
+
+                    <li class="nav-item">
+                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Schedule" asp-action="MySchedule">
+                            <i class="fas fa-calendar-alt fa-fw sidebar-icon me-3"></i> Horário
                         </a>
                     </li>
                 }
@@ -122,9 +135,17 @@
                         </a>
                     </li>
                     <li class="nav-item"><span class="sidebar-heading d-block">Gestão Operacional</span></li>
+
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Attendance" asp-action="Index">
                             <i class="fas fa-check-double fa-fw sidebar-icon me-3"></i> Gestão
+                        </a>
+                    </li>
+
+                    @* BOTÃO ADICIONADO: Painel Administrativo de Gestão de Férias para Admin/Manager *@
+                    <li class="nav-item">
+                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="TimeOff" asp-action="Index">
+                            <i class="fas fa-plane-departure fa-fw sidebar-icon me-3"></i> Pedidos de Férias
                         </a>
                     </li>
 
@@ -134,12 +155,16 @@
                         </a>
                     </li>
                     <li class="nav-item">
+                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Schedule" asp-action="MonthlyGrid">
+                            <i class="fas fa-calendar-week fa-fw sidebar-icon me-3"></i> Horários
+                        </a>
+                    </li>
+                    <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Employee" asp-action="ListEmployees">
                             <i class="fas fa-users-cog fa-fw sidebar-icon me-3"></i> Colaboradores
                         </a>
                     </li>
 
-                    @* ADICIONADO: Menu dinâmico de Departamentos para Manager/Admin *@
                     <li class="nav-item">
                         <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Department" asp-action="ListDepartments">
                             <i class="fas fa-layer-group fa-fw sidebar-icon me-3"></i> Departamentos
@@ -227,7 +252,6 @@
         if (href) {
         var lowerHref = href.toLowerCase().replace(/\/$/, "");
 
-        // Deteta rotas como /Department/ListDepartments ou sub-ações para manter o menu ativo
         if (currentUrl === lowerHref ||
         currentUrl === lowerHref + '/index' ||
         lowerHref === currentUrl + '/index' ||

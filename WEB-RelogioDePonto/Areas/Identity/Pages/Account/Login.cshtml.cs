@@ -7,6 +7,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
+using System.Security.Claims;
+using WEB_RelogioDePonto.Data;
+using WEB_RelogioDePonto.Models;
+using Microsoft.EntityFrameworkCore;
 
 namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
 {
@@ -15,14 +19,17 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly ILogger<LoginModel> _logger;
+        private readonly ApplicationDbContext _context;
 
         public LoginModel(SignInManager<IdentityUser> signInManager,
                           UserManager<IdentityUser> userManager,
-                          ILogger<LoginModel> logger)
+                          ILogger<LoginModel> logger,
+                          ApplicationDbContext context)
         {
             _signInManager = signInManager;
             _userManager = userManager;
             _logger = logger;
+            _context = context;
         }
 
         [BindProperty]

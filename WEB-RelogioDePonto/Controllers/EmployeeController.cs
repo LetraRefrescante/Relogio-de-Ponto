@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
 using WEB_RelogioDePonto.ViewModels;
@@ -223,6 +224,20 @@ namespace WEB_RelogioDePonto.Controllers
 
                     _context.Employees.Add(newEmployee);
                     await _context.SaveChangesAsync();
+                    // Adiciona claim com OrganizationId ao utilizador para permitir os filtros globais funcionarem
+                    try
+                    {
+                        var orgIdClaim = new Claim("OrganizationId", newEmployee.OrganizationId.ToString());
+                        var existing = await _userManager.GetClaimsAsync(user);
+                        if (!existing.Any(c => c.Type == "OrganizationId"))
+                        {
+                            await _userManager.AddClaimAsync(user, orgIdClaim);
+                        }
+                    }
+                    catch
+                    {
+                        // Não bloqueia o fluxo principal se não for possível gravar o claim
+                    }
                     await transaction.CommitAsync();
 
                     TempData["Success"] = "Colaborador criado com sucesso!";

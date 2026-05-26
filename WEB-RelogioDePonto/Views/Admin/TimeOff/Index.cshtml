@@ -1,0 +1,137 @@
+﻿@model IEnumerable<WEB_RelogioDePonto.Models.TimeOff>
+
+@{
+    ViewData["Title"] = "Gestão de Pedidos de Férias";
+}
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="bi bi-calendar-check"></i> Pedidos de Férias / Ausências</h2>
+    </div>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Colaborador</th>
+                            <th>Início</th>
+                            <th>Fim</th>
+                            <th>Motivo</th>
+                            <th>Estado</th>
+                            <th>Notas do Gestor</th>
+                            <th class="text-end" style="min-width: 150px;">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.Any())
+                        {
+                            <tr>
+                                <td colspan="7" class="text-center py-4 text-muted">Nenhum pedido de férias pendente ou registado.</td>
+                            </tr>
+                        }
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@item.Employee?.FullName</strong>
+                                    <span class="d-block small text-muted">Num: @item.Employee?.EmployeeNumber</span>
+                                </td>
+                                <td>@item.StartDate.ToString("dd/MM/yyyy")</td>
+                                <td>@item.EndDate.ToString("dd/MM/yyyy")</td>
+                                <td><span class="text-wrap">@item.Reason</span></td>
+                                <td>
+                                    @if (item.Status == ApprovalStatus.Pending)
+                                    {
+                                        <span class="badge bg-warning text-dark"><i class="bi bi-clock-history"></i> Pendente</span>
+                                    }
+                                    else if (item.Status == ApprovalStatus.Approved)
+                                    {
+                                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> Aprovado</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger"><i class="bi bi-x-circle"></i> Rejeitado</span>
+                                    }
+                                </td>
+                                <td><small class="text-muted">@item.ManagerNotes</small></td>
+                                <td class="text-endpe-3">
+                                    @if (item.Status == ApprovalStatus.Pending)
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-success me-1" data-bs-toggle="modal" data-bs-target="#modalAction-@item.Id" onclick="setupModal(@item.Id, 1)">
+                                            Aprovar
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalAction-@item.Id" onclick="setupModal(@item.Id, 2)">
+                                            Rejeitar
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">Processado</span>
+                                    }
+
+                                    <div class="modal fade text-start" id="modalAction-@item.Id" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <form asp-action="UpdateStatus" method="post">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@item.Id" />
+                                                <input type="hidden" id="status-@item.Id" name="status" value="" />
+
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h5 class="modal-title" id="title-@item.Id">Processar Pedido</h5>
+                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                                    </div>
+                                                    <div class="modal-body">
+                                                        <p>Deseja adicionar alguma nota ou justificação para o colaborador?</p>
+                                                        <div class="mb-3">
+                                                            <label class="form-label">Notas do Gestor</label>
+                                                            <textarea class="form-control" name="managerNotes" rows="3" placeholder="Opcional..."></textarea>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                                                        <button type="submit" id="btnSubmit-@item.Id" class="btn">Confirmar</button>
+                                                    </div>
+                                                </div>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function setupModal(id, statusValue) {
+        const statusInput = document.getElementById('status-' + id);
+        const btnSubmit = document.getElementById('btnSubmit-' + id);
+        const title = document.getElementById('title-' + id);
+
+        statusInput.value = statusValue;
+
+        if (statusValue === 1) {
+            title.innerText = "Aprovar Pedido de Férias";
+            btnSubmit.className = "btn btn-success";
+            btnSubmit.innerText = "Confirmar Aprovação";
+        } else {
+            title.innerText = "Rejeitar Pedido de Férias";
+            btnSubmit.className = "btn btn-danger";
+            btnSubmit.innerText = "Confirmar Rejeição";
+        }
+    }
+</script>

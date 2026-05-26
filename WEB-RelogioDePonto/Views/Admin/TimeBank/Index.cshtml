@@ -19,7 +19,7 @@
                 {
                     <div class="col-md-4">
                         <label class="form-label fw-bold small text-muted">Empresa</label>
-                        <select name="organizationId" asp-items="ViewBag.OrganizationsList" class="form-select border-primary shadow-sm" onchange="this.form.submit()">
+                        <select id="orgSelect" name="organizationId" asp-items="ViewBag.OrganizationsList" class="form-select border-primary shadow-sm">
                             <option value="">-- Todas as Empresas --</option>
                         </select>
                     </div>
@@ -27,7 +27,8 @@
 
                 <div class="col-md-4">
                     <label class="form-label fw-bold small text-muted">Departamento</label>
-                    <select name="departamento" asp-items="ViewBag.DepartmentsList" class="form-select shadow-sm" onchange="this.form.submit()">
+                    <select id="deptSelect" name="departmentId" asp-items="ViewBag.DepartmentsList" class="form-select shadow-sm">
+                        <option value="">-- Selecione o departamento --</option>
                     </select>
                 </div>
 
@@ -82,3 +83,40 @@
         </div>
     </div>
 </div>
+
+@section Scripts {
+    <script>
+        document.addEventListener("DOMContentLoaded", function () {
+            const orgSelect = document.getElementById('orgSelect');
+            const deptSelect = document.getElementById('deptSelect');
+
+            function updateDeptState() {
+                // Se for Admin e não selecionou empresa, bloqueia o departamento
+                if (orgSelect) {
+                    if (orgSelect.value === "") {
+                        deptSelect.disabled = true;
+                    } else {
+                        deptSelect.disabled = false;
+                    }
+                } else {
+                    // Se não for Admin, empresa é fixa, deixa o departamento sempre ativo
+                    deptSelect.disabled = false;
+                }
+            }
+
+            // Executa na carga da página
+            updateDeptState();
+
+            // Eventos de mudança
+            if (orgSelect) {
+                orgSelect.addEventListener('change', function() {
+                    this.form.submit();
+                });
+            }
+
+            deptSelect.addEventListener('change', function() {
+                this.form.submit();
+            });
+        });
+    </script>
+}

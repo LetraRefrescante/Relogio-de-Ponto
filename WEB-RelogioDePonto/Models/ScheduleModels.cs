@@ -1,0 +1,71 @@
+﻿using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Mvc.Rendering;
+
+namespace WEB_RelogioDePonto.Models
+{
+    // 1. O Molde do Turno (Ex: Geral, Piquete, Folga)
+    public class BaseShift
+    {
+        public int Id { get; set; }
+        public int OrganizationId { get; set; }
+        public Organization? Organization { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public TimeSpan StartTime { get; set; }
+        public TimeSpan EndTime { get; set; }
+        public bool IsDayOff { get; set; }
+        public TimeSpan GracePeriod { get; set; }
+    }
+    public enum PeriodType
+    {
+        Normal = 0,
+        Folga = 1,
+        Ferias = 2,
+        Feriado = 3,
+        Pontes = 4,
+        MeioDiaFerias = 5
+    }
+
+    public class EmployeeCalendar
+    {
+        public int Id { get; set; }
+        public int OrganizationId { get; set; }
+        public Organization? Organization { get; set; }
+        public int EmployeeId { get; set; }
+        public Employee? Employee { get; set; }
+        public DateTime Date { get; set; }
+        public int? BaseShiftId { get; set; }
+        public BaseShift? BaseShift { get; set; }
+        public int? WorkLocationId { get; set; }
+        public WorkLocation? WorkLocation { get; set; }
+        public PeriodType Period { get; set; } = PeriodType.Normal;
+        public string? Description { get; set; }
+    }
+}
+
+namespace WEB_RelogioDePonto.ViewModels
+{
+    using WEB_RelogioDePonto.Models;
+
+    // 3. O ViewModel unificado para desenhar o ecrã
+    public class ScheduleMatrixViewModel
+    {
+        public int? SelectedLocationId { get; set; }
+        public bool OnlyActive { get; set; } = true;
+        public int Year { get; set; } = 2026;
+        public int Month { get; set; } = 5;
+
+        public List<DateTime> DaysInMonth { get; set; } = new List<DateTime>();
+        public List<EmployeeRowViewModel> Rows { get; set; } = new List<EmployeeRowViewModel>();
+        public List<BaseShift> AvailableShifts { get; set; } = new List<BaseShift>();
+    }
+
+    public class EmployeeRowViewModel
+    {
+        public int EmployeeId { get; set; }
+        public string EmployeeName { get; set; } = string.Empty;
+        public string EmployeeNumber { get; set; } = string.Empty;
+        public string DepartmentName { get; set; } = "Geral";
+        public Dictionary<DateTime, int> DailyShiftIds { get; set; } = new Dictionary<DateTime, int>();
+    }
+}

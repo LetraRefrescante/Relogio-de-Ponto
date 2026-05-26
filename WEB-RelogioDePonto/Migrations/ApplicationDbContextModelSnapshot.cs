@@ -224,6 +224,48 @@ namespace WEB_RelogioDePonto.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.Anomalies", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("EndDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.ToTable("Anomalies");
+                });
+
             modelBuilder.Entity("WEB_RelogioDePonto.Models.AttendanceReview", b =>
                 {
                     b.Property<int>("Id")
@@ -256,6 +298,40 @@ namespace WEB_RelogioDePonto.Migrations
                         .IsUnique();
 
                     b.ToTable("AttendanceReviews");
+                });
+
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.BaseShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<TimeSpan>("EndTime")
+                        .HasColumnType("time");
+
+                    b.Property<TimeSpan>("GracePeriod")
+                        .HasColumnType("time");
+
+                    b.Property<bool>("IsDayOff")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<TimeSpan>("StartTime")
+                        .HasColumnType("time");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.ToTable("BaseShifts");
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.Department", b =>
@@ -320,6 +396,48 @@ namespace WEB_RelogioDePonto.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("Employees");
+                });
+
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.EmployeeCalendar", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("BaseShiftId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EmployeeId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Period")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("WorkLocationId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BaseShiftId");
+
+                    b.HasIndex("EmployeeId");
+
+                    b.HasIndex("OrganizationId");
+
+                    b.HasIndex("WorkLocationId");
+
+                    b.ToTable("EmployeeCalendars");
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.EmployeeWorkLocation", b =>
@@ -396,11 +514,17 @@ namespace WEB_RelogioDePonto.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("BaseShiftId")
+                        .HasColumnType("int");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<string>("CreatedByUserId")
                         .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("DeviationMinutes")
+                        .HasColumnType("int");
 
                     b.Property<double>("DistanceMeters")
                         .HasColumnType("float");
@@ -417,6 +541,9 @@ namespace WEB_RelogioDePonto.Migrations
                     b.Property<string>("IpAddress")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsCompliant")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsLocationValid")
                         .HasColumnType("bit");
@@ -446,6 +573,8 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BaseShiftId");
+
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("EmployeeId");
@@ -465,24 +594,30 @@ namespace WEB_RelogioDePonto.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(150)
-                        .HasColumnType("nvarchar(150)");
-
-                    b.Property<int?>("EmployeeId")
+                    b.Property<int>("EmployeeId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("EndDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("ManagerNotes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("OrganizationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime>("StartDate")
                         .HasColumnType("datetime2");
 
-                    b.Property<int>("Type")
+                    b.Property<int>("Status")
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("EmployeeId");
 
                     b.ToTable("TimeOffs");
                 });
@@ -582,6 +717,15 @@ namespace WEB_RelogioDePonto.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.Anomalies", b =>
+                {
+                    b.HasOne("WEB_RelogioDePonto.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId");
+
+                    b.Navigation("Employee");
+                });
+
             modelBuilder.Entity("WEB_RelogioDePonto.Models.AttendanceReview", b =>
                 {
                     b.HasOne("WEB_RelogioDePonto.Models.TimeClockEntry", "TimeClockEntry")
@@ -591,6 +735,17 @@ namespace WEB_RelogioDePonto.Migrations
                         .IsRequired();
 
                     b.Navigation("TimeClockEntry");
+                });
+
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.BaseShift", b =>
+                {
+                    b.HasOne("WEB_RelogioDePonto.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Organization");
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.Department", b =>
@@ -628,6 +783,39 @@ namespace WEB_RelogioDePonto.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.EmployeeCalendar", b =>
+                {
+                    b.HasOne("WEB_RelogioDePonto.Models.BaseShift", "BaseShift")
+                        .WithMany()
+                        .HasForeignKey("BaseShiftId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("WEB_RelogioDePonto.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("WEB_RelogioDePonto.Models.Organization", "Organization")
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("WEB_RelogioDePonto.Models.WorkLocation", "WorkLocation")
+                        .WithMany()
+                        .HasForeignKey("WorkLocationId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("BaseShift");
+
+                    b.Navigation("Employee");
+
+                    b.Navigation("Organization");
+
+                    b.Navigation("WorkLocation");
+                });
+
             modelBuilder.Entity("WEB_RelogioDePonto.Models.EmployeeWorkLocation", b =>
                 {
                     b.HasOne("WEB_RelogioDePonto.Models.Employee", "Employee")
@@ -649,6 +837,10 @@ namespace WEB_RelogioDePonto.Migrations
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.TimeClockEntry", b =>
                 {
+                    b.HasOne("WEB_RelogioDePonto.Models.BaseShift", "BaseShift")
+                        .WithMany()
+                        .HasForeignKey("BaseShiftId");
+
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", "CreatedByUser")
                         .WithMany()
                         .HasForeignKey("CreatedByUserId");
@@ -670,6 +862,8 @@ namespace WEB_RelogioDePonto.Migrations
                         .HasForeignKey("WorkLocationId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.Navigation("BaseShift");
+
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("Employee");
@@ -677,6 +871,17 @@ namespace WEB_RelogioDePonto.Migrations
                     b.Navigation("Organization");
 
                     b.Navigation("WorkLocation");
+                });
+
+            modelBuilder.Entity("WEB_RelogioDePonto.Models.TimeOff", b =>
+                {
+                    b.HasOne("WEB_RelogioDePonto.Models.Employee", "Employee")
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Employee");
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.WorkLocation", b =>

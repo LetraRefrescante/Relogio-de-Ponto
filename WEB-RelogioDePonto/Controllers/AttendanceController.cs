@@ -252,33 +252,91 @@ namespace WEB_RelogioDePonto.Controllers
 
         public async Task<IActionResult> LiveStatus()
         {
-            var employees = await _context.Employees
-                .IgnoreQueryFilters()
-                .Where(e => e.IsActive)
+            // 1. Obter o ID da Role de "Employee" para filtrar diretamente na base de dados
+            var employeeRole = await _context.Roles
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Name == "Employee");
+
+            if (employeeRole == null)
+            {
+                // Caso a role não exista por algum motivo, retorna uma lista vazia de segurança
+                return View(new List<EmployeeStatusViewModel>());
+            }
+
+            // 2. Filtrar apenas utilizadores que têm a Role "Employee" (.IgnoreQueryFilters() incluído)
+            var employeeUserIds = await _context.UserRoles
+                .Where(ur => ur.RoleId == employeeRole.Id)
+                .Select(ur => ur.UserId)
                 .ToListAsync();
 
+            var query = _context.Employees
+                .IgnoreQueryFilters()
+                .Where(e => e.IsActive && employeeUserIds.Contains(e.UserId!));
+
+            // 3. Aplicar a restrição de Organização se o utilizador atual for apenas Manager
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+            {
+                var orgId = await GetLoggedUserOrganizationId();
+                if (orgId == null) return View(new List<EmployeeStatusViewModel>());
+
+                query = query.Where(e => e.OrganizationId == orgId || e.OrganizationId == 0);
+            }
+
+            var employees = await query.ToListAsync();
+            var employeeIds = employees.Select(e => e.Id).ToList();
+
+            // 4. Obter os registos de ponto dos colaboradores filtrados
             var allEntries = await _context.TimeClockEntries
+                .IgnoreQueryFilters()
+                .Where(t => employeeIds.Contains(t.EmployeeId))
                 .OrderByDescending(t => t.EntryDateTime)
                 .ToListAsync();
 
-            var allReviews = await _context.AttendanceReviews.ToListAsync();
+            var allReviews = await _context.AttendanceReviews
+                .IgnoreQueryFilters()
+                .ToListAsync();
 
+            // 5. Mapear para o ViewModel com as regras dos 3 estados
             var statusList = employees.Select(e => {
                 var lastEntry = allEntries.FirstOrDefault(t => t.EmployeeId == e.Id);
                 var review = lastEntry != null ? allReviews.FirstOrDefault(r => r.TimeClockEntryId == lastEntry.Id) : null;
 
-                bool isInside = lastEntry != null &&
-                                lastEntry.EntryType == EntryType.ClockIn &&
-                                (review == null || review.Status != ApprovalStatus.Rejected);
+                bool isRejected = review != null && review.Status == ApprovalStatus.Rejected;
+
+                string currentStatus = "Fora de serviço";
+                bool isInside = false;
+
+                if (lastEntry != null && !isRejected)
+                {
+                    if (lastEntry.EntryType == EntryType.ClockIn || lastEntry.EntryType == EntryType.EndBreak)
+                    {
+                        currentStatus = "Ao serviço";
+                        isInside = true;
+                    }
+                    else if (lastEntry.EntryType == EntryType.StartBreak)
+                    {
+                        currentStatus = "Em pausa";
+                        isInside = true;
+                    }
+                    else if (lastEntry.EntryType == EntryType.ClockOut)
+                    {
+                        currentStatus = "Fora de serviço";
+                        isInside = false;
+                    }
+                }
 
                 return new EmployeeStatusViewModel
                 {
                     FullName = e.FullName ?? "Sem Nome",
                     IsInside = isInside,
-                    LastAction = lastEntry != null ? lastEntry.EntryType.ToString() : "Sem registos",
+                    LastAction = currentStatus,
                     LastEntryDate = lastEntry?.EntryDateTime.DateTime
                 };
-            }).ToList();
+            })
+            .OrderByDescending(s => s.LastAction == "Ao serviço")
+            .ThenByDescending(s => s.LastAction == "Em pausa")
+            .ThenBy(s => s.FullName)
+            .ToList();
 
             return View(statusList);
         }

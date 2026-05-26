@@ -7,7 +7,7 @@
 <div class="container mt-5">
     <div class="row justify-content-center">
         <div class="col-md-8">
-            
+
             @if (TempData["Error"] != null)
             {
                 <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-4" role="alert">
@@ -26,7 +26,7 @@
                 <div class="card-body p-4">
                     <form asp-controller="WorkLocations" asp-action="EditWorkLocation" method="post">
                         @Html.AntiForgeryToken()
-                        
+
                         <input type="hidden" asp-for="Id" />
                         <input type="hidden" asp-for="OrganizationId" />
 
@@ -48,8 +48,8 @@
                             </div>
 
                             <div class="col-md-12 mb-3">
-                                <label asp-for="Address" class="form-label fw-bold">Morada</label>
-                                <input asp-for="Address" id="AddressInput" class="form-control" placeholder="Morada completa" />
+                                <label asp-for="Address" class="form-label fw-bold">Morada Final Guardada</label>
+                                <input asp-for="Address" id="AddressInput" class="form-control bg-light fw-semibold" readonly placeholder="Clique no mapa para definir a morada" />
                                 <span asp-validation-for="Address" class="text-danger small"></span>
                             </div>
 
@@ -69,22 +69,23 @@
                             </div>
 
                             <div class="col-md-2 mb-3">
-                                <label asp-for="Latitude" class="form-label fw-bold text-secondary">Latitude</label>
-                                <input asp-for="Latitude" id="LatInput" type="number" step="any" class="form-control bg-light" readonly />
+                                <label class="form-label fw-bold text-secondary">Latitude</label>
+                                <input type="text" id="LatDisplay" class="form-control bg-light text-muted small" readonly />
+                                <input type="hidden" asp-for="Latitude" id="LatInput" />
                                 <span asp-validation-for="Latitude" class="text-danger small"></span>
                             </div>
 
                             <div class="col-md-2 mb-3">
-                                <label asp-for="Longitude" class="form-label fw-bold text-secondary">Longitude</label>
-                                <input asp-for="Longitude" id="LngInput" type="number" step="any" class="form-control bg-light" readonly />
+                                <label class="form-label fw-bold text-secondary">Longitude</label>
+                                <input type="text" id="LngDisplay" class="form-control bg-light text-muted small" readonly />
+                                <input type="hidden" asp-for="Longitude" id="LngInput" />
                                 <span asp-validation-for="Longitude" class="text-danger small"></span>
                             </div>
                         </div>
 
-                        <!-- AJUDA À LOCALIZAÇÃO -->
                         <div class="row mb-3 align-items-end mt-2">
                             <div class="col-md-8 mb-2 mb-md-0 position-relative">
-                                <label class="form-label fw-bold text-muted"><i class="fas fa-search me-1"></i> Alterar no mapa por Morada:</label>
+                                <label class="form-label fw-bold text-muted"><i class="fas fa-search me-1"></i> Procurar no mapa por Morada/Local:</label>
                                 <div class="input-group">
                                     <input type="text" id="searchAddress" class="form-control" placeholder="Ex: Torre de Belém, Lisboa" autocomplete="off" />
                                     <button class="btn btn-outline-primary" type="button" id="btnSearchAddress">
@@ -95,12 +96,11 @@
                             </div>
                             <div class="col-md-4">
                                 <button class="btn btn-outline-success w-100" type="button" id="btnUseCurrentLocation">
-                                    <i class="fas fa-location-arrow me-1"></i> Onde estou?
+                                    <i class="fas fa-location-arrow me-1"></i> Usar o meu GPS
                                 </button>
                             </div>
                         </div>
 
-                        <!-- MAPA INTERATIVO -->
                         <div class="mb-3">
                             <div id="map" style="height: 350px; border-radius: 8px; border: 1px solid #ced4da;" class="shadow-sm"></div>
                         </div>
@@ -158,9 +158,12 @@
 
     <script>
         $(document).ready(function () {
-        var savedLat = parseFloat('@Model.Latitude'.replace(',', '.'));
-        var savedLng = parseFloat('@Model.Longitude'.replace(',', '.'));
-                    
+
+        // FIX: Usar InvariantCulture no Razor para garantir ponto decimal,
+        // porque parseFloat() em JavaScript não aceita vírgula como separador.
+        var savedLat = @Html.Raw(Model.Latitude?.ToString("G", System.Globalization.CultureInfo.InvariantCulture) ?? "0");
+        var savedLng = @Html.Raw(Model.Longitude?.ToString("G", System.Globalization.CultureInfo.InvariantCulture) ?? "0");
+
         var hasCoords = !isNaN(savedLat) && !isNaN(savedLng) && savedLat !== 0;
         var startLat = hasCoords ? savedLat : 39.5;
         var startLng = hasCoords ? savedLng : -8.0;
@@ -175,6 +178,12 @@
         var marker;
         var circle;
 
+        // Inicializar os campos de display com os valores guardados (usando vírgula para pt-PT)
+        if (hasCoords) {
+        $('#LatDisplay').val(savedLat.toFixed(6).replace('.', ','));
+        $('#LngDisplay').val(savedLng.toFixed(6).replace('.', ','));
+        }
+
         function toggleGeofenceDisplay() {
         var isChecked = $('#GeofenceSwitch').is(':checked');
         var radiusInput = $('#RadiusInput');
@@ -184,7 +193,7 @@
         $('#RadiusInputContainer').fadeIn();
         radiusInput.attr('required', 'required');
 
-        if (isNaN(radiusValue)) {
+        if (isNaN(radiusValue) || radiusValue <= 0) {
         radiusInput.val(300);
         radiusValue = 300;
         }
@@ -194,8 +203,8 @@
         }
         } else {
         $('#RadiusInputContainer').fadeOut();
-        radiusInput.removeAttr('required').val('');
-                            
+        radiusInput.removeAttr('required');
+
         if (circle) {
         map.removeLayer(circle);
         circle = null;
@@ -211,20 +220,22 @@
         circle.setLatLng(latlng).setRadius(radius);
         } else {
         circle = L.circle(latlng, {
-        color: '#ffc107',
-        fillColor: '#ffc107',
-        fillOpacity: 0.2,
+        color: '#dc3545',
+        fillColor: '#dc3545',
+        fillOpacity: 0.15,
         radius: radius
         }).addTo(map);
         }
         }
 
+        // Inicialização do marcador se o modelo já tiver dados válidos
         if (hasCoords) {
         marker = L.marker([startLat, startLng]).addTo(map);
-                        
+
         if ($('#GeofenceSwitch').is(':checked')) {
         var initialRadius = parseFloat($('#RadiusInput').val());
-        if (!isNaN(initialRadius)) {
+        if (!isNaN(initialRadius) && initialRadius > 0) {
+        $('#RadiusInputContainer').show();
         drawCircle([startLat, startLng], initialRadius);
         }
         }
@@ -233,8 +244,15 @@
         function updateGeofence(latlng, zoomLevel) {
         var radiusInputVal = parseFloat($('#RadiusInput').val());
 
-        $('#LatInput').val(latlng.lat.toFixed(6));
-        $('#LngInput').val(latlng.lng.toFixed(6));
+        // Os inputs hidden para o C# usam vírgula (cultura pt-PT)
+        var latString = latlng.lat.toFixed(6).replace('.', ',');
+        var lngString = latlng.lng.toFixed(6).replace('.', ',');
+
+        $('#LatInput').val(latString);
+        $('#LngInput').val(lngString);
+
+        $('#LatDisplay').val(latString);
+        $('#LngDisplay').val(lngString);
 
         if (zoomLevel) map.setView(latlng, zoomLevel);
 
@@ -249,7 +267,6 @@
         }
         }
 
-        // ATUALIZADO: Altera dinamicamente as duas textboxes no clique do rato
         function updateAddressFromCoords(lat, lng) {
         $('#AddressInput').val("A obter morada...");
         $('#searchAddress').val("A obter morada...");
@@ -259,15 +276,7 @@
         if (data && data.display_name) {
         $('#AddressInput').val(data.display_name);
         $('#searchAddress').val(data.display_name);
-        } else {
-        var fallback = `Coordenadas: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-        $('#AddressInput').val(fallback);
-        $('#searchAddress').val(fallback);
         }
-        }).fail(function() {
-        var fallback = `Coordenadas: ${lat.toFixed(6)}, ${lng.toFixed(6)}`;
-        $('#AddressInput').val(fallback);
-        $('#searchAddress').val(fallback);
         });
         }
 
@@ -301,8 +310,8 @@
         "&countrycodes=pt" +
         `&viewbox=${mapCenter.lng-0.5},${mapCenter.lat+0.5},${mapCenter.lng+0.5},${mapCenter.lat-0.5}` +
         "&q=" + encodeURIComponent(query);
-                
-        $('#search-results-list').html('<div class="list-group-item text-muted"><i class="fas fa-spinner fa-spin me-2"></i>A procurar correspondências...</div>').show();
+
+        $('#search-results-list').html('<div class="list-group-item text-muted bg-white"><i class="fas fa-spinner fa-spin me-2"></i>A procurar...</div>').show();
 
         $.getJSON(url, function (data) {
         clearSearchList();
@@ -327,10 +336,8 @@
         });
         $('#search-results-list').show();
         } else {
-        $('#search-results-list').html('<div class="list-group-item text-danger"><i class="fas fa-exclamation-circle me-2"></i>Nenhuma localização encontrada em Portugal.</div>').show();
+        $('#search-results-list').html('<div class="list-group-item text-danger bg-white"><i class="fas fa-exclamation-circle me-2"></i>Sem resultados em Portugal.</div>').show();
         }
-        }).fail(function() {
-        $('#search-results-list').html('<div class="list-group-item text-danger">Erro ao comunicar com o servidor.</div>').show();
         });
         });
 
@@ -356,7 +363,7 @@
         updateGeofence(L.latLng(lat, lng), 17);
         updateAddressFromCoords(lat, lng);
         }, function () {
-        alert("Não conseguimos aceder ao seu GPS.");
+        alert("Permissão de GPS negada ou indisponível.");
         });
         }
         });

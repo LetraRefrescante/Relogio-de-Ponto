@@ -2,13 +2,6 @@
 
 namespace WEB_RelogioDePonto.Models
 {
-    public enum ApprovalStatus
-    {
-        Pending,
-        Approved,
-        Rejected
-    }
-
     public class AttendanceReview
     {
         public int Id { get; set; }

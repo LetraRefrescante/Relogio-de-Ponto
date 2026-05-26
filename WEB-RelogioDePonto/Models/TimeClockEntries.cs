@@ -28,5 +28,9 @@ namespace WEB_RelogioDePonto.Models
         public string? CreatedByUserId { get; set; }
         public IdentityUser? CreatedByUser { get; set; }
         public virtual AttendanceReview? Review { get; set; }
+        public int? BaseShiftId { get; set; }
+        public BaseShift? BaseShift { get; set; }
+        public int DeviationMinutes { get; set; } // Negativo = cedo, Positivo = atrasado
+        public bool IsCompliant { get; set; } = true;
     }
 }

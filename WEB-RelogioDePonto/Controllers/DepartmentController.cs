@@ -49,7 +49,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}ListDepartments.cshtml", departments);
         }
 
-        // --- CRIAR DEPARTAMENTO (GET) ---
+        // --- CRIAR DEPARTAMENTO ---
         [HttpGet("CreateDepartment")]
         public async Task<IActionResult> CreateDepartment()
         {
@@ -63,7 +63,6 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}CreateDepartment.cshtml", new Department { OrganizationId = managerOrgId ?? 0 });
         }
 
-        // --- CRIAR DEPARTAMENTO (POST) ---
         [HttpPost("CreateDepartment")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateDepartment(Department model)
@@ -76,7 +75,6 @@ namespace WEB_RelogioDePonto.Controllers
                 ModelState.Remove("Organization");
             }
 
-            // ADICIONADO: Validação contra nomes idênticos na mesma Organização
             if (!string.IsNullOrEmpty(model.Name))
             {
                 var nameExists = await _context.Departments
@@ -105,7 +103,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListDepartments));
         }
 
-        // --- EDITAR DEPARTAMENTO (GET) ---
+        // --- EDITAR DEPARTAMENTO ---
         [HttpGet("EditDepartment/{id:int}")]
         public async Task<IActionResult> EditDepartment(int id)
         {
@@ -129,7 +127,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}EditDepartment.cshtml", dept);
         }
 
-        // --- EDITAR DEPARTAMENTO (POST) ---
+        // --- EDITAR DEPARTAMENTO ---
         [HttpPost("EditDepartment/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditDepartment(int id, Department model)
@@ -148,10 +146,8 @@ namespace WEB_RelogioDePonto.Controllers
                 return Forbid();
             }
 
-            // ADICIONADO: Validação contra nomes idênticos na edição (Ignorando o próprio ID que estamos a editar)
             if (!string.IsNullOrEmpty(model.Name))
             {
-                // Se for Admin, valida na organização escolhida no form; Se for Manager, valida na org original.
                 var targetOrganizationId = User.IsInRole("Admin") ? model.OrganizationId : dbDept.OrganizationId;
 
                 var nameExists = await _context.Departments

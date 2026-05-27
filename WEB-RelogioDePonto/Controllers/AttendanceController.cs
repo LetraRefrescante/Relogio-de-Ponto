@@ -20,6 +20,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
+        // --- GESTÃO DE PERMISSÕES ---
         private async Task<bool> CanManageEntry(TimeClockEntry entry)
         {
             if (User.IsInRole("Admin")) return true;
@@ -45,12 +46,12 @@ namespace WEB_RelogioDePonto.Controllers
                 employeeOrgId = directEmployee?.OrganizationId;
             }
 
-            // PERMISSÃO PARA LEGADO: Se for 0, o Manager pode gerir (dado antigo)
             if (employeeOrgId == 0) return true;
 
             return employeeOrgId != null && employeeOrgId == emp.OrganizationId;
         }
 
+        // --- OBTER ID DE ORGANIZAÇÃO DO USUÁRIO LOGADO ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -59,6 +60,7 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
+        // --- INDEX ---
         public async Task<IActionResult> Index(DateTime? start, DateTime? end)
         {
             var startDate = start ?? DateTime.Today.AddDays(-30);
@@ -76,7 +78,6 @@ namespace WEB_RelogioDePonto.Controllers
                 var orgId = await GetLoggedUserOrganizationId();
                 if (orgId == null) return View(new List<AttendanceEntryViewModel>());
 
-                // FILTRO PARA LEGADO: Inclui dados da org do Manager OU dados antigos (0)
                 query = query.Where(t => t.Employee != null && (t.Employee.OrganizationId == orgId || t.Employee.OrganizationId == 0));
             }
 
@@ -93,6 +94,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View(result);
         }
 
+        // --- VALIDAR REGISTO ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Validate(int entryId, string status, string notes)
@@ -119,7 +121,6 @@ namespace WEB_RelogioDePonto.Controllers
                 review = new AttendanceReview
                 {
                     TimeClockEntryId = entryId,
-                    // Se o employee não tiver org (ou for 0), força 0 para não quebrar
                     OrganizationId = entry.Employee?.OrganizationId ?? 0
                 };
                 _context.AttendanceReviews.Add(review);
@@ -135,6 +136,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(Index));
         }
 
+        // --- VALIDAR EM MASSA ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> BulkValidate(List<int> selectedIds, string status, string notes)
@@ -194,6 +196,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction("Index");
         }
 
+        // --- APAGAR EM MASSA ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> BulkDelete(List<int> selectedIds)
@@ -250,20 +253,18 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction("Index");
         }
 
+        // --- ESTADO AO VIVO DOS COLABORADORES ---
         public async Task<IActionResult> LiveStatus()
         {
-            // 1. Obter o ID da Role de "Employee" para filtrar diretamente na base de dados
             var employeeRole = await _context.Roles
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Name == "Employee");
 
             if (employeeRole == null)
             {
-                // Caso a role não exista por algum motivo, retorna uma lista vazia de segurança
                 return View(new List<EmployeeStatusViewModel>());
             }
 
-            // 2. Filtrar apenas utilizadores que têm a Role "Employee" (.IgnoreQueryFilters() incluído)
             var employeeUserIds = await _context.UserRoles
                 .Where(ur => ur.RoleId == employeeRole.Id)
                 .Select(ur => ur.UserId)
@@ -273,7 +274,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .IgnoreQueryFilters()
                 .Where(e => e.IsActive && employeeUserIds.Contains(e.UserId!));
 
-            // 3. Aplicar a restrição de Organização se o utilizador atual for apenas Manager
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var orgId = await GetLoggedUserOrganizationId();
@@ -285,7 +285,6 @@ namespace WEB_RelogioDePonto.Controllers
             var employees = await query.ToListAsync();
             var employeeIds = employees.Select(e => e.Id).ToList();
 
-            // 4. Obter os registos de ponto dos colaboradores filtrados
             var allEntries = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .Where(t => employeeIds.Contains(t.EmployeeId))
@@ -296,7 +295,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .IgnoreQueryFilters()
                 .ToListAsync();
 
-            // 5. Mapear para o ViewModel com as regras dos 3 estados
             var statusList = employees.Select(e => {
                 var lastEntry = allEntries.FirstOrDefault(t => t.EmployeeId == e.Id);
                 var review = lastEntry != null ? allReviews.FirstOrDefault(r => r.TimeClockEntryId == lastEntry.Id) : null;

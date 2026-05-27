@@ -31,10 +31,7 @@ namespace WEB_RelogioDePonto.Controllers
             catch { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time"); }
         }
 
-        // =========================================================================
-        // REGISTO DE PONTO & HISTÓRICO PICAGENS
-        // =========================================================================
-
+        // --- INDEX DO COLABORADOR: MOSTRA O ESTADO ATUAL DO DIA E OPÇÕES DE REGISTO DE PONTO ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> Index()
         {
@@ -82,6 +79,8 @@ namespace WEB_RelogioDePonto.Controllers
             return View(employee);
         }
 
+        // --- HISTÓRICO DE PONTOS DO COLABORADOR ---
+
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> MyTimeClock()
         {
@@ -103,6 +102,8 @@ namespace WEB_RelogioDePonto.Controllers
 
             return View(totalHistory);
         }
+
+        // --- REGISTO DE PONTO COM VALIDAÇÃO ---
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -204,9 +205,7 @@ namespace WEB_RelogioDePonto.Controllers
             }
         }
 
-        // =========================================================================
-        // MÉTODOS ADICIONADOS: GESTÃO DE PEDIDOS DE FÉRIAS DO COLABORADOR
-        // =========================================================================
+        // --- GESTÃO DE PEDIDOS DE FÉRIAS DO COLABORADOR ---
 
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> TimeOffRequests()
@@ -214,22 +213,22 @@ namespace WEB_RelogioDePonto.Controllers
             var userId = _userManager.GetUserId(User);
             if (string.IsNullOrEmpty(userId)) return Challenge();
 
-            // Localiza o colaborador logado
             var employee = await _context.Employees
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(e => e.UserId == userId && e.IsActive);
 
             if (employee == null) return NotFound("Colaborador não encontrado.");
 
-            // Recolhe o histórico de pedidos deste colaborador específico
             var myRequests = await _context.TimeOffs
-                .IgnoreQueryFilters() // Adicionado por segurança caso uses Global Filters para tenant
+                .IgnoreQueryFilters()
                 .Where(t => t.EmployeeId == employee.Id)
                 .OrderByDescending(t => t.StartDate)
                 .ToListAsync();
 
             return View(myRequests);
         }
+
+        // --- CRIAR PEDIDO DE FÉRIAS ---
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -245,20 +244,17 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (employee == null) return NotFound("Colaborador não encontrado.");
 
-            // Validação simples de datas antes de submeter
             if (model.StartDate > model.EndDate)
             {
                 TempData["Error"] = "A data de início não pode ser superior à data de fim.";
                 return RedirectToAction(nameof(TimeOffRequests));
             }
 
-            // Popula os campos obrigatórios herdados do contexto do utilizador e regras de negócio
             model.EmployeeId = employee.Id;
-            model.OrganizationId = employee.OrganizationId; // Crucial para o Multi-Tenant bater certo no Admin
-            model.Status = ApprovalStatus.Pending;          // Entra sempre a aguardar validação
+            model.OrganizationId = employee.OrganizationId;
+            model.Status = ApprovalStatus.Pending;  
             model.ManagerNotes = string.Empty;
 
-            // Remove validações automáticas do ModelState para propriedades injetadas manualmente acima
             ModelState.Remove(nameof(model.EmployeeId));
             ModelState.Remove(nameof(model.OrganizationId));
 
@@ -283,9 +279,8 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(TimeOffRequests));
         }
 
-        // =========================================================================
-        // MÉTODOS AUXILIARES
-        // =========================================================================
+        // --- MÉTODOS AUXILIARES ---
+        // --- CALCULA O TEMPO TOTAL TRABALHADO E DE INTERVALO PARA O DIA ATUAL ---
 
         private void CalculateMetrics(List<TimeClockEntry> entries)
         {
@@ -304,6 +299,7 @@ namespace WEB_RelogioDePonto.Controllers
             ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
         }
 
+        // --- CALCULA A DISTÂNCIA ENTRE AS COORDENADAS DO COLABORADOR E DO LOCAL DE TRABALHO ---
         private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
         {
             var R = 6371e3;

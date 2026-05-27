@@ -1,0 +1,62 @@
+﻿@model WEB_RelogioDePonto.Models.Anomalies
+
+@{
+    ViewData["Title"] = "Submeter Justificação";
+}
+
+<div class="container mt-4" style="max-width: 600px;">
+    <div class="card shadow">
+        <div class="card-header bg-primary text-white">
+            <h4 class="mb-0">Justificar Anomalia / Falta</h4>
+        </div>
+        <div class="card-body">
+
+            <div class="row g-3 mb-4 bg-light p-3 rounded border">
+                <div class="col-6">
+                    <label class="text-muted small d-block">Colaborador</label>
+                    <strong>@(Model.Employee?.FullName ?? "N/A")</strong>
+                </div>
+                <div class="col-6">
+                    <label class="text-muted small d-block">Período</label>
+                    <strong>@Model.StartDate.ToString("dd/MM/yyyy") a @Model.EndDate.ToString("dd/MM/yyyy")</strong>
+                </div>
+                <div class="col-6 mt-2">
+                    <label class="text-muted small d-block">Tempo em Causa</label>
+                    <strong>@Model.Quantity.ToString("N2")h</strong>
+                </div>
+                <div class="col-6 mt-2">
+                    <label class="text-muted small d-block">Registo do Sistema</label>
+                    <span class="badge bg-danger">@Model.Type.ToString()</span>
+                </div>
+            </div>
+
+            <form asp-action="Justify" asp-route-id="@Model.Id" method="post">
+                @Html.AntiForgeryToken()
+
+                <div class="mb-3">
+                    <label for="type" class="form-label fw-bold">Selecione o Motivo de Alteração</label>
+                    <select name="type" id="type" class="form-select" asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.AnomalyType>()">
+                    </select>
+                    <div class="form-text">Substitua o erro detetado pelo tipo de ausência ou hora extra correto.</div>
+                </div>
+
+                <div class="mb-3">
+                    <label for="description" class="form-label fw-bold">Descrição / Justificação da Falha</label>
+                    <textarea name="description" id="description" rows="4" class="form-control" placeholder="Escreva aqui a razão detalhada (ex: Esquecimento de picagem, ida ao médico, etc.)">@Model.Description</textarea>
+                    <span class="text-danger" asp-validation-for="Description"></span>
+                </div>
+
+                <div class="d-flex gap-2 justify-content-end mt-4">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Voltar atrás</a>
+                    <button type="submit" class="btn btn-primary">Submeter Justificação</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @{
+        await Html.RenderPartialAsync("_ValidationScriptsPartial");
+    }
+}

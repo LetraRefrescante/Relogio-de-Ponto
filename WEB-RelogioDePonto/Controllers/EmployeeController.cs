@@ -31,7 +31,7 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- MÉTODOS AUXILIARES ---
-
+        // --- OBTER O ID DA ORGANIZAÇÃO DO UTILIZADOR ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -45,15 +45,13 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
-        // CORREÇÃO: Adicionado .IgnoreQueryFilters() para o dropdown carregar com sucesso
+        // --- OBTER DEPARTAMENTOS PARA SELECTLIST ---
         private async Task<List<SelectListItem>> GetDepartmentsAsync(int? organizationId)
         {
             var query = _context.Departments
-                .IgnoreQueryFilters() // <-- FUNDAMENTAL AQUI!
+                .IgnoreQueryFilters()
                 .AsNoTracking();
 
-            // Se for Manager (ou Admin a editar alguém de uma Org ativa), filtra.
-            // Se for Admin e o valor for 0 ou nulo, não filtra e traz todos para o dropdown.
             if (organizationId.HasValue && organizationId.Value > 0)
             {
                 query = query.Where(d => d.OrganizationId == organizationId.Value);
@@ -67,7 +65,7 @@ namespace WEB_RelogioDePonto.Controllers
                 })
                 .ToListAsync();
         }
-
+        // --- LISTAS DE ORGANIZAÇÕES, DEPARTAMENTOS E ROLES PARA OS VIEWS ---
         private async Task PopulateLists(EditEmployeeViewModel model, int? managerOrgId)
         {
             var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking(); // Adicionado Ignore global por segurança
@@ -89,9 +87,10 @@ namespace WEB_RelogioDePonto.Controllers
             model.Departments = await GetDepartmentsAsync(targetOrgId);
         }
 
+        // --- CRIAÇÃO DE LISTAS ---
         private async Task PopulateCreateLists(CreateEmployeeViewModel model, int? managerOrgId)
         {
-            var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking(); // Adicionado Ignore global por segurança
+            var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking();
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
@@ -106,12 +105,12 @@ namespace WEB_RelogioDePonto.Controllers
                 .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
                 .ToListAsync();
 
-            // CORREÇÃO: Se for Admin e a model.OrganizationId for 0, passa nulo para o helper trazer TODOS os departamentos iniciais
             int? targetOrgId = User.IsInRole("Admin") ? (model.OrganizationId > 0 ? model.OrganizationId : null) : managerOrgId;
             model.Departments = await GetDepartmentsAsync(targetOrgId);
         }
 
         // --- AÇÕES CONTROLLER ---
+        // --- LISTAGEM ---
 
         [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
@@ -168,6 +167,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}ListEmployees.cshtml", filteredEmployees);
         }
 
+        // --- CRIAÇÃO ---
         [HttpGet("CreateEmployee")]
         public async Task<IActionResult> CreateEmployee()
         {
@@ -271,6 +271,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
 
+        // --- EDIÇÃO ---
         [HttpGet("EditEmployee/{id:int}")]
         public async Task<IActionResult> EditEmployee(int id)
         {
@@ -388,6 +389,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListEmployees));
         }
 
+        // --- REDEFINIÇÃO DE PASSWORD ---
         [HttpPost("ResetPassword")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id, string newPassword)
@@ -433,6 +435,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(EditEmployee), new { id });
         }
 
+        // --- APAGAR COLABORADOR ---
         [HttpPost("DeleteEmployee/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteEmployee(int id)

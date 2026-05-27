@@ -721,7 +721,8 @@ namespace WEB_RelogioDePonto.Migrations
                 {
                     b.HasOne("WEB_RelogioDePonto.Models.Employee", "Employee")
                         .WithMany()
-                        .HasForeignKey("EmployeeId");
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Employee");
                 });

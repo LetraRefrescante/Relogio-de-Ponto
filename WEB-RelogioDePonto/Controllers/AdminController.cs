@@ -51,8 +51,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Include(r => r.TimeClockEntry)
                 .ToListAsync();
 
-            // --- NOVA LÓGICA PARA EXCLUIR ADMINS E MANAGERS DA CONTAGEM ---
-            // Identifica os IDs dos utilizadores que são Admin ou Manager
             var privilegedRoleIds = await _context.Roles
                 .Where(r => r.Name == "Admin" || r.Name == "Manager")
                 .Select(r => r.Id)
@@ -62,7 +60,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Where(ur => privilegedRoleIds.Contains(ur.RoleId))
                 .Select(ur => ur.UserId)
                 .ToListAsync();
-            // -------------------------------------------------------------
 
             var allEntries = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
@@ -78,17 +75,17 @@ namespace WEB_RelogioDePonto.Controllers
                 entry.Employee = allEmployees.FirstOrDefault(e => e.Id == entry.EmployeeId);
                 entry.WorkLocation = allLocations.FirstOrDefault(l => l.Id == entry.WorkLocationId);
             }
-            // --- CÁLCULOS OTIMIZADOS ---
+            // --- CÁLCULOS ---
 
-            // Identificar colaboradores ativos (sem Admins/Managers)
+            // Identificar colaboradores ativos
             var colaboradoresAtivos = isAdmin
                 ? allEmployees.Where(e => e.IsActive && !privilegedUserIds.Contains(e.UserId ?? string.Empty)).ToList()
                 : allEmployees.Where(e => e.OrganizationId == orgId && e.IsActive && !privilegedUserIds.Contains(e.UserId ?? string.Empty)).ToList();
 
-            // 1. Total Colaboradores Ativos
+            // Total Colaboradores Ativos
             ViewBag.TotalEmployees = colaboradoresAtivos.Count;
 
-            // 2. Em Trabalho Agora
+            // Em Trabalho Agora
             var entriesHoje = filteredEntries.Where(t => t.EntryDateTime.Date == hoje).ToList();
 
             ViewBag.WorkingNow = entriesHoje
@@ -110,12 +107,12 @@ namespace WEB_RelogioDePonto.Controllers
                     return ehEntrada && naoFoiRejeitado;
                 });
 
-            // 3. Total Pendentes
+            // Total Pendentes
             var totalComReviewPendente = isAdmin
                 ? allReviews.Count(r => r.Status == ApprovalStatus.Pending)
                 : allReviews.Count(r => r.Status == ApprovalStatus.Pending && r.TimeClockEntry?.OrganizationId == orgId);
 
-            // Conta as picagens que NÃO têm nenhuma review na tabela (assumindo que são pendentes por omissão)
+            // Conta as picagens que NÃO têm nenhuma review na tabela
             var reviewIds = allReviews.Select(r => r.TimeClockEntryId).ToList();
             var totalSemReview = isAdmin
                 ? filteredEntries.Count(e => !reviewIds.Contains(e.Id))
@@ -123,14 +120,14 @@ namespace WEB_RelogioDePonto.Controllers
 
             ViewBag.TotalPendentes = totalComReviewPendente + totalSemReview;
 
-            // 4. Faltas Hoje 
+            // --- FALTAS ---
 
-            // 1. Quem não tem nenhuma entrada hoje
+            // Quem não tem nenhuma entrada hoje
             var colaboradoresSemPonto = colaboradoresAtivos
                 .Where(e => !entriesHoje.Any(t => t.EmployeeId == e.Id))
                 .ToList();
 
-            // 2. Quem tem entradas hoje, mas foram todas REJEITADAS
+            // Quem tem entradas hoje, mas foram todas REJEITADAS
             var picagensHoje = filteredEntries.Where(t => t.EntryDateTime.Date == hoje).ToList();
 
             var colaboradoresComPicagemRejeitada = colaboradoresAtivos
@@ -143,7 +140,7 @@ namespace WEB_RelogioDePonto.Controllers
                 })
                 .ToList();
 
-            // 3. Unir ambos os grupos
+            // Unir ambos os grupos
             var colaboradoresFaltosos = colaboradoresSemPonto
                 .Union(colaboradoresComPicagemRejeitada)
                 .ToList();
@@ -151,7 +148,7 @@ namespace WEB_RelogioDePonto.Controllers
             ViewBag.TotalFaltas = colaboradoresFaltosos.Count;
             ViewBag.ListaFaltosos = colaboradoresFaltosos;
 
-            // 5. Últimas 10 picagens (Para a tabela)
+            // Últimas 10 picagens
             var ultimasPicagens = filteredEntries.Take(10).ToList();
             return View(ultimasPicagens);
         }

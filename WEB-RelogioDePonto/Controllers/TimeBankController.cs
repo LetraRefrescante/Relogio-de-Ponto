@@ -35,12 +35,12 @@ namespace WEB_RelogioDePonto.Controllers
             _logger = logger;
         }
 
+        // --- INDEX ---
         public async Task<IActionResult> Index(int? organizationId, int? departmentId = null)
         {
             var user = await _userManager.GetUserAsync(User);
             bool isAdmin = User.IsInRole("Admin");
 
-            // 1. Determinar organização efectiva
             int? effectiveOrgId = isAdmin
                 ? organizationId
                 : (await _context.Employees
@@ -48,7 +48,6 @@ namespace WEB_RelogioDePonto.Controllers
                     .AsNoTracking()
                     .FirstOrDefaultAsync(e => e.UserId == user!.Id))?.OrganizationId;
 
-            // 2. IDs a excluir (Admins e Managers não aparecem na grelha)
             var roleNames = new[] { "Admin", "Manager" };
             var usersToExclude = await _context.UserRoles
                 .Join(_context.Roles,
@@ -60,7 +59,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Distinct()
                 .ToListAsync();
 
-            // 3. Dropdowns
             var orgs = await _context.Organizations.ToListAsync();
             ViewBag.OrganizationsList = orgs
                 .Select(o => new SelectListItem
@@ -103,7 +101,6 @@ namespace WEB_RelogioDePonto.Controllers
             ViewBag.OrgSelecionada = effectiveOrgId;
             ViewBag.DeptSelecionado = departmentId;
 
-            // 4. Colaboradores
             var query = _context.Employees
                 .Include(e => e.Department)
                 .IgnoreQueryFilters()
@@ -119,11 +116,9 @@ namespace WEB_RelogioDePonto.Controllers
             var colaboradores = await query.ToListAsync();
             var empIds = colaboradores.Select(e => e.Id).ToList();
 
-            // 5. Intervalo de datas — margem de +1 dia para apanhar picagens em UTC no último dia
             DateTime fim = DateTime.Today.AddDays(1);
             DateTime inicio = DateTime.Today.AddDays(-30);
 
-            // 6. Picagens do período
             var todasPicagens = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -132,7 +127,6 @@ namespace WEB_RelogioDePonto.Controllers
                          && t.EntryDateTime <= fim)
                 .ToListAsync();
 
-            // 7. Anomalias do período
             var todasAnomalias = await _context.Anomalies
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -141,13 +135,11 @@ namespace WEB_RelogioDePonto.Controllers
                          && empIds.Contains(a.EmployeeId ?? 0))
                 .ToListAsync();
 
-            // 8. Calcular e mapear para ViewModel
             var modelList = colaboradores.Select(emp =>
             {
                 var picagens = todasPicagens.Where(p => p.EmployeeId == emp.Id).ToList();
                 var anomaliasDoEmp = todasAnomalias.Where(a => a.EmployeeId == emp.Id).ToList();
 
-                // Log de diagnóstico — aparece no Output do Visual Studio
                 _logger.LogWarning(
                     "[TimeBank] {Nome} (ID {Id}) → {Count} picagens carregadas no período.",
                     emp.FullName, emp.Id, picagens.Count);

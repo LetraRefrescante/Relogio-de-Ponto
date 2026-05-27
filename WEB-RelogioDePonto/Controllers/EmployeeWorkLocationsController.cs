@@ -23,8 +23,8 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // MÉTODOS AUXILIARES
-
+        // -- MÉTODOS AUXILIARES ---
+        // --- OBTER ORGANIZATION ID ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -37,7 +37,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             return emp?.OrganizationId;
         }
-
+        // --- LISTAS PARA DROPDOWNS ---
         private async Task PrepareViewModelLists(EmployeeWorkLocationViewModel vm, int? orgId)
         {
             if (User.IsInRole("Admin"))
@@ -78,6 +78,7 @@ namespace WEB_RelogioDePonto.Controllers
                 .ToListAsync();
         }
 
+        // --- DADOS PARA CRIAÇÃO/EDIÇÃO (AJAX) ---
         [HttpGet]
         [Route("GetOrgData/{orgId:int}")]
         public async Task<IActionResult> GetOrgData(int orgId)
@@ -107,6 +108,7 @@ namespace WEB_RelogioDePonto.Controllers
             return Json(new { employees, locations });
         }
 
+        // --- LISTAR VINCULAÇÕES ---
         [HttpGet]
         [Route("List")]
         public async Task<IActionResult> ListEmployeeWorkLocations()
@@ -126,7 +128,7 @@ namespace WEB_RelogioDePonto.Controllers
             var assignments = await query.ToListAsync();
             return View($"{ViewPath}ListEmployeeWorkLocations.cshtml", assignments);
         }
-
+        // --- CRIAR VINCULAÇÕES ---
         [HttpGet]
         [Route("Create")]
         public async Task<IActionResult> CreateEmployeeWorkLocations()
@@ -187,6 +189,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
         }
 
+        // --- EDITAR VINCULAÇÕES ---
         [HttpGet]
         [Route("Edit/{id:int}")]
         public async Task<IActionResult> EditEmployeeWorkLocations(int id)
@@ -248,8 +251,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             assignment.EmployeeId = vm.EmployeeId;
             assignment.WorkLocationId = vm.WorkLocationId;
-
-            // CORREÇÃO: Consistência na gravação de datas em UTC
             assignment.StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
             assignment.EndDate = vm.EndDate.HasValue
                 ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc))
@@ -269,6 +270,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
         }
 
+        // --- APAGAR VINCULAÇÕES ---
         [HttpPost]
         [Route("DeleteAssignment/{id:int}")]
         [ValidateAntiForgeryToken]
@@ -295,16 +297,16 @@ namespace WEB_RelogioDePonto.Controllers
 
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
         }
+
+        // --- ASSIGNMENTS DO FUNCIONÁRIO LOGADO ---
         [HttpGet]
         [Route("MyLocations")]
         [Authorize(Roles = "Admin,Manager,Employee")]
         public async Task<IActionResult> MyLocations()
         {
-            // 1. Obter o ID do utilizador (IdentityUser) logado
             var userId = _userManager.GetUserId(User);
             if (userId == null) return Challenge();
 
-            // 2. Procurar na base de dados as atribuições onde o Employee.UserId corresponde ao logado
             var myAssignments = await _context.EmployeeWorkLocations
                 .Include(ew => ew.WorkLocation)
                 .Include(ew => ew.Employee)

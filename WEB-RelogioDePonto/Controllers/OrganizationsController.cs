@@ -33,14 +33,13 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}ListOrganizations.cshtml", orgs);
         }
 
-        // CRIAR (GET)
+        // CRIAR
         [HttpGet]
         public IActionResult CreateOrganization()
         {
             return View($"{ViewPath}CreateOrganization.cshtml", new OrganizationViewModel());
         }
 
-        // CRIAR (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateOrganization(OrganizationViewModel model)
@@ -54,8 +53,6 @@ namespace WEB_RelogioDePonto.Controllers
                 TaxNumber = model.TaxNumber,
                 Address = model.Address ?? "",
                 IsActive = true,
-                // AJUSTE 1: Se a tua propriedade na BD for 'DateTime', usar DateTime.UtcNow 
-                // para evitar conflitos de tipos com DateTimeOffset (comum no SQL Server/PostgreSQL)
                 CreatedAt = DateTime.UtcNow
             };
 
@@ -66,7 +63,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListOrganizations));
         }
 
-        // EDITAR (GET)
+        // EDITAR
         [HttpGet]
         public async Task<IActionResult> EditOrganization(int id)
         {
@@ -85,7 +82,6 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}EditOrganization.cshtml", model);
         }
 
-        // EDITAR (POST)
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditOrganization(OrganizationViewModel model)
@@ -103,9 +99,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             try
             {
-                // AJUSTE 2: Como já fizeste o .FindAsync(model.Id) acima, o objeto já está a ser 
-                // "rastreado" (tracked) pelo EF. Chamar o _context.Update(org) explicitamente é redundante 
-                // e pode gerar overhead desnecessário ou exceções de tracking. O SaveChangesAsync() deteta as mudanças sozinho!
                 await _context.SaveChangesAsync();
 
                 TempData["Success"] = "Organização atualizada!";

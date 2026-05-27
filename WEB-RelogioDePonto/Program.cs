@@ -2,6 +2,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Services;
+using QuestPDF;
+using static QuestPDF.Settings;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
@@ -45,6 +47,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<TimeBankCalculator>();
 builder.Services.AddScoped<AttendanceComplianceService>();
 builder.Services.AddScoped<TimeOffService>();
+License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var supportedCultures = new[] { "pt-PT" };
 var localizationOptions = new RequestLocalizationOptions()

@@ -23,7 +23,7 @@ namespace WEB_RelogioDePonto.Controllers
             _timeOffService = timeOffService;
         }
 
-        // 1. LISTAGEM DE PEDIDOS (Index)
+        // --- INDEX ---
         public async Task<IActionResult> Index()
         {
             var user = await _userManager.GetUserAsync(User);
@@ -32,7 +32,6 @@ namespace WEB_RelogioDePonto.Controllers
             bool isAdmin = User.IsInRole("Admin");
             int effectiveOrgId = 0;
 
-            // Se for Manager (Gestor), ele OBRIGATORIAMENTE precisa de filtrar pela sua Organização
             if (!isAdmin)
             {
                 var currentEmployee = await _context.Employees
@@ -47,21 +46,16 @@ namespace WEB_RelogioDePonto.Controllers
             }
             else
             {
-                // SE FOR ADMIN: 
-                // Se o teu sistema for Single-Tenant (apenas 1 empresa) ou se o Admin puder ver tudo,
-                // passamos 0 ou tentamos procurar a primeira organização disponível para não falhar no Service.
                 var firstOrg = await _context.Organizations.AsNoTracking().FirstOrDefaultAsync();
                 effectiveOrgId = firstOrg?.Id ?? 0;
             }
 
-            // ATENÇÃO: Garante que o teu TimeOffService está preparado para receber (effectiveOrgId, isAdmin).
-            // Se 'isAdmin' for true, o teu Service deve ignorar o filtro do 'effectiveOrgId' e fazer um .ToListAsync() geral.
             var requests = await _timeOffService.GetRequestsByOrganizationAsync(effectiveOrgId, isAdmin);
 
             return View("~/Views/Admin/TimeOff/Index.cshtml", requests);
         }
 
-        // 2. PROCESSAR APROVAÇÃO / REPROVAÇÃO (Post)
+        // --- ATUALIZAR ESTADO ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> UpdateStatus(int id, ApprovalStatus status, string? managerNotes)
@@ -72,7 +66,6 @@ namespace WEB_RelogioDePonto.Controllers
             bool isAdmin = User.IsInRole("Admin");
             int effectiveOrgId = 0;
 
-            // Procurar o pedido diretamente para saber a qual organização ele pertence
             var targetRequest = await _context.TimeOffs
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(t => t.Id == id);

@@ -1,0 +1,205 @@
+﻿@model WEB_RelogioDePonto.ViewModels.ReportFilterViewModel
+@{
+    ViewData["Title"] = "Os Meus Relatórios de Ponto";
+    string activeReport = ViewBag.ActiveReport as string ?? "";
+}
+
+@functions {
+    string GetExportUrl(string reportType, string format)
+    {
+        return Url.Action("ExportMyReport", "Reports", new
+        {
+            reportType = reportType,
+            format = format,
+            SelectedEmployeeId = Model.SelectedEmployeeId,
+            SelectedOrganizationId = Model.SelectedOrganizationId,
+            SelectedDepartmentId = Model.SelectedDepartmentId,
+            SelectedWorkLocationId = Model.SelectedWorkLocationId,
+            StartDate = Model.StartDate.ToString("yyyy-MM-dd"),
+            EndDate = Model.EndDate.ToString("yyyy-MM-dd")
+        }) ?? string.Empty;
+    }
+}
+
+<div class="container-fluid mt-4">
+
+    <div class="d-flex justify-content-between align-items-start mb-4 pb-3 border-bottom">
+        <div>
+            <h2 class="fw-bold text-secondary mb-1">
+                <i class="bi bi-person-vcard-fill text-primary"></i> A Minha Área de Relatórios
+            </h2>
+            <p class="text-muted small mb-0">Consulta o teu histórico de assiduidade, horas, pausas e irregularidades.</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(activeReport))
+        {
+            <div class="btn-group shadow-sm">
+                <a href="@GetExportUrl(activeReport, "excel")" class="btn btn-success btn-sm">
+                    <i class="bi bi-file-earmark-excel"></i> Excel
+                </a>
+                <a href="@GetExportUrl(activeReport, "csv")" class="btn btn-info text-white btn-sm">
+                    <i class="bi bi-filetype-csv"></i> CSV
+                </a>
+                <a href="@GetExportUrl(activeReport, "pdf")" class="btn btn-danger btn-sm">
+                    <i class="bi bi-file-earmark-pdf"></i> PDF
+                </a>
+            </div>
+        }
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white fw-semibold text-secondary">
+            <i class="bi bi-calendar3"></i> Selecionar Período
+        </div>
+        <div class="card-body pt-3">
+            <form asp-action="MyReports" method="get" id="reportForm">
+                <input type="hidden" id="reportTypeInput" name="reportType" value="@activeReport" />
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                        <label asp-for="StartDate" class="form-label small text-muted fw-semibold">Data Início</label>
+                        <input asp-for="StartDate" type="date" class="form-control" />
+                    </div>
+                    <div class="col-md-4">
+                        <label asp-for="EndDate" class="form-label small text-muted fw-semibold">Data Fim</label>
+                        <input asp-for="EndDate" type="date" class="form-control" />
+                    </div>
+                    <div class="col-md-4 text-muted small"><i class="bi bi-info-circle"></i> Dados do registo de ponto.</div>
+                </div>
+
+                <div class="mt-4 pt-3 border-top d-flex flex-wrap gap-2">
+                    @{
+                        var buttons = new[] {
+                            new { id = "daily", icon = "bi-calendar-day", label = "Diário" },
+                            new { id = "monthly", icon = "bi-calendar-month", label = "Mensal" },
+                            new { id = "worklocation", icon = "bi-building", label = "Obra" },
+                            new { id = "hours", icon = "bi-clock-history", label = "Horas" },
+                            new { id = "breaks", icon = "bi-cup-hot", label = "Pausas" },
+                            new { id = "irregularities", icon = "bi-exclamation-octagon", label = "Alertas" }
+                        };
+                    }
+                    @foreach (var btn in buttons)
+                    {
+                        <button type="button" onclick="submitReport('@btn.id')" class="btn btn-sm rounded-pill @(activeReport == btn.id ? "btn-primary" : "btn-outline-primary")">
+                            <i class="bi @btn.icon"></i> @btn.label
+                        </button>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-0">
+            @if (string.IsNullOrEmpty(activeReport))
+            {
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-calendar2-check display-5 mb-2"></i>
+                    <h5>Consulta o teu registo de ponto</h5>
+                    <p class="small">Seleciona um intervalo de datas e um tipo de relatório.</p>
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-nowrap">
+                        <thead class="table-primary">
+                            <tr>
+                                @if (activeReport == "daily" || activeReport == "worklocation" || activeReport == "hours")
+                                {
+                                    <th>Data</th>
+                                    <th>Local</th>
+                                    <th>Entrada</th>
+                                    <th>Saída</th>
+                                    <th>Horas</th>
+                                    <th>Saldo</th>
+                                    <th>Estado</th>
+                                }
+                                else if (activeReport == "monthly")
+                                {
+                                    <th class="text-center">Dias Trabalhados</th>
+                                    <th class="text-center">Faltas</th>
+                                    <th>Horas</th>
+                                    <th>Saldo</th>
+                                }
+                                else if (activeReport == "breaks")
+                                {
+                                    <th>Data</th>
+                                    <th>Início</th>
+                                    <th>Fim</th>
+                                    <th>Duração</th>
+                                }
+                                else if (activeReport == "irregularities")
+                                {
+                                    <th>Data</th>
+                                    <th>Alerta</th>
+                                    <th>Detalhes</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (activeReport == "daily" || activeReport == "worklocation" || activeReport == "hours")
+                            {
+                                @foreach (var row in Model.DailyReportData)
+                                {
+                                    <tr>
+                                        <td>@row.Data.ToString("dd/MM/yyyy")</td>
+                                        <td>@row.WorkLocationName</td>
+                                        <td>@row.PrimeiraEntrada</td>
+                                        <td>@row.UltimaSaida</td>
+                                        <td class="fw-bold text-primary">@row.HorasTrabalhadas</td>
+                                        <td class="fw-bold @(row.IsNegative ? "text-danger" : "text-success")">@row.SaldoDoDia</td>
+                                        <td><span class="badge @(row.Ocorrencia == "Normal" ? "bg-success" : "bg-warning text-dark")">@row.Ocorrencia</span></td>
+                                    </tr>
+                                }
+                            }
+                            else if (activeReport == "monthly")
+                            {
+                                @foreach (var row in Model.MonthlyReportData)
+                                {
+                                    <tr>
+                                        <td class="text-center text-success fw-bold">@row.DiasTrabalhados</td>
+                                        <td class="text-center text-danger fw-bold">@row.DiasAusente</td>
+                                        <td class="fw-bold text-primary">@row.TotalHorasTrabalhadas</td>
+                                        <td class="fw-bold @(row.IsNegative ? "text-danger" : "text-success")">@row.SaldoAcumulado</td>
+                                    </tr>
+                                }
+                            }
+                            else if (activeReport == "breaks")
+                            {
+                                @foreach (var row in Model.BreakReportData)
+                                {
+                                    <tr>
+                                        <td>@row.Data.ToString("dd/MM/yyyy")</td>
+                                        <td>@row.InicioPausa</td>
+                                        <td>@row.FimPausa</td>
+                                        <td class="fw-bold">@row.TempoTotalPausa m</td>
+                                    </tr>
+                                }
+                            }
+                            else if (activeReport == "irregularities")
+                            {
+                                @foreach (var row in Model.IrregularityReportData)
+                                {
+                                    <tr class="table-warning">
+                                        <td>@row.Data.ToString("dd/MM/yyyy")</td>
+                                        <td><span class="badge bg-danger">@row.TipoIrregularidade</span></td>
+                                        <td class="small">@row.Detalhes</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function submitReport(type) {
+            document.getElementById('reportTypeInput').value = type;
+            document.getElementById('reportForm').submit();
+        }
+    </script>
+}

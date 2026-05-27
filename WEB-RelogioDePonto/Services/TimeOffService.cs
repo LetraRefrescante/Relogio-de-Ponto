@@ -13,16 +13,14 @@ namespace WEB_RelogioDePonto.Services
 
         public TimeOffService(ApplicationDbContext context) => _context = context;
 
+        // --- OBTER PEDIDOS POR ORGANIZAÇÃO ---
         public async Task<List<TimeOff>> GetRequestsByOrganizationAsync(int orgId, bool isAdmin)
         {
-            // .IgnoreQueryFilters() é CRUCIAL aqui para que o Admin (orgId de sistema ou zero)
-            // consiga saltar a barreira do filtro global de Tenant e ver os dados dos colaboradores.
             var query = _context.TimeOffs
                 .IgnoreQueryFilters()
                 .Include(t => t.Employee)
                 .AsQueryable();
 
-            // Se NÃO for Admin (ou seja, for um Manager), filtramos estritamente pela organização dele
             if (!isAdmin)
             {
                 query = query.Where(t => t.OrganizationId == orgId);
@@ -31,6 +29,7 @@ namespace WEB_RelogioDePonto.Services
             return await query.OrderByDescending(t => t.StartDate).ToListAsync();
         }
 
+        // --- ATUALIZAR STATUS DO PEDIDO ---
         public async Task<bool> UpdateStatusAsync(int requestId, int orgId, ApprovalStatus status, string managerNotes)
         {
             var request = await _context.TimeOffs
@@ -44,7 +43,6 @@ namespace WEB_RelogioDePonto.Services
 
             if (status == ApprovalStatus.Approved)
             {
-                // O número 2 corresponde ao índice de "Férias" na tua View
                 var feriasPeriodEnum = (PeriodType)2;
 
                 for (var date = request.StartDate.Date; date <= request.EndDate.Date; date = date.AddDays(1))

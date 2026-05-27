@@ -20,7 +20,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // CORRIGIDO: Sincronizado com a mesma lógica segura do AttendanceController
+        // --- VERIFICAR PERMISSÕES ---
         private async Task<bool> CanManageEntry(TimeClockEntry entry)
         {
             if (User.IsInRole("Admin")) return true;
@@ -35,7 +35,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (emp == null) return false;
 
-            // Fallback caso a propriedade Employee não tenha sido carregada pelo EF
             int? employeeOrgId = entry.Employee?.OrganizationId;
             if (employeeOrgId == null)
             {
@@ -49,7 +48,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             return employeeOrgId != null && employeeOrgId == emp.OrganizationId;
         }
-
+        // --- EDITAR REGISTOS DE PONTO ---
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -110,6 +109,8 @@ namespace WEB_RelogioDePonto.Controllers
             TempData["Success"] = "Registo atualizado com sucesso.";
             return RedirectToAction("Index", "Attendance");
         }
+
+        // --- DROPDOWNS PARA EDIÇÃO ---
 
         private async Task PopulateDropdowns(int orgId, EntryType selectedType, int? locId)
         {

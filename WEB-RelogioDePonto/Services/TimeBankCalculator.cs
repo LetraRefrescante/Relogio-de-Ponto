@@ -9,9 +9,11 @@ namespace WEB_RelogioDePonto.Services
 {
     public class TimeBankCalculator
     {
+        // --- CONFIGURAÇÕES FIXAS ---
         private readonly TimeSpan _contractedHours = TimeSpan.FromHours(8);
         private readonly TimeSpan _lunchBreak = TimeSpan.FromHours(1);
 
+        // --- CÁLCULO DE SALDO E TEMPO TRABALHADO ---
         public (TimeSpan saldo, TimeSpan totalTrabalhado) CalcularEmMemoria(
             List<TimeClockEntry> picagens,
             List<Anomalies> anomalias,
@@ -24,7 +26,6 @@ namespace WEB_RelogioDePonto.Services
 
             for (DateTime date = start.Date; date <= end.Date; date = date.AddDays(1))
             {
-                // Converte sempre para hora local para evitar erros de offset UTC
                 var diaPicagens = picagens
                     .Where(p => p.EntryDateTime.ToLocalTime().Date == date.Date)
                     .OrderBy(p => p.EntryDateTime)
@@ -41,7 +42,6 @@ namespace WEB_RelogioDePonto.Services
                 {
                     var tempoBruto = CalcularTempoEfetivo(diaPicagens);
 
-                    // Desconta almoço apenas se for picagem simples (1 entrada + 1 saída) e trabalhou mais de 5h
                     TimeSpan tempoAjustado = (diaPicagens.Count <= 2 && tempoBruto.TotalHours > 5)
                         ? tempoBruto - _lunchBreak
                         : tempoBruto;
@@ -51,8 +51,6 @@ namespace WEB_RelogioDePonto.Services
                 }
                 else if (!IsDiaDeDescanso(date, portugalCalendar))
                 {
-                    // Se entra aqui sem picagem e sem anomalia → falta injustificada
-                    Debug.WriteLine($"[TimeBankCalculator] FALTA DETETADA: {date:dd/MM/yyyy}");
                     saldoTotal -= _contractedHours;
                 }
             }
@@ -60,6 +58,8 @@ namespace WEB_RelogioDePonto.Services
             return (saldoTotal, totalTrabalhado);
         }
 
+        // --- MÉTODOS AUXILIARES ---
+        // --- ANOMALIAS ---
         private TimeSpan CalcularSaldoPorOcorrencia(Anomalies anomalia)
         {
             TimeSpan valor = TimeSpan.FromHours((double)anomalia.Quantity);
@@ -78,10 +78,10 @@ namespace WEB_RelogioDePonto.Services
             };
         }
 
+        // --- CÁLCULO DE TEMPO TRABALHADO ---
         private TimeSpan CalcularTempoEfetivo(List<TimeClockEntry> entries)
         {
             TimeSpan total = TimeSpan.Zero;
-            // Ordena por data/hora garantidamente
             var sorted = entries.OrderBy(e => e.EntryDateTime).ToList();
 
             for (int i = 0; i < sorted.Count - 1; i++)
@@ -89,19 +89,16 @@ namespace WEB_RelogioDePonto.Services
                 var atual = sorted[i];
                 var proximo = sorted[i + 1];
 
-                // Se for um par de entrada/saída "limpo", calcula a diferença
                 if (atual.EntryType == EntryType.ClockIn && proximo.EntryType == EntryType.ClockOut)
                 {
                     total += (proximo.EntryDateTime.ToLocalTime() - atual.EntryDateTime.ToLocalTime());
-                    i++; // Pula o próximo pois já processamos o par
+                    i++; 
                 }
-                // Se encontrarmos pausas, o tempo entre elas não deve contar, 
-                // ou o próprio sistema de relógio já faz o desconto. 
-                // Com este código, focamo-nos apenas no que é tempo de trabalho real.
             }
             return total;
         }
 
+        // --- DIAS DE DESCANSO ---
         private bool IsDiaDeDescanso(DateTime date, PortugalPublicHoliday calendar) =>
             date.DayOfWeek == DayOfWeek.Saturday ||
             date.DayOfWeek == DayOfWeek.Sunday ||

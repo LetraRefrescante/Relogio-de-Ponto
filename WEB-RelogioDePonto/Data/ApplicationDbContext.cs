@@ -15,7 +15,6 @@ namespace WEB_RelogioDePonto.Data
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IHttpContextAccessor httpContextAccessor)
             : base(options)
         {
-            // Lê o contexto do utilizador diretamente aqui no construtor
             var user = httpContextAccessor?.HttpContext?.User;
             if (user?.Identity?.IsAuthenticated == true)
             {
@@ -35,7 +34,7 @@ namespace WEB_RelogioDePonto.Data
         public DbSet<TimeClockEntry> TimeClockEntries { get; set; }
         public DbSet<AttendanceReview> AttendanceReviews { get; set; }
         public DbSet<TimeOff> TimeOffs { get; set; }
-        public DbSet<Anomalies> Anomalies { get; set; }
+        public DbSet<Anomalies> Anomalies { get; set; } // Tabela de Anomalias
         public DbSet<Department> Departments { get; set; }
         public DbSet<BaseShift> BaseShifts { get; set; }
         public DbSet<EmployeeCalendar> EmployeeCalendars { get; set; }
@@ -53,6 +52,8 @@ namespace WEB_RelogioDePonto.Data
             modelBuilder.Entity<EmployeeWorkLocation>().HasQueryFilter(ew => _isAdmin || (_userOrganizationId != null && ew.OrganizationId == _userOrganizationId));
             modelBuilder.Entity<BaseShift>().HasQueryFilter(b => _isAdmin || (_userOrganizationId != null && b.OrganizationId == _userOrganizationId));
             modelBuilder.Entity<EmployeeCalendar>().HasQueryFilter(ec => _isAdmin || (_userOrganizationId != null && ec.OrganizationId == _userOrganizationId));
+            modelBuilder.Entity<TimeOff>().HasQueryFilter(t => _isAdmin || (_userOrganizationId != null && t.OrganizationId == _userOrganizationId));
+            modelBuilder.Entity<Anomalies>().HasQueryFilter(a => _isAdmin || (_userOrganizationId != null && a.OrganizationId == _userOrganizationId));
 
             // --- RELACIONAMENTOS ---
 
@@ -84,10 +85,13 @@ namespace WEB_RelogioDePonto.Data
                 entity.HasOne(b => b.Organization).WithMany().HasForeignKey(b => b.OrganizationId).OnDelete(DeleteBehavior.NoAction);
             });
 
-            modelBuilder.Entity<TimeOff>().HasQueryFilter(t => _isAdmin || (_userOrganizationId != null && t.OrganizationId == _userOrganizationId));
             modelBuilder.Entity<Anomalies>(entity =>
             {
                 entity.Property(a => a.Quantity).HasPrecision(18, 2);
+                entity.HasOne(a => a.Employee)
+                      .WithMany()
+                      .HasForeignKey(a => a.EmployeeId)
+                      .OnDelete(DeleteBehavior.NoAction);
             });
 
             modelBuilder.Entity<EmployeeCalendar>(entity => {

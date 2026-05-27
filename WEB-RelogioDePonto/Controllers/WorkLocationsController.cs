@@ -23,8 +23,8 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // MÉTODOS AUXILIARES
-
+        // --- MÉTODOS AUXILIARES ---
+        // --- OBTER ORGANIZATION ID ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -38,6 +38,7 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
+        // --- OBTER LISTA DE ORGANIZAÇÕES PARA SELECT ---
         private async Task<List<SelectListItem>> GetOrgsList(int? managerOrgId)
         {
             var query = _context.Organizations.AsNoTracking();
@@ -53,6 +54,7 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- AÇÕES ---
+        // --- LISTAR LOCAIS DE TRABALHO ---
 
         [HttpGet("ListWorkLocations")]
         public async Task<IActionResult> ListWorkLocations()
@@ -74,6 +76,8 @@ namespace WEB_RelogioDePonto.Controllers
             var locations = await query.OrderBy(w => w.Name).ToListAsync();
             return View($"{ViewPath}ListWorkLocations.cshtml", locations);
         }
+
+        // --- CRIAR LOCAL DE TRABALHO ---
 
         [HttpGet("CreateWorkLocation")]
         public async Task<IActionResult> CreateWorkLocation()
@@ -116,7 +120,6 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
-            // Validação de intervalo atualizada para 100-500
             if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
             {
                 ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 500 metros.");
@@ -147,6 +150,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}CreateWorkLocation.cshtml", model);
         }
 
+        // --- EDITAR LOCAL DE TRABALHO ---
         [HttpGet("EditWorkLocation/{id:int}")]
         public async Task<IActionResult> EditWorkLocation(int id)
         {
@@ -236,6 +240,8 @@ namespace WEB_RelogioDePonto.Controllers
             TempData["Success"] = "Local atualizado com sucesso!";
             return RedirectToAction(nameof(ListWorkLocations));
         }
+
+        // --- APAGAR LOCAL DE TRABALHO ---
 
         [HttpPost("DeleteWorkLocation/{id:int}")]
         [ValidateAntiForgeryToken]

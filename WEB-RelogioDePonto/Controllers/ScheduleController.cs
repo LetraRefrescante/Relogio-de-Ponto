@@ -27,7 +27,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // Método auxiliar reutilizável, igual ao padrão dos outros controllers
+        // --- OBTER ORGANIZATION ID --
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -39,9 +39,7 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
-        // ====================================================================
-        // GESTÃO DO QUADRO DE HORÁRIOS
-        // ====================================================================
+        // --- GERIR QUADROS DE HORÁRIOS ---
 
         [Authorize(Roles = "Admin,Manager")]
         [HttpGet("MonthlyGrid")]
@@ -62,7 +60,6 @@ namespace WEB_RelogioDePonto.Controllers
             int daysCount = DateTime.DaysInMonth(selectedYear, selectedMonth);
             for (int i = 1; i <= daysCount; i++) model.DaysInMonth.Add(new DateTime(selectedYear, selectedMonth, i));
 
-            // --- CORREÇÃO: Determinar a org do Manager explicitamente, sem depender do claim ---
             int? managerOrgId = null;
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
@@ -74,7 +71,6 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
-            // --- CORREÇÃO: .IgnoreQueryFilters() em todos os lookups + filtro manual de org ---
             var locationsQuery = _context.WorkLocations
                 .IgnoreQueryFilters()
                 .AsNoTracking();
@@ -93,7 +89,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             model.AvailableShifts = await shiftsQuery.ToListAsync();
 
-            // Excluir Admins e Managers da grelha (igual à lógica do AdminController)
             var adminUsers = await _userManager.GetUsersInRoleAsync("Admin");
             var managerUsers = await _userManager.GetUsersInRoleAsync("Manager");
             var excludedUserIds = adminUsers.Select(u => u.Id)
@@ -101,7 +96,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Distinct()
                 .ToList();
 
-            // --- CORREÇÃO: .IgnoreQueryFilters() + filtro manual de org para o Manager ---
             var employeesQuery = _context.Employees
                 .IgnoreQueryFilters()
                 .Include(e => e.Department)
@@ -115,7 +109,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (locationId.HasValue && locationId.Value > 0)
             {
-                // --- CORREÇÃO: .IgnoreQueryFilters() aqui também ---
                 var employeeIdsInLocation = await _context.EmployeeWorkLocations
                     .IgnoreQueryFilters()
                     .Where(wl => wl.WorkLocationId == locationId.Value)
@@ -137,13 +130,11 @@ namespace WEB_RelogioDePonto.Controllers
             var startOfMonth = new DateTime(selectedYear, selectedMonth, 1);
             var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
 
-            // --- CORREÇÃO PRINCIPAL: .IgnoreQueryFilters() aqui é o que fazia tudo ficar vazio ---
             var savedCalendars = await _context.EmployeeCalendars
                 .IgnoreQueryFilters()
                 .Where(c => empIds.Contains(c.EmployeeId) && c.Date >= startOfMonth && c.Date <= endOfMonth)
                 .ToListAsync();
 
-            // Construção das linhas (lógica original mantida intacta)
             var portugalCalendar = new PortugalPublicHoliday();
             var feriadosNacionaisJson = new List<string>();
 
@@ -175,6 +166,8 @@ namespace WEB_RelogioDePonto.Controllers
             return View(model);
         }
 
+        // --- SALVAR ALTERAÇÕES DE HORÁRIOS ---
+
         [Authorize(Roles = "Admin,Manager")]
         [HttpPost("SaveEvent")]
         [ValidateAntiForgeryToken]
@@ -182,14 +175,12 @@ namespace WEB_RelogioDePonto.Controllers
         {
             if (!DateTime.TryParse(dateIso, out DateTime actualDate)) return BadRequest("Data inválida.");
 
-            // --- CORREÇÃO: .IgnoreQueryFilters() para que o Save não falhe silenciosamente ---
             var emp = await _context.Employees
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(e => e.Id == employeeId);
 
             if (emp == null) return NotFound("Colaborador não encontrado.");
 
-            // --- CORREÇÃO: Verificação de permissão explícita para o Manager ---
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var managerOrgId = await GetLoggedUserOrganizationId();
@@ -197,7 +188,7 @@ namespace WEB_RelogioDePonto.Controllers
                     return Forbid();
             }
 
-            // --- CORREÇÃO: .IgnoreQueryFilters() para encontrar registo existente ---
+
             var existing = await _context.EmployeeCalendars
                 .IgnoreQueryFilters()
                 .FirstOrDefaultAsync(c => c.EmployeeId == employeeId && c.Date.Date == actualDate.Date);
@@ -226,6 +217,7 @@ namespace WEB_RelogioDePonto.Controllers
             return Json(new { success = true });
         }
 
+        // --- HORÁRIO DO COLABORADOR ---
         [HttpGet("MySchedule")]
         public async Task<IActionResult> MySchedule(int? year, int? month)
         {
@@ -242,7 +234,6 @@ namespace WEB_RelogioDePonto.Controllers
             var startOfMonth = new DateTime(selectedYear, selectedMonth, 1);
             var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);
 
-            // Registos gravados na BD para este colaborador/mês
             var savedEntries = await _context.EmployeeCalendars
                 .IgnoreQueryFilters()
                 .Include(c => c.BaseShift)
@@ -250,7 +241,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Where(c => c.EmployeeId == emp.Id && c.Date >= startOfMonth && c.Date <= endOfMonth)
                 .ToListAsync();
 
-            // Gerar todos os dias do mês, preenchendo com os dados gravados onde existirem
             var portugalCalendar = new PublicHoliday.PortugalPublicHoliday();
             var fullMonth = new List<EmployeeCalendar>();
 
@@ -264,7 +254,6 @@ namespace WEB_RelogioDePonto.Controllers
                 }
                 else
                 {
-                    // Dia sem registo explícito: deduz o tipo por omissão
                     PeriodType defaultPeriod;
                     if (portugalCalendar.IsPublicHoliday(day))
                         defaultPeriod = PeriodType.Feriado;

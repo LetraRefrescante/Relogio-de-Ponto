@@ -1,0 +1,132 @@
+﻿@model IEnumerable<WEB_RelogioDePonto.Models.Anomalies>
+
+@{
+    ViewData["Title"] = "Gestão de Anomalias";
+}
+
+<div class="container mt-4">
+    <h2>Gestão de Anomalias (Administração)</h2>
+    <hr />
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i> @TempData["Success"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+            <i class="bi bi-x-circle-fill me-2"></i> @TempData["Error"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <div class="card mb-4 bg-light">
+        <div class="card-body">
+            <form method="get" asp-action="Index" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Filtrar por Colaborador</label>
+                    <select name="employeeId" class="form-select" asp-items="@(ViewBag.Employees as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>()))">
+                        <option value="">-- Todos os Colaboradores --</option>
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Filtrar por Estado</label>
+                    <select name="status" class="form-select" asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.ApprovalStatus>()">
+                        <option value="">-- Todos os Estados --</option>
+                    </select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+                    <a asp-action="Index" class="btn btn-secondary w-100">Limpar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Colaborador</th>
+                    <th>Data Início</th>
+                    <th>Data Fim</th>
+                    <th>Qtd (Horas)</th>
+                    <th>Tipo/Motivo atual</th>
+                    <th>Descrição/Justificação</th>
+                    <th>Estado</th>
+                    <th class="text-end">Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @* 🛡️ SEGURANÇA: Verifica se o Model é nulo antes de chamar o .Any() *@
+                @if (Model == null || !Model.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Nenhuma anomalia encontrada.</td>
+                    </tr>
+                }
+                else
+                {
+                    @foreach (var item in Model)
+                    {
+                        <tr>
+                            <td><strong>@(item.Employee?.FullName ?? "N/A")</strong></td>
+
+                            <td>@item.StartDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.EndDate.ToString("dd/MM/yyyy")</td>
+                            <td>@item.Quantity.ToString("N2")h</td>
+
+                            <td>
+                                <span class="badge bg-secondary">@item.Type.ToString()</span>
+                            </td>
+                            <td>
+                                <small class="text-muted">@(string.IsNullOrEmpty(item.Description) ? "-" : item.Description)</small>
+                            </td>
+                            <td>
+                                @switch (item.Status)
+                                {
+                                    case WEB_RelogioDePonto.Models.ApprovalStatus.Pending:
+                                        <span class="badge bg-warning text-dark">Pendente</span>
+                                        break;
+                                    case WEB_RelogioDePonto.Models.ApprovalStatus.Approved:
+                                        <span class="badge bg-success">Aprovado</span>
+                                        break;
+                                    case WEB_RelogioDePonto.Models.ApprovalStatus.Rejected:
+                                        <span class="badge bg-danger">Rejeitado</span>
+                                        break;
+                                }
+                            </td>
+                            <td class="text-end">
+                                <div class="d-flex justify-content-end gap-1">
+                                    @if (item.Status != WEB_RelogioDePonto.Models.ApprovalStatus.Approved)
+                                    {
+                                        <a asp-action="Justify" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">
+                                            Justificar
+                                        </a>
+
+                                        @if (item.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Pending)
+                                        {
+                                            <form asp-action="Approve" asp-route-id="@item.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-success" title="Aprovar" onclick="return confirm('Aprovar esta anomalia?')">✓</button>
+                                            </form>
+                                            <form asp-action="Reject" asp-route-id="@item.Id" method="post" class="d-inline">
+                                                <button type="submit" class="btn btn-sm btn-danger" title="Rejeitar" onclick="return confirm('Rejeitar esta justificação?')">✕</button>
+                                            </form>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small"><i class="bi bi-check-all"></i> Processado</span>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

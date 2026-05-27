@@ -29,7 +29,13 @@ namespace WEB_RelogioDePonto.Models
         HoraExtra200,
         ExtraVariavel,
 
-        // 5. TESTES / ESPECIAIS
+        // 5. ERROS DE SISTEMA (Detetados automaticamente)
+        FaltaDePicagemSaida,
+        PausaExcessiva,
+        EntradaTardia,
+        SaidaAntecipada,
+
+        // 6. TESTES / ESPECIAIS
         Ficticia
     }
     public class Anomalies

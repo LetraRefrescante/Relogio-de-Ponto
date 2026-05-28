@@ -2,19 +2,27 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-using WEB_RelogioDePonto.Models;
 using System.Linq;
+using System.Security.Claims;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using WEB_RelogioDePonto.Models;
 
 namespace WEB_RelogioDePonto.Data
 {
     public class ApplicationDbContext : IdentityDbContext<IdentityUser>
     {
+        private readonly IHttpContextAccessor _httpContextAccessor;
         private readonly int? _userOrganizationId;
         private readonly bool _isAdmin;
 
         public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options, IHttpContextAccessor httpContextAccessor)
             : base(options)
         {
+            _httpContextAccessor = httpContextAccessor;
+
+            // --- Lógica de Multi-Tenant ---
             var user = httpContextAccessor?.HttpContext?.User;
             if (user?.Identity?.IsAuthenticated == true)
             {
@@ -27,6 +35,7 @@ namespace WEB_RelogioDePonto.Data
             }
         }
 
+        // --- Tabelas do Sistema ---
         public DbSet<Organization> Organizations { get; set; }
         public DbSet<Employee> Employees { get; set; }
         public DbSet<WorkLocation> WorkLocations { get; set; }
@@ -34,10 +43,113 @@ namespace WEB_RelogioDePonto.Data
         public DbSet<TimeClockEntry> TimeClockEntries { get; set; }
         public DbSet<AttendanceReview> AttendanceReviews { get; set; }
         public DbSet<TimeOff> TimeOffs { get; set; }
-        public DbSet<Anomalies> Anomalies { get; set; } // Tabela de Anomalias
+        public DbSet<Anomalies> Anomalies { get; set; }
         public DbSet<Department> Departments { get; set; }
         public DbSet<BaseShift> BaseShifts { get; set; }
+        // ✅ CORRIGIDO: Mudado de ponto e vírgula para propriedade automática { get; set; }
         public DbSet<EmployeeCalendar> EmployeeCalendars { get; set; }
+        public DbSet<AuditLog> AuditLogs { get; set; }
+
+        // --- Interceção Automática para Auditoria ---
+        public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            var auditEntries = OnBeforeSaveChanges();
+            var result = await base.SaveChangesAsync(cancellationToken);
+            await OnAfterSaveChanges(auditEntries);
+            return result;
+        }
+
+        private List<AuditEntryHelper> OnBeforeSaveChanges()
+        {
+            ChangeTracker.DetectChanges();
+            var auditEntries = new List<AuditEntryHelper>();
+
+            var userId = _httpContextAccessor.HttpContext?.User?.FindFirst(System.Security.Claims.ClaimTypes.Email)?.Value
+                         ?? _httpContextAccessor.HttpContext?.User?.Identity?.Name
+                         ?? "Sistema";
+
+            foreach (var entry in ChangeTracker.Entries())
+            {
+                if (entry.Entity is AuditLog ||
+                    entry.Entity.GetType().Namespace?.StartsWith("Microsoft.AspNetCore.Identity") == true ||
+                    entry.State == EntityState.Detached ||
+                    entry.State == EntityState.Unchanged)
+                    continue;
+
+                var auditEntry = new AuditEntryHelper(entry)
+                {
+                    TableName = entry.Metadata.GetTableName() ?? entry.Metadata.Name,
+                    UserId = userId
+                };
+
+                if (entry.State == EntityState.Added) auditEntry.Type = "Create";
+                if (entry.State == EntityState.Deleted) auditEntry.Type = "Delete";
+                if (entry.State == EntityState.Modified) auditEntry.Type = "Update";
+
+                foreach (var property in entry.Properties)
+                {
+                    string propertyName = property.Metadata.Name;
+
+                    if (property.Metadata.IsPrimaryKey())
+                    {
+                        continue;
+                    }
+
+                    switch (entry.State)
+                    {
+                        case EntityState.Added:
+                            auditEntry.NewValues[propertyName] = property.CurrentValue;
+                            break;
+
+                        case EntityState.Deleted:
+                            auditEntry.OldValues[propertyName] = property.OriginalValue;
+                            break;
+
+                        case EntityState.Modified:
+                            if (property.IsModified)
+                            {
+                                if (Equals(property.OriginalValue, property.CurrentValue))
+                                    continue;
+
+                                auditEntry.ChangedColumns.Add(propertyName);
+                                auditEntry.OldValues[propertyName] = property.OriginalValue;
+                                auditEntry.NewValues[propertyName] = property.CurrentValue;
+                            }
+                            break;
+                    }
+                }
+                if (auditEntry.Type == "Update" && auditEntry.ChangedColumns.Count == 0)
+                {
+                    continue;
+                }
+
+                auditEntries.Add(auditEntry);
+            }
+
+            foreach (var auditEntry in auditEntries.Where(e => !e.HasTemporaryProperties))
+            {
+                AuditLogs.Add(auditEntry.ToAuditLog());
+            }
+
+            return auditEntries.Where(e => e.HasTemporaryProperties).ToList();
+        }
+
+        private Task OnAfterSaveChanges(List<AuditEntryHelper> auditEntries)
+        {
+            if (auditEntries == null || auditEntries.Count == 0)
+                return Task.CompletedTask;
+
+            foreach (var auditEntry in auditEntries)
+            {
+                foreach (var prop in auditEntry.TemporaryProperties)
+                {
+                    auditEntry.NewValues[prop.Metadata.Name] = prop.CurrentValue;
+                }
+                AuditLogs.Add(auditEntry.ToAuditLog());
+            }
+
+            return base.SaveChangesAsync();
+        }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -56,7 +168,6 @@ namespace WEB_RelogioDePonto.Data
             modelBuilder.Entity<Anomalies>().HasQueryFilter(a => _isAdmin || (_userOrganizationId != null && a.OrganizationId == _userOrganizationId));
 
             // --- RELACIONAMENTOS ---
-
             modelBuilder.Entity<Employee>(entity => {
                 entity.HasOne(e => e.Organization).WithMany(o => o.Employees).HasForeignKey(e => e.OrganizationId).OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(e => e.Department).WithMany(d => d.Employees).HasForeignKey(e => e.DepartmentId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
@@ -100,6 +211,39 @@ namespace WEB_RelogioDePonto.Data
                 entity.HasOne(ec => ec.BaseShift).WithMany().HasForeignKey(ec => ec.BaseShiftId).OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(ec => ec.WorkLocation).WithMany().HasForeignKey(ec => ec.WorkLocationId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
             });
+        }
+    }
+
+    internal class AuditEntryHelper
+    {
+        public AuditEntryHelper(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry)
+        {
+            Entry = entry;
+            TemporaryProperties = entry.Properties.Where(p => p.IsTemporary).ToList();
+        }
+
+        public Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry Entry { get; }
+        public string UserId { get; set; } = string.Empty;
+        public string TableName { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty;
+        public Dictionary<string, object?> OldValues { get; } = new();
+        public Dictionary<string, object?> NewValues { get; } = new();
+        public List<string> ChangedColumns { get; } = new();
+        public List<Microsoft.EntityFrameworkCore.ChangeTracking.PropertyEntry> TemporaryProperties { get; }
+        public bool HasTemporaryProperties => TemporaryProperties.Any();
+
+        public AuditLog ToAuditLog()
+        {
+            return new AuditLog
+            {
+                UserId = this.UserId,
+                Type = this.Type,
+                TableName = this.TableName,
+                DateTime = System.DateTime.UtcNow,
+                OldValues = OldValues.Count == 0 ? null : JsonSerializer.Serialize(OldValues),
+                NewValues = NewValues.Count == 0 ? null : JsonSerializer.Serialize(NewValues),
+                AffectedColumns = ChangedColumns.Count == 0 ? null : JsonSerializer.Serialize(ChangedColumns)
+            };
         }
     }
 }

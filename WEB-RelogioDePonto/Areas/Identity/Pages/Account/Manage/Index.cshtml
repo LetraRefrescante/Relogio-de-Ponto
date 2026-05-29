@@ -1,0 +1,91 @@
+﻿@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Ficha de Perfil";
+    ViewData["ActivePage"] = ManageNavPages.Index;
+    Layout = "/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-2">
+    <div class="d-flex align-items-center mb-4">
+        <div class="bg-primary text-white rounded p-3 me-3 shadow-sm">
+            <i class="fas fa-user-cog fs-3"></i>
+        </div>
+        <div>
+            <h2 class="mb-0 text-dark fw-bold">Gestão de Conta</h2>
+            <p class="text-muted mb-0">Altere as suas definições, segurança e dados pessoais</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4 col-lg-3">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-body p-3">
+                    <partial name="_ManageNav" />
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8 col-lg-9">
+            <partial name="_StatusMessage" for="StatusMessage" />
+
+            <div class="card shadow-sm border-0 rounded-3 mb-4">
+                <div class="card-body p-4">
+                    <h4 class="card-title mb-4 pb-2 border-bottom fw-bold text-dark">
+                        <i class="bi bi-person-vcard text-primary me-2"></i>Informação de Perfil
+                    </h4>
+
+                    <form id="profile-form" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6 form-floating mb-2">
+                                <input asp-for="Username" class="form-control bg-light" placeholder="Username" disabled />
+                                <label asp-for="Username" class="form-label ms-2">Email de Acesso</label>
+                            </div>
+
+                            <div class="col-md-6 form-floating mb-2">
+                                <input asp-for="EmployeeNumber" class="form-control bg-light" placeholder="Nº Mecanográfico" disabled />
+                                <label asp-for="EmployeeNumber" class="form-label ms-2">Nº Mecanográfico</label>
+                            </div>
+
+                            <div class="col-md-6 form-floating mb-2">
+                                <input asp-for="OrganizationName" class="form-control bg-light" placeholder="Organização" disabled />
+                                <label asp-for="OrganizationName" class="form-label ms-2">Empresa / Organização</label>
+                            </div>
+
+                            <div class="col-md-6 form-floating mb-2">
+                                <input asp-for="DepartmentName" class="form-control bg-light" placeholder="Departamento" disabled />
+                                <label asp-for="DepartmentName" class="form-label ms-2">Departamento</label>
+                            </div>
+
+                            <div class="col-12 mt-4">
+                                <h5 class="text-primary fw-bold"><i class="bi bi-pencil-square me-2"></i>Dados Editáveis</h5>
+                            </div>
+
+                            <div class="col-md-12 form-floating mb-2">
+                                <input asp-for="Input.FullName" class="form-control" placeholder="Nome Completo" />
+                                <label asp-for="Input.FullName" class="form-label ms-2"></label>
+                                <span asp-validation-for="Input.FullName" class="text-danger"></span>
+                            </div>
+
+                            <div class="col-md-12 form-floating mb-3">
+                                <input asp-for="Input.PhoneNumber" class="form-control" placeholder="Telefone" />
+                                <label asp-for="Input.PhoneNumber" class="form-label ms-2"></label>
+                                <span asp-validation-for="Input.PhoneNumber" class="text-danger"></span>
+                            </div>
+                        </div>
+
+                        <button id="update-profile-button" type="submit" class="btn btn-primary px-4 py-2 mt-3 shadow-sm">
+                            <i class="bi bi-floppy me-2"></i>Guardar Alterações
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

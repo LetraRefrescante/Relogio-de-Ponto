@@ -2,90 +2,78 @@
 @{
     ViewData["Title"] = "Dashboard de Gestão";
 }
+
+@* Apenas uma referência ao CSS do Calendar, sem duplicados *@
 <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
 
 <div class="container-fluid py-3 py-md-4">
+    @* Cabeçalho *@
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-2">
         <h3 class="fw-bold text-dark mb-0"><i class="fas fa-chart-line me-2"></i>Dashboard de Gestão</h3>
         <span class="text-muted small bg-light px-3 py-1 rounded-pill">@DateTime.Now.ToString("dd 'de' MMMM, yyyy")</span>
     </div>
 
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-md-3">
+    @* Cards de Resumo (Ajustado para 2 por linha em mobile/tablet pequeno) *@
+    <div class="row g-2 g-md-3 mb-4">
+        <div class="col-6 col-sm-6 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-primary border-4 h-100">
-                <h6 class="text-muted">Total Colaboradores</h6>
-                <h3 class="fw-bold mb-0">@ViewBag.TotalEmployees</h3>
+                <h6 class="text-muted small">Total Colab.</h6>
+                <h4 class="fw-bold mb-0">@ViewBag.TotalEmployees</h4>
             </div>
         </div>
-        <div class="col-12 col-md-3">
+        <div class="col-6 col-sm-6 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-success border-4 h-100">
-                <h6 class="text-muted">Em Trabalho</h6>
-                <h3 class="fw-bold mb-0">@ViewBag.WorkingNow</h3>
+                <h6 class="text-muted small">Em Trabalho</h6>
+                <h4 class="fw-bold mb-0">@ViewBag.WorkingNow</h4>
             </div>
         </div>
-        <div class="col-12 col-md-3">
+        <div class="col-6 col-sm-6 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-warning border-4 h-100">
-                <h6 class="text-muted">Pendentes</h6>
-                <h3 class="fw-bold mb-0">@ViewBag.TotalPendentes</h3>
+                <h6 class="text-muted small">Pendentes</h6>
+                <h4 class="fw-bold mb-0">@ViewBag.TotalPendentes</h4>
             </div>
         </div>
-        <div class="col-12 col-md-3">
+        <div class="col-6 col-sm-6 col-md-3">
             <div class="card p-3 shadow-sm border-0 bg-white border-start border-danger border-4 h-100">
-                <h6 class="text-muted">Faltas Hoje</h6>
-                <h3 class="fw-bold mb-0">@ViewBag.TotalFaltas</h3>
+                <h6 class="text-muted small">Faltas Hoje</h6>
+                <h4 class="fw-bold mb-0">@ViewBag.TotalFaltas</h4>
             </div>
         </div>
     </div>
 
-    <div class="row g-4 mb-4 align-items-md-stretch">
-        <div class="col-12 col-lg-4 col-md-5 d-flex flex-column gap-3 gap-md-4">
+    @* Área Principal: Cards laterais e Calendário *@
+    <div class="row g-4 mb-4">
+        <div class="col-12 col-lg-4 col-md-5 d-flex flex-column gap-3">
 
-            @* 1. Card Em Trabalho *@
             <div class="card shadow-sm border-0">
                 <div class="card-header bg-white fw-bold py-3"><i class="fas fa-user-check text-success me-2"></i> Em Trabalho</div>
                 <div class="card-body p-3">
-                    @if (ViewBag.WorkingNow == 0)
-                    {
-                        <p class="text-muted small mb-0">Nenhum colaborador a trabalhar.</p>
-                    }
-                    else
-                    {
-
-                        <p class="text-muted small mb-0">@ViewBag.WorkingNow colaborador(es) no ativo.</p>
-                    }
+                    <p class="text-muted small mb-0">@(ViewBag.WorkingNow == 0 ? "Nenhum colaborador a trabalhar." : $"{ViewBag.WorkingNow} colaborador(es) no ativo.")</p>
                 </div>
             </div>
 
-            @* 2. Card Aprovações Pendentes *@
             <div class="card shadow-sm border-0">
-                <div class="card-header bg-white fw-bold py-3 text-warning">
-                    <i class="fas fa-tasks me-2"></i> Aprovações Pendentes
-                </div>
+                <div class="card-header bg-white fw-bold py-3 text-warning"><i class="fas fa-tasks me-2"></i> Aprovações</div>
                 <div class="card-body p-3 text-center">
                     <h2 class="fw-bold mb-1">@ViewBag.TotalPendentes</h2>
-                    <p class="text-muted small mb-3">Registos aguardando validação.</p>
                     <a asp-controller="Attendance" asp-action="Index" class="btn btn-sm btn-outline-warning w-100">Gerir Assiduidade</a>
                 </div>
             </div>
 
-            @* 3. Card de Faltas Hoje *@
             <div class="card shadow-sm border-0">
-                <div class="card-header bg-white fw-bold py-3">
-                    <i class="fas fa-user-times text-danger me-2"></i> Quem faltou hoje?
-                </div>
+                <div class="card-header bg-white fw-bold py-3"><i class="fas fa-user-times text-danger me-2"></i> Faltas Hoje</div>
                 <div class="card-body p-3">
                     @if (ViewBag.ListaFaltosos == null || !((List<WEB_RelogioDePonto.Models.Employee>)ViewBag.ListaFaltosos).Any())
                     {
-                        <p class="text-muted small mb-0"><i class="fas fa-check-circle text-success me-1"></i> Todos picaram ponto hoje.</p>
+                        <p class="text-muted small mb-0"><i class="fas fa-check-circle text-success me-1"></i> Todos presentes.</p>
                     }
                     else
                     {
-                        <div class="d-flex flex-column gap-2" style="max-height: 210px; overflow-y: auto;">
+                        <div class="d-flex flex-column gap-2" style="max-height: 150px; overflow-y: auto;">
                             @foreach (var emp in (List<WEB_RelogioDePonto.Models.Employee>)ViewBag.ListaFaltosos)
                             {
                                 <div class="p-2 bg-light rounded d-flex justify-content-between align-items-center border-start border-danger border-3">
                                     <span class="fw-semibold text-dark small">@emp.FullName</span>
-                                    <span class="badge bg-danger-subtle text-danger">Faltou</span>
                                 </div>
                             }
                         </div>
@@ -94,104 +82,64 @@
             </div>
         </div>
 
-        <div class="col-12 col-lg-8 col-md-7 d-flex flex-column">
-            <div class="card shadow-sm border-0 w-100 h-100">
-                <div class="card-header bg-white fw-bold py-3"><i class="fas fa-calendar-alt text-primary me-2"></i> Calendário da Equipa</div>
-                <div class="card-body p-2 p-md-3 d-flex flex-column overflow-auto">
-                    <div id="calendar" class="flex-grow-1" style="min-width: 300px;"></div>
+        <div class="col-12 col-lg-8 col-md-7">
+            <div class="card shadow-sm border-0 h-100">
+                <div class="card-header bg-white fw-bold py-3"><i class="fas fa-calendar-alt text-primary me-2"></i> Calendário</div>
+                <div class="card-body p-2 p-md-3">
+                    <div id="calendar" style="min-height: 400px;"></div>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <div class="col-12">
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white fw-bold py-3">
-                    <i class="fas fa-history text-secondary me-2"></i> Últimas 10 Picagens de Ponto
-                </div>
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle mb-0 text-nowrap">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-3">Colaborador</th>
-                                    <th>Data / Hora</th>
-                                    <th>Tipo</th>
-                                    <th class="pe-3">Local de Trabalho</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @if (Model != null && Model.Any())
-                                {
-                                    foreach (var item in Model)
-                                    {
-                                        <tr>
-                                            <td class="ps-3 fw-semibold text-dark">@(item.Employee?.FullName ?? "N/A")</td>
-                                            <td>@item.EntryDateTime.ToString("dd/MM/yyyy HH:mm")</td>
-                                            <td>
-                                                @if (item.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockIn)
-                                                {
-                                                    <span class="badge bg-success-subtle text-success px-2 py-1"><i class="fas fa-sign-in-alt me-1"></i>Entrada</span>
-                                                }
-                                                else
-                                                {
-                                                    <span class="badge bg-danger-subtle text-danger px-2 py-1"><i class="fas fa-sign-out-alt me-1"></i>Saída</span>
-                                                }
-                                            </td>
-                                            <td class="pe-3 text-muted">@(item.WorkLocation?.Name ?? "Não especificado")</td>
-                                        </tr>
-                                    }
-                                }
-                                else
-                                {
-                                    <tr>
-                                        <td colspan="4" class="text-center text-muted py-4">Nenhuma picagem recente registada.</td>
-                                    </tr>
-                                }
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
+    @* Tabela de Picagens *@
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-white fw-bold py-3"><i class="fas fa-history text-secondary me-2"></i> Últimas Picagens</div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-nowrap">
+                <thead class="table-light">
+                    <tr>
+                        <th class="ps-3">Colaborador</th>
+                        <th>Data / Hora</th>
+                        <th>Tipo</th>
+                        <th class="d-none d-md-table-cell">Local</th> @* Escondido em mobile *@
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model != null && Model.Any())
+                    {
+                        @foreach (var item in Model)
+                        {
+                            <tr>
+                                <td class="ps-3 fw-semibold text-dark">@(item.Employee?.FullName ?? "N/A")</td>
+                                <td>@item.EntryDateTime.ToString("dd/MM/yyyy HH:mm")</td>
+                                <td>
+                                    <span class="badge @(item.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockIn ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger")">
+                                        @(item.EntryType == WEB_RelogioDePonto.Models.EntryType.ClockIn ? "Entrada" : "Saída")
+                                    </span>
+                                </td>
+                                <td class="text-muted d-none d-md-table-cell">@(item.WorkLocation?.Name ?? "N/A")</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
         </div>
     </div>
 </div>
 
 @section Scripts {
-    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet" />
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pt.js"></script>
 
     <style>
-        /* Estilização de Alto Contraste */
         .fc-event {
-        background-color: #d9534f !important; /* Vermelho forte e sólido */
-        color: #ffffff !important; /* Texto branco para contraste máximo */
+        background-color: #d9534f !important;
+        color: #ffffff !important;
         border: none !important;
-        padding: 3px 6px !important;
-        border-radius: 4px !important;
-        font-weight: 600 !important;
-        cursor: pointer;
-        }
-
-        /* Melhoria na leitura do texto */
-        .fc-event-title {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        display: block;
-        font-size: 0.8rem; /* Ligeiramente maior para ler melhor */
-        }
-
-        /* Ajustes das células da grelha para ficarem mais nítidas */
-        .fc-daygrid-day-number {
-        font-weight: bold;
-        color: #333;
-        }
-
-        .fc-col-header-cell-cushion {
-        color: #555;
+        padding: 3px;
+        border-radius: 4px;
+        font-size: 0.8rem;
         }
     </style>
 
@@ -202,37 +150,18 @@
         initialView: 'dayGridMonth',
         locale: 'pt',
         dayMaxEvents: 2,
-        fixedWeekCount: false,
-        height: 520,
-
-        headerToolbar: {
-        left: 'prev,next',
-        center: 'title',
-        right: 'today'
-        },
-
+        height: '100%',
+        headerToolbar: { left: 'prev,next', center: 'title', right: 'today' },
         events: function(fetchInfo, successCallback, failureCallback) {
         var year = fetchInfo.start.getFullYear();
         fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/PT`)
         .then(response => response.json())
         .then(data => {
-        var nationalHolidays = data.filter(h => h.global === true);
-        var events = nationalHolidays.map(h => ({
-        title: h.localName,
-        start: h.date,
-        allDay: true
-        }));
-        successCallback(events);
+        successCallback(data.filter(h => h.global === true).map(h => ({ title: h.localName, start: h.date, allDay: true })));
         })
         .catch(error => failureCallback(error));
-        },
-
-        // O Tooltip continua a ser a melhor forma de ler nomes longos sem quebrar o layout
-        eventDidMount: function(info) {
-        info.el.setAttribute('title', info.event.title);
         }
         });
-
         calendar.render();
         });
     </script>

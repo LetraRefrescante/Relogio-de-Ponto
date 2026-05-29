@@ -1,0 +1,65 @@
+@inject SignInManager<IdentityUser> SignInManager
+@using WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
+
+<style>
+    .manage-link {
+        transition: all 0.2s ease-in-out;
+        border-radius: 0.5rem;
+        color: #495057;
+        font-weight: 500;
+    }
+
+        .manage-link:hover {
+            background-color: #f0f4f8;
+            color: #0d6efd;
+            transform: translateX(4px);
+        }
+
+        /* Integração direta com o motor do Identity (.active) */
+        .manage-link.active {
+            background-color: #0d6efd !important;
+            color: white !important;
+            box-shadow: 0 4px 12px rgba(13, 110, 253, 0.15);
+        }
+
+            .manage-link.active .manage-icon {
+                color: white !important;
+            }
+
+    .manage-icon {
+        transition: all 0.2s ease-in-out;
+        color: #6c757d;
+    }
+
+    .manage-link:hover .manage-icon {
+        color: #0d6efd;
+    }
+</style>
+
+<ul class="nav nav-pills flex-column gap-1.5 p-0 m-0">
+    <li class="nav-item">
+        <a class="nav-link manage-link d-flex align-items-center px-3 py-2.5 @ManageNavPages.IndexNavClass(ViewContext)" id="profile" asp-page="./Index">
+            <i class="bi bi-person-circle fa-fw manage-icon me-3"></i> Ficha de Perfil
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link manage-link d-flex align-items-center px-3 py-2.5 @ManageNavPages.EmailNavClass(ViewContext)" id="email" asp-page="./Email">
+            <i class="bi bi-envelope-at fa-fw manage-icon me-3"></i> Alterar Email
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link manage-link d-flex align-items-center px-3 py-2.5 @ManageNavPages.ChangePasswordNavClass(ViewContext)" id="change-password" asp-page="./ChangePassword">
+            <i class="bi bi-shield-lock fa-fw manage-icon me-3"></i> Alterar Password
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link manage-link d-flex align-items-center px-3 py-2.5 @ManageNavPages.TwoFactorAuthenticationNavClass(ViewContext)" id="two-factor" asp-page="./TwoFactorAuthentication">
+            <i class="bi bi-shield-check fa-fw manage-icon me-3"></i> Segurança (2FA)
+        </a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link manage-link d-flex align-items-center px-3 py-2.5 @ManageNavPages.PersonalDataNavClass(ViewContext)" id="personal-data" asp-page="./PersonalData">
+            <i class="bi bi-database fa-fw manage-icon me-3"></i> Dados Pessoais
+        </a>
+    </li>
+</ul>

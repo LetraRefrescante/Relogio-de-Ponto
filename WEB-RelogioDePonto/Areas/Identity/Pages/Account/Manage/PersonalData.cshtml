@@ -1,0 +1,64 @@
+﻿@page
+@model PersonalDataModel
+@{
+    ViewData["Title"] = "Dados Pessoais";
+    ViewData["ActivePage"] = ManageNavPages.PersonalData;
+    Layout = "/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-fluid py-2">
+    <div class="d-flex align-items-center mb-4">
+        <div class="bg-primary text-white rounded p-3 me-3 shadow-sm">
+            <i class="fas fa-user-cog fs-3"></i>
+        </div>
+        <div>
+            <h2 class="mb-0 text-dark fw-bold">Gestão de Conta</h2>
+            <p class="text-muted mb-0">Altere as suas definições, segurança e dados pessoais</p>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4 col-lg-3">
+            <div class="card shadow-sm border-0 rounded-3">
+                <div class="card-body p-3">
+                    <partial name="_ManageNav" />
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-8 col-lg-9">
+            <div class="card shadow-sm border-0 rounded-3 border-top border-warning border-4">
+                <div class="card-body p-4">
+                    <h4 class="card-title mb-3 fw-bold text-dark">
+                        <i class="bi bi-folder2-open text-warning me-2"></i>Privacidade e Dados
+                    </h4>
+
+                    <p class="text-muted mb-4">A sua conta de colaborador contém dados pessoais que nos forneceu para fins contratuais e de registo de assiduidade. Esta página permite descarregar ou solicitar a eliminação desses registos.</p>
+
+                    <div class="alert alert-danger d-flex align-items-center shadow-sm border-0" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill fs-3 me-3"></i>
+                        <div>
+                            <strong>Aviso de Segurança:</strong> Eliminar estes dados removerá permanentemente a sua conta de acesso ao Relógio de Ponto. Esta ação é irreversível e as suas marcações históricas deixarão de estar associadas ao seu utilizador.
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-3 align-items-center mt-4">
+                        <form id="download-data" asp-page="DownloadPersonalData" method="post">
+                            <button class="btn btn-outline-primary px-4 py-2" type="submit">
+                                <i class="bi bi-cloud-download me-2"></i>Descarregar Dados
+                            </button>
+                        </form>
+
+                        <a id="delete" asp-page="DeletePersonalData" class="btn btn-danger px-4 py-2 shadow-sm">
+                            <i class="bi bi-trash3 me-2"></i>Eliminar Conta
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

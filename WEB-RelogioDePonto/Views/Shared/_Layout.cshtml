@@ -20,10 +20,12 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
-    <link rel="stylesheet" href="~/WEB_RelogioDePonto.styles.css" asp-append-version="true" />
 
     <style>
+            body {
+                overflow-x: hidden;
+            }
+
             .sidebar-link {
                 transition: all 0.2s ease-in-out;
                 border-radius: 0.5rem;
@@ -37,22 +39,13 @@
                     transform: translateX(4px);
                 }
 
-                    .sidebar-link:hover .sidebar-icon {
-                        color: #0d6efd !important;
-                        transform: scale(1.1);
-                    }
-
                 .sidebar-link.active-menu {
                     background-color: #0d6efd;
                     color: white !important;
                 }
 
-                    .sidebar-link.active-menu .sidebar-icon {
-                        color: white !important;
-                    }
-
             .sidebar-icon {
-                transition: all 0.2s ease-in-out;
+                transition: all 0.2s;
                 color: #6c757d;
             }
 
@@ -60,7 +53,6 @@
                 font-size: 0.7rem;
                 font-weight: 700;
                 color: #adb5bd;
-                letter-spacing: 1.2px;
                 text-transform: uppercase;
                 margin-top: 1.5rem;
                 margin-bottom: 0.5rem;
@@ -68,214 +60,89 @@
             }
 
             .top-header {
-                background-color: rgba(255, 255, 255, 0.95) !important;
+                background-color: rgba(255,255,255,0.95);
                 backdrop-filter: blur(10px);
-                border-bottom: 1px solid rgba(0,0,0,0.05) !important;
+                border-bottom: 1px solid rgba(0,0,0,0.05);
             }
 
             .app-sidebar {
-                box-shadow: 4px 0 10px rgba(0,0,0,0.02) !important;
-                border-right: 1px solid rgba(0,0,0,0.05) !important;
+                box-shadow: 4px 0 10px rgba(0,0,0,0.03);
+                border-right: 1px solid rgba(0,0,0,0.05);
             }
 
-            #alert-container {
-                position: fixed;
-                top: 80px;
-                right: 20px;
-                z-index: 9999;
-                min-width: 300px;
+            @@media (min-width: 992px) {
+                .offcanvas-lg {
+                    position: static !important;
+                    transform: none !important;
+                    visibility: visible !important;
+                }
+            }
+
+            @@media (max-width: 991.98px) {
+                .desktop-sidebar {
+                    display: none;
+                }
+            }
+
+            @@media (min-width: 992px) {
+                .mobile-menu-btn {
+                    display: none;
+                }
             }
     </style>
 </head>
 
-<body class="@(isSignedIn ? "d-flex vh-100 bg-light overflow-hidden" : "bg-light")">
+<body class="bg-light">
 
     @if (isSignedIn)
     {
-        <aside class="d-flex flex-column flex-shrink-0 p-3 bg-white app-sidebar" style="width: 280px; z-index: 1040;">
-            <a asp-controller="@(isEmployee && !isAdmin ? "SelfService" : "Admin")" asp-action="Index" class="d-flex align-items-center mb-4 mt-2 px-2 text-decoration-none text-dark">
-                <div class="bg-primary text-white rounded p-2 me-3 d-flex align-items-center justify-content-center shadow-sm">
-                    <i class="fas fa-user-clock fs-5"></i>
+        <div class="d-flex">
+            <aside class="offcanvas-lg app-sidebar bg-white desktop-sidebar" style="width: 280px; min-height: 100vh;">
+                <div class="p-3">
+                    <div class="d-flex align-items-center mb-4 mt-2 px-2">
+                        <div class="bg-primary text-white rounded p-2 me-3 shadow-sm"><i class="fas fa-user-clock"></i></div>
+                        <span class="fs-5 fw-bold">Relógio de Ponto</span>
+                    </div>
+
+                    <ul class="nav nav-pills flex-column gap-1">
+                        @await Html.PartialAsync("_SidebarLinks")
+                    </ul>
                 </div>
-                <span class="fs-5 fw-bold text-dark">Relógio de Ponto</span>
-            </a>
+            </aside>
 
-            <ul class="nav nav-pills flex-column mb-auto gap-1">
-                @if (isEmployee)
-                {
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="Index">
-                            <i class="fas fa-clock fa-fw sidebar-icon me-3"></i> Registar Ponto
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="MyTimeClock">
-                            <i class="fas fa-history fa-fw sidebar-icon me-3"></i> Histórico
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="TimeOffRequests">
-                            <i class="fas fa-umbrella-beach fa-fw sidebar-icon me-3"></i> Pedir Férias
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Schedule" asp-action="MySchedule">
-                            <i class="fas fa-calendar-alt fa-fw sidebar-icon me-3"></i> Horário
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Reports" asp-action="MyReports">
-                            <i class="fas fa-file-signature fa-fw sidebar-icon me-3"></i> Relatórios
-                        </a>
-                    </li>
-                }
-
-                @if (canAccessAdminPanel)
-                {
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Admin" asp-action="Index">
-                            <i class="fas fa-chart-line fa-fw sidebar-icon me-3"></i> Dashboard
-                        </a>
-                    </li>
-                    <li class="nav-item"><span class="sidebar-heading d-block">Gerência Operacional</span></li>
-
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Attendance" asp-action="Index">
-                            <i class="fas fa-check-double fa-fw sidebar-icon me-3"></i> Gestão
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Anomalies" asp-action="Index">
-                            <i class="fas fa-exclamation-triangle fa-fw sidebar-icon me-3"></i> Anomalias
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="TimeOff" asp-action="Index">
-                            <i class="fas fa-plane-departure fa-fw sidebar-icon me-3"></i> Pedidos de Férias
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="TimeBank" asp-action="Index">
-                            <i class="fas fa-wallet fa-fw sidebar-icon me-3"></i> Bolsa de Horas
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Reports" asp-action="Index">
-                            <i class="fas fa-file-invoice fa-fw sidebar-icon me-3"></i> Relatórios
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Schedule" asp-action="MonthlyGrid">
-                            <i class="fas fa-calendar-week fa-fw sidebar-icon me-3"></i> Horários
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Employee" asp-action="ListEmployees">
-                            <i class="fas fa-users-cog fa-fw sidebar-icon me-3"></i> Colaboradores
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Department" asp-action="ListDepartments">
-                            <i class="fas fa-layer-group fa-fw sidebar-icon me-3"></i> Departamentos
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="WorkLocations" asp-action="ListWorkLocations">
-                            <i class="fas fa-map-marker-alt fa-fw sidebar-icon me-3"></i> Locais de Trabalho
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="EmployeeWorkLocations" asp-action="ListEmployeeWorkLocations">
-                            <i class="fas fa-link fa-fw sidebar-icon me-3"></i> Atribuições
-                        </a>
-                    </li>
-                }
-
-                @if (isAdmin)
-                {
-                    <li class="nav-item"><span class="sidebar-heading d-block">Administração</span></li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Organizations" asp-action="Index">
-                            <i class="fas fa-building fa-fw sidebar-icon me-3"></i> Organizações
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="AuditLogs" asp-action="Index">
-                            <i class="fas fa-user-shield fa-fw sidebar-icon me-3"></i> Logs de Auditoria
-                        </a>
-                    </li>
-                }
-            </ul>
-
-            <hr class="text-black-50">
-            <div class="small text-muted text-center pb-2">
-                <a asp-controller="Home" asp-action="Privacy" class="text-decoration-none text-muted sidebar-link px-2 py-1 d-inline-block">
-                    <i class="fas fa-shield-alt me-1"></i> Privacidade
-                </a>
-                <div class="mt-1" style="font-size: 0.8rem;">&copy; @DateTime.Now.Year - Cloud Ponto</div>
+            <div class="flex-grow-1">
+                <header class="top-header py-2 px-3 sticky-top d-flex justify-content-between align-items-center">
+                    <button class="btn btn-light mobile-menu-btn border shadow-sm" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar"><i class="fas fa-bars"></i></button>
+                    <partial name="_LoginPartial" />
+                </header>
+                <main class="container-fluid p-3 p-md-4">@RenderBody()</main>
             </div>
-        </aside>
+        </div>
 
-        <div class="d-flex flex-column flex-grow-1 overflow-auto bg-light">
-            <header class="top-header py-2 px-4 sticky-top d-flex justify-content-end align-items-center" style="min-height: 64px;">
-                <partial name="_LoginPartial" />
-            </header>
-            <main role="main" class="container-fluid flex-grow-1 p-4 pb-5">
-                <div id="alert-container">
-                    @if (TempData["Success"] != null)
-                    {
-                        <div class="alert alert-success alert-dismissible fade show shadow-sm border-0 border-start border-5 border-success rounded-3" role="alert"><i class="fas fa-check-circle me-2"></i>@TempData["Success"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-                    }
-                    @if (TempData["Error"] != null)
-                    {
-                        <div class="alert alert-danger alert-dismissible fade show shadow-sm border-0 border-start border-5 border-danger rounded-3" role="alert"><i class="fas fa-exclamation-triangle me-2"></i>@TempData["Error"]<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
-                    }
-                </div>
-                @RenderBody()
-            </main>
+        <div class="offcanvas offcanvas-start" id="mobileSidebar">
+            <div class="offcanvas-header border-bottom">
+                <h5 class="fw-bold"><i class="fas fa-user-clock text-primary me-2"></i> Relógio de Ponto</h5>
+                <button class="btn-close" data-bs-dismiss="offcanvas"></button>
+            </div>
+            <div class="offcanvas-body">
+                <ul class="nav nav-pills flex-column gap-1">
+                    @await Html.PartialAsync("_SidebarLinks")
+                </ul>
+            </div>
         </div>
     }
     else
     {
-        <main role="main" class="container min-vh-100 d-flex align-items-center justify-content-center">
-            <div class="w-100" style="max-width: 450px;">@RenderBody()</div>
-        </main>
+        <main class="container min-vh-100 d-flex align-items-center justify-content-center">@RenderBody()</main>
     }
 
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
-
     <script>
-        $(document).ready(function () {
-        // Fecha alertas automaticamente após 5 segundos
-        setTimeout(function () {
-        $('.alert').alert('close');
-        }, 5000);
-
-        var isEmployee = @isEmployee.ToString().ToLower();
-        var currentUrl = window.location.pathname.toLowerCase().replace(/\/$/, "");
-
-        if (isEmployee && (currentUrl === "" || currentUrl === "/" || currentUrl === "/home")) {
-        currentUrl = "/selfservice";
-        }
-
-        $('.sidebar-link').each(function () {
-        var href = $(this).attr('href');
-        if (href) {
-        var lowerHref = href.toLowerCase().replace(/\/$/, "");
-
-        if (currentUrl === lowerHref ||
-        currentUrl === lowerHref + '/index' ||
-        lowerHref === currentUrl + '/index' ||
-        currentUrl.startsWith(lowerHref.split('/')[1] + '/')) {
-
-        $(this).addClass('active-menu');
-        return false;
-        }
-        }
+        document.querySelectorAll('.sidebar-link').forEach(el => {
+        el.addEventListener('click', () => {
+        const sidebar = document.getElementById('mobileSidebar');
+        const instance = bootstrap.Offcanvas.getInstance(sidebar);
+        if (instance) instance.hide();
         });
         });
     </script>

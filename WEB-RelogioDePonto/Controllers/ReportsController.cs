@@ -50,13 +50,10 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- INDEX (ADMIN / MANAGER) ---
-
         [Authorize(Roles = "Admin,Manager")]
         [HttpGet("")]
         [HttpGet("Index")]
-        public async Task<IActionResult> Index(
-            ReportFilterViewModel model,
-            string? reportType)
+        public async Task<IActionResult> Index(ReportFilterViewModel model, string? reportType)
         {
             bool isAdmin = User.IsInRole("Admin");
 
@@ -66,22 +63,55 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (!isAdmin && managerOrgId == null)
             {
-                ViewBag.Warning =
-                    "A sua conta de gestor não está associada a nenhuma organização.";
-
+                ViewBag.Warning = "A sua conta de gestor não está associada a nenhuma organização.";
                 return View("~/Views/Reports/Index.cshtml", model);
             }
 
+            // Normalização das Datas Padrão (Evita problemas com horas e minutos do DateTime.Now)
             if (model.StartDate == DateTime.MinValue)
-                model.StartDate =
-                    new DateTime(DateTime.Now.Year, DateTime.Now.Month, 1);
+                model.StartDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
 
             if (model.EndDate == DateTime.MinValue)
-                model.EndDate = DateTime.Now;
+                model.EndDate = DateTime.Today;
 
             if (!isAdmin)
                 model.SelectedOrganizationId = managerOrgId;
 
+            int? activeOrgId = isAdmin ? model.SelectedOrganizationId : managerOrgId;
+
+            // --- CASCATA INTELIGENTE: Limpeza de Filtros Fantasma ---
+            if (activeOrgId.HasValue)
+            {
+                // Se o departamento selecionado não pertence à organização ativa, faz Reset
+                if (model.SelectedDepartmentId.HasValue)
+                {
+                    var deptValido = await _context.Employees
+                        .IgnoreQueryFilters()
+                        .AnyAsync(e => e.OrganizationId == activeOrgId.Value && e.DepartmentId == model.SelectedDepartmentId.Value);
+
+                    if (!deptValido) model.SelectedDepartmentId = null;
+                }
+
+                // Se o colaborador selecionado não pertence à organização ativa, faz Reset
+                if (model.SelectedEmployeeId.HasValue)
+                {
+                    var empValido = await _context.Employees
+                        .AnyAsync(e => e.OrganizationId == activeOrgId.Value && e.Id == model.SelectedEmployeeId.Value);
+
+                    if (!empValido) model.SelectedEmployeeId = null;
+                }
+            }
+
+            // Se o departamento mudou, garante que o colaborador ainda pertence a esse departamento
+            if (model.SelectedDepartmentId.HasValue && model.SelectedEmployeeId.HasValue)
+            {
+                var empNoDepto = await _context.Employees
+                    .AnyAsync(e => e.Id == model.SelectedEmployeeId.Value && e.DepartmentId == model.SelectedDepartmentId.Value);
+
+                if (!empNoDepto) model.SelectedEmployeeId = null;
+            }
+
+            // --- PROCESSAR DADOS DO RELATÓRIO ---
             if (!string.IsNullOrWhiteSpace(reportType))
             {
                 model = await ProcessarDadosRelatorio(
@@ -93,6 +123,7 @@ namespace WEB_RelogioDePonto.Controllers
                 ViewBag.ActiveReport = reportType;
             }
 
+            // --- POPULAR OS DROPDOWNS ---
             await PopulateDropdowns(model, isAdmin, managerOrgId);
 
             return View("~/Views/Reports/Index.cshtml", model);
@@ -235,391 +266,186 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- PROCESSAMENTO CENTRAL ---
-
         private async Task<ReportFilterViewModel> ProcessarDadosRelatorio(
-            ReportFilterViewModel model,
-            string reportType,
-            bool isAdmin,
-            int? managerOrgId)
+    ReportFilterViewModel model,
+    string reportType,
+    bool isAdmin,
+    int? managerOrgId)
         {
+            // 1. FILTRAGEM BASE DE COLABORADORES
             var empQuery = _context.Employees
                 .Include(e => e.Department)
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(e => e.UserId != null);
 
-            if (!isAdmin)
-            {
-                empQuery = empQuery
-                    .Where(e => e.OrganizationId == managerOrgId!.Value);
-            }
-            else if (model.SelectedOrganizationId.HasValue)
-            {
-                empQuery = empQuery
-                    .Where(e =>
-                        e.OrganizationId ==
-                        model.SelectedOrganizationId.Value);
-            }
+            if (!isAdmin) empQuery = empQuery.Where(e => e.OrganizationId == managerOrgId!.Value);
+            else if (model.SelectedOrganizationId.HasValue) empQuery = empQuery.Where(e => e.OrganizationId == model.SelectedOrganizationId.Value);
 
-            if (model.SelectedDepartmentId.HasValue)
-            {
-                empQuery = empQuery
-                    .Where(e =>
-                        e.DepartmentId ==
-                        model.SelectedDepartmentId.Value);
-            }
+            if (model.SelectedDepartmentId.HasValue) empQuery = empQuery.Where(e => e.DepartmentId == model.SelectedDepartmentId.Value);
+            if (model.SelectedEmployeeId.HasValue) empQuery = empQuery.Where(e => e.Id == model.SelectedEmployeeId.Value);
 
-            if (model.SelectedEmployeeId.HasValue)
+            if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
             {
-                empQuery = empQuery
-                    .Where(e =>
-                        e.Id ==
-                        model.SelectedEmployeeId.Value);
-            }
-
-            if (model.SelectedWorkLocationId.HasValue &&
-                model.SelectedWorkLocationId.Value > 0)
-            {
-                var employeeIdsInLocation =
-                    await _context.EmployeeWorkLocations
-                        .IgnoreQueryFilters()
-                        .Where(x =>
-                            x.WorkLocationId ==
-                            model.SelectedWorkLocationId.Value)
-                        .Select(x => x.EmployeeId)
-                        .ToListAsync();
-
-                empQuery = empQuery
-                    .Where(e => employeeIdsInLocation.Contains(e.Id));
+                var employeeIdsInLocation = await _context.EmployeeWorkLocations
+                    .IgnoreQueryFilters()
+                    .Where(x => x.WorkLocationId == model.SelectedWorkLocationId.Value)
+                    .Select(x => x.EmployeeId)
+                    .ToListAsync();
+                empQuery = empQuery.Where(e => employeeIdsInLocation.Contains(e.Id));
             }
 
             var employees = await empQuery.ToListAsync();
-
             var employeeIds = employees.Select(e => e.Id).ToList();
 
-            var allEntries = await _context.TimeClockEntries
+            // 2. BUSCA DE DADOS (Listas completas)
+            var todosCalendarios = await _context.EmployeeCalendars
+                .AsNoTracking()
+                .Where(c => c.Date >= model.StartDate && c.Date <= model.EndDate && employeeIds.Contains(c.EmployeeId))
+                .ToListAsync();
+
+            var entriesQuery = _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(t =>
-                    employeeIds.Contains(t.EmployeeId) &&
-                    t.EntryDateTime >= model.StartDate &&
-                    t.EntryDateTime < model.EndDate.AddDays(1))
-                .ToListAsync();
+                .Where(t => employeeIds.Contains(t.EmployeeId) &&
+                            t.EntryDateTime >= model.StartDate.Date &&
+                            t.EntryDateTime < model.EndDate.Date.AddDays(1));
+
+            if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
+                entriesQuery = entriesQuery.Where(t => t.WorkLocationId == model.SelectedWorkLocationId.Value);
+
+            var allEntries = await entriesQuery.ToListAsync();
 
             var allAnomalies = await _context.Anomalies
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(a =>
-                    a.StartDate.Date <= model.EndDate.Date &&
-                    a.EndDate.Date >= model.StartDate.Date &&
-                    employeeIds.Contains(a.EmployeeId ?? 0))
+                .Where(a => a.StartDate.Date <= model.EndDate.Date &&
+                            a.EndDate.Date >= model.StartDate.Date &&
+                            employeeIds.Contains(a.EmployeeId ?? 0))
                 .ToListAsync();
 
-            var locations = await _context.WorkLocations
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .ToListAsync();
-
+            var locations = await _context.WorkLocations.IgnoreQueryFilters().AsNoTracking().ToListAsync();
             var portugalCalendar = new PortugalPublicHoliday();
 
-            model.DailyReportData = new();
-            model.MonthlyReportData = new();
-            model.BreakReportData = new();
-            model.IrregularityReportData = new();
+            // 3. OTIMIZAÇÃO: Criação de Lookups (Performance O(1))
+            var entriesByEmpDate = allEntries.ToLookup(e => new { e.EmployeeId, Date = e.EntryDateTime.ToLocalTime().Date });
+            var entriesByEmp = allEntries.ToLookup(e => e.EmployeeId);
+            var anomaliesByEmp = allAnomalies.ToLookup(a => a.EmployeeId);
+            var calendarsByEmpDate = todosCalendarios.ToLookup(c => new { c.EmployeeId, c.Date.Date });
+            var calendarsByEmp = todosCalendarios.ToLookup(c => c.EmployeeId);
 
-            // --- DATA PARA RELATÓRIOS DIÁRIOS, HORAS E POR LOCAL DE TRABALHO ---
+            // Inicialização do Modelo
+            model.DailyReportData = new List<DailyReportRow>();
+            model.MonthlyReportData = new List<MonthlyReportSummary>();
+            model.BreakReportData = new List<BreakReportRow>();
+            model.IrregularityReportData = new List<IrregularityReportRow>();
 
-            if (reportType == "daily" ||
-                reportType == "hours" ||
-                reportType == "worklocation")
+            // =========================================================================
+            // LOOPS DE PROCESSAMENTO
+            // =========================================================================
+
+            // --- DIÁRIOS / HORAS / LOCAL ---
+            if (reportType == "daily" || reportType == "hours" || reportType == "worklocation")
             {
-                foreach (var date in GetDateRange(
-                    model.StartDate,
-                    model.EndDate))
+                foreach (var date in GetDateRange(model.StartDate, model.EndDate))
                 {
                     foreach (var emp in employees)
                     {
-                        var entriesDay = allEntries
-                            .Where(p =>
-                                p.EmployeeId == emp.Id &&
-                                p.EntryDateTime
-                                    .ToLocalTime()
-                                    .Date == date.Date)
-                            .OrderBy(p => p.EntryDateTime)
-                            .ToList();
+                        var entriesDay = entriesByEmpDate[new { EmployeeId = emp.Id, Date = date.Date }].OrderBy(p => p.EntryDateTime).ToList();
+                        var anomalyDay = anomaliesByEmp[emp.Id].FirstOrDefault(a => date.Date >= a.StartDate.Date && date.Date <= a.EndDate.Date);
+                        var calendariosDoDia = calendarsByEmpDate[new { EmployeeId = emp.Id, Date = date.Date }].ToList();
 
-                        var anomalyDay = allAnomalies
-                            .FirstOrDefault(a =>
-                                a.EmployeeId == emp.Id &&
-                                date.Date >= a.StartDate.Date &&
-                                date.Date <= a.EndDate.Date);
+                        var (saldo, trabalhado) = _calculator.CalcularEmMemoria(entriesDay, anomalyDay != null ? new List<Anomalies> { anomalyDay } : new List<Anomalies>(), calendariosDoDia, date, date);
 
-                        var anomalyList = anomalyDay != null
-                            ? new List<Anomalies> { anomalyDay }
-                            : new List<Anomalies>();
+                        var locationId = entriesDay.FirstOrDefault()?.WorkLocationId;
+                        var locationName = locations.FirstOrDefault(l => l.Id == locationId)?.Name ?? "Geral";
 
-                        var (saldo, trabalhado) =
-                            _calculator.CalcularEmMemoria(
-                                entriesDay,
-                                anomalyList,
-                                date,
-                                date);
-
-                        var firstIn = entriesDay
-                            .FirstOrDefault(p =>
-                                p.EntryType == EntryType.ClockIn);
-
-                        var lastOut = entriesDay
-                            .LastOrDefault(p =>
-                                p.EntryType == EntryType.ClockOut);
-
-                        var locationId =
-                            entriesDay.FirstOrDefault()?.WorkLocationId;
-
-                        var locationName =
-                            locations.FirstOrDefault(l => l.Id == locationId)
-                                ?.Name ?? "Geral";
-
-                        string ocorrencia =
-                            anomalyDay != null
-                                ? anomalyDay.Type.ToString()
-                                : (date.DayOfWeek == DayOfWeek.Saturday ||
-                                   date.DayOfWeek == DayOfWeek.Sunday)
-                                    ? "Fim de Semana"
-                                    : portugalCalendar.IsPublicHoliday(date)
-                                        ? "Feriado"
-                                        : !entriesDay.Any()
-                                            ? "Falta Injustificada"
-                                            : "Normal";
-
-                        if (reportType == "hours" &&
-                            !entriesDay.Any() &&
-                            anomalyDay == null)
-                        {
-                            continue;
-                        }
+                        if (reportType == "hours" && !entriesDay.Any() && anomalyDay == null) continue;
 
                         model.DailyReportData.Add(new DailyReportRow
                         {
                             Data = date,
-                            EmployeeNumber =
-                                emp.EmployeeNumber ?? "N/A",
-
+                            EmployeeNumber = emp.EmployeeNumber ?? "N/A",
                             EmployeeName = emp.FullName,
-
-                            DepartmentName =
-                                emp.Department?.Name ?? "Sem Departamento",
-
+                            DepartmentName = emp.Department?.Name ?? "Sem Departamento",
                             WorkLocationName = locationName,
-
-                            PrimeiraEntrada =
-                                firstIn != null
-                                    ? firstIn.EntryDateTime
-                                        .ToLocalTime()
-                                        .ToString("HH:mm")
-                                    : "--:--",
-
-                            UltimaSaida =
-                                lastOut != null
-                                    ? lastOut.EntryDateTime
-                                        .ToLocalTime()
-                                        .ToString("HH:mm")
-                                    : "--:--",
-
-                            HorasTrabalhadas =
-                                $"{(int)trabalhado.TotalHours:00}:{trabalhado.Minutes:D2}",
-
-                            SaldoDoDia =
-                                $"{(saldo < TimeSpan.Zero ? "-" : "+")}{(int)Math.Abs(saldo.TotalHours):00}:{Math.Abs(saldo.Minutes):D2}",
-
+                            PrimeiraEntrada = entriesDay.FirstOrDefault(p => p.EntryType == EntryType.ClockIn)?.EntryDateTime.ToLocalTime().ToString("HH:mm") ?? "--:--",
+                            UltimaSaida = entriesDay.LastOrDefault(p => p.EntryType == EntryType.ClockOut)?.EntryDateTime.ToLocalTime().ToString("HH:mm") ?? "--:--",
+                            HorasTrabalhadas = $"{(int)trabalhado.TotalHours:00}:{trabalhado.Minutes:D2}",
+                            SaldoDoDia = $"{(saldo < TimeSpan.Zero ? "-" : "+")}{(int)Math.Abs(saldo.TotalHours):00}:{Math.Abs(saldo.Minutes):D2}",
                             IsNegative = saldo < TimeSpan.Zero,
-
-                            Ocorrencia = ocorrencia
+                            Ocorrencia = anomalyDay != null ? anomalyDay.Type.ToString() :
+                                         (date.DayOfWeek == DayOfWeek.Saturday || date.DayOfWeek == DayOfWeek.Sunday) ? "Fim de Semana" :
+                                         portugalCalendar.IsPublicHoliday(date) ? "Feriado" :
+                                         (calendariosDoDia.FirstOrDefault()?.Period.ToString().ToLower().Contains("feria") ?? false) ? "Férias" :
+                                         (calendariosDoDia.FirstOrDefault()?.Period.ToString().ToLower().Contains("folga") ?? false) ? "Folga" :
+                                         !entriesDay.Any() ? "Falta Injustificada" : "Normal"
                         });
                     }
                 }
-
-                if (reportType == "worklocation")
-                {
-                    model.DailyReportData =
-                        model.DailyReportData
-                            .OrderBy(x => x.WorkLocationName)
-                            .ThenBy(x => x.Data)
-                            .ToList();
-                }
+                if (reportType == "worklocation") model.DailyReportData = model.DailyReportData.OrderBy(x => x.WorkLocationName).ThenBy(x => x.Data).ToList();
             }
 
-            // --- RELATÓRIO MENSAL ---
-
+            // --- MENSAL ---
             else if (reportType == "monthly")
             {
                 foreach (var emp in employees)
                 {
-                    var empEntries =
-                        allEntries.Where(x => x.EmployeeId == emp.Id).ToList();
+                    var empEntries = entriesByEmp[emp.Id].ToList();
+                    var empAnomalies = anomaliesByEmp[emp.Id].ToList();
+                    var calendariosDoEmp = calendarsByEmp[emp.Id].ToList();
 
-                    var empAnomalies =
-                        allAnomalies.Where(x => x.EmployeeId == emp.Id).ToList();
+                    var (saldo, trabalhado) = _calculator.CalcularEmMemoria(empEntries, empAnomalies, calendariosDoEmp, model.StartDate, model.EndDate);
 
-                    var (saldo, trabalhado) =
-                        _calculator.CalcularEmMemoria(
-                            empEntries,
-                            empAnomalies,
-                            model.StartDate,
-                            model.EndDate);
-
-                    model.MonthlyReportData.Add(
-                        new MonthlyReportSummary
-                        {
-                            EmployeeNumber =
-                                emp.EmployeeNumber ?? "N/A",
-
-                            EmployeeName = emp.FullName,
-
-                            DepartmentName =
-                                emp.Department?.Name ?? "Sem Departamento",
-
-                            DiasTrabalhados =
-                                empEntries
-                                    .Select(x =>
-                                        x.EntryDateTime.ToLocalTime().Date)
-                                    .Distinct()
-                                    .Count(),
-
-                            DiasAusente = empAnomalies.Count,
-
-                            TotalHorasTrabalhadas =
-                                $"{(int)trabalhado.TotalHours:00}:{trabalhado.Minutes:D2}",
-
-                            SaldoAcumulado =
-                                $"{(saldo < TimeSpan.Zero ? "-" : "+")}{(int)Math.Abs(saldo.TotalHours):00}:{Math.Abs(saldo.Minutes):D2}",
-
-                            IsNegative = saldo < TimeSpan.Zero
-                        });
+                    model.MonthlyReportData.Add(new MonthlyReportSummary
+                    {
+                        EmployeeNumber = emp.EmployeeNumber ?? "N/A",
+                        EmployeeName = emp.FullName,
+                        DepartmentName = emp.Department?.Name ?? "Sem Departamento",
+                        DiasTrabalhados = empEntries.Select(x => x.EntryDateTime.ToLocalTime().Date).Distinct().Count(),
+                        DiasAusente = empAnomalies.Count,
+                        TotalHorasTrabalhadas = $"{(int)trabalhado.TotalHours:00}:{trabalhado.Minutes:D2}",
+                        SaldoAcumulado = $"{(saldo < TimeSpan.Zero ? "-" : "+")}{(int)Math.Abs(saldo.TotalHours):00}:{Math.Abs(saldo.Minutes):D2}",
+                        IsNegative = saldo < TimeSpan.Zero
+                    });
                 }
             }
 
-            // --- BREAKS ---
-
+            // --- PAUSAS ---
             else if (reportType == "breaks")
             {
-                foreach (var date in GetDateRange(
-                    model.StartDate,
-                    model.EndDate))
+                foreach (var date in GetDateRange(model.StartDate, model.EndDate))
                 {
                     foreach (var emp in employees)
                     {
-                        var entriesDay = allEntries
-                            .Where(p =>
-                                p.EmployeeId == emp.Id &&
-                                p.EntryDateTime
-                                    .ToLocalTime()
-                                    .Date == date.Date)
-                            .OrderBy(p => p.EntryDateTime)
-                            .ToList();
-
+                        var entriesDay = entriesByEmpDate[new { EmployeeId = emp.Id, Date = date.Date }].OrderBy(p => p.EntryDateTime).ToList();
                         for (int i = 0; i < entriesDay.Count - 1; i++)
                         {
-                            if (entriesDay[i].EntryType ==
-                                EntryType.StartBreak &&
-                                entriesDay[i + 1].EntryType ==
-                                EntryType.EndBreak)
+                            if (entriesDay[i].EntryType == EntryType.StartBreak && entriesDay[i + 1].EntryType == EntryType.EndBreak)
                             {
-                                var tempo =
-                                    entriesDay[i + 1].EntryDateTime -
-                                    entriesDay[i].EntryDateTime;
-
-                                model.BreakReportData.Add(
-                                    new BreakReportRow
-                                    {
-                                        Data = date,
-
-                                        EmployeeName = emp.FullName,
-
-                                        InicioPausa =
-                                            entriesDay[i]
-                                                .EntryDateTime
-                                                .ToLocalTime()
-                                                .ToString("HH:mm"),
-
-                                        FimPausa =
-                                            entriesDay[i + 1]
-                                                .EntryDateTime
-                                                .ToLocalTime()
-                                                .ToString("HH:mm"),
-
-                                        TempoTotalPausa =
-                                            $"{(int)tempo.TotalHours:00}:{tempo.Minutes:D2}"
-                                    });
+                                var tempo = entriesDay[i + 1].EntryDateTime - entriesDay[i].EntryDateTime;
+                                model.BreakReportData.Add(new BreakReportRow { Data = date, EmployeeName = emp.FullName, InicioPausa = entriesDay[i].EntryDateTime.ToLocalTime().ToString("HH:mm"), FimPausa = entriesDay[i + 1].EntryDateTime.ToLocalTime().ToString("HH:mm"), TempoTotalPausa = $"{(int)tempo.TotalHours:00}:{tempo.Minutes:D2}" });
                             }
                         }
                     }
                 }
             }
 
-
-            // ANOMALIAS E FALTAS
-
+            // --- IRREGULARIDADES ---
             else if (reportType == "irregularities")
             {
-                foreach (var date in GetDateRange(
-                    model.StartDate,
-                    model.EndDate))
+                foreach (var date in GetDateRange(model.StartDate, model.EndDate))
                 {
                     foreach (var emp in employees)
                     {
-                        var entriesDay = allEntries
-                            .Where(p =>
-                                p.EmployeeId == emp.Id &&
-                                p.EntryDateTime
-                                    .ToLocalTime()
-                                    .Date == date.Date)
-                            .OrderBy(p => p.EntryDateTime)
-                            .ToList();
-
-                        var anomalyDay = allAnomalies
-                            .FirstOrDefault(a =>
-                                a.EmployeeId == emp.Id &&
-                                date.Date >= a.StartDate.Date &&
-                                date.Date <= a.EndDate.Date);
+                        var entriesDay = entriesByEmpDate[new { EmployeeId = emp.Id, Date = date.Date }].ToList();
+                        var anomalyDay = anomaliesByEmp[emp.Id].FirstOrDefault(a => date.Date >= a.StartDate.Date && date.Date <= a.EndDate.Date);
 
                         if (entriesDay.Count % 2 != 0)
-                        {
-                            model.IrregularityReportData.Add(
-                                new IrregularityReportRow
-                                {
-                                    Data = date,
+                            model.IrregularityReportData.Add(new IrregularityReportRow { Data = date, EmployeeName = emp.FullName, TipoIrregularidade = "Falta de Marcação", Detalhes = $"Foram detetadas {entriesDay.Count} marcações." });
 
-                                    EmployeeName = emp.FullName,
-
-                                    TipoIrregularidade =
-                                        "Falta de Marcação",
-
-                                    Detalhes =
-                                        $"Foram detetadas {entriesDay.Count} marcações."
-                                });
-                        }
-
-                        if (!entriesDay.Any() &&
-                            anomalyDay == null &&
-                            date.DayOfWeek != DayOfWeek.Saturday &&
-                            date.DayOfWeek != DayOfWeek.Sunday &&
-                            !portugalCalendar.IsPublicHoliday(date))
-                        {
-                            model.IrregularityReportData.Add(
-                                new IrregularityReportRow
-                                {
-                                    Data = date,
-
-                                    EmployeeName = emp.FullName,
-
-                                    TipoIrregularidade =
-                                        "Falta Injustificada",
-
-                                    Detalhes =
-                                        "Nenhuma marcação ou anomalia registada."
-                                });
-                        }
+                        if (!entriesDay.Any() && anomalyDay == null && date.DayOfWeek != DayOfWeek.Saturday && date.DayOfWeek != DayOfWeek.Sunday && !portugalCalendar.IsPublicHoliday(date))
+                            model.IrregularityReportData.Add(new IrregularityReportRow { Data = date, EmployeeName = emp.FullName, TipoIrregularidade = "Falta Injustificada", Detalhes = "Nenhuma marcação ou anomalia registada." });
                     }
                 }
             }
@@ -831,22 +657,18 @@ namespace WEB_RelogioDePonto.Controllers
                 $"{fileName}.pdf");
         }
 
-
         // --- DROPDOWNS ---
-
-        private async Task PopulateDropdowns(
-            ReportFilterViewModel model,
-            bool isAdmin,
-            int? managerOrgId)
+        private async Task PopulateDropdowns(ReportFilterViewModel model, bool isAdmin, int? managerOrgId)
         {
+            // Determinar a Organização Ativa (Admin vê tudo, Manager vê apenas a sua)
+            int? activeOrgId = isAdmin ? model.SelectedOrganizationId : managerOrgId;
+
+            // 1. POPULAR ORGANIZAÇÕES
             var orgsQuery = _context.Organizations.AsNoTracking();
-
-            if (!isAdmin)
+            if (!isAdmin && managerOrgId.HasValue)
             {
-                orgsQuery =
-                    orgsQuery.Where(x => x.Id == managerOrgId!.Value);
+                orgsQuery = orgsQuery.Where(x => x.Id == managerOrgId.Value);
             }
-
             var organizations = await orgsQuery.ToListAsync();
 
             model.Organizations = organizations
@@ -854,47 +676,77 @@ namespace WEB_RelogioDePonto.Controllers
                 {
                     Value = o.Id.ToString(),
                     Text = o.Name,
-                    Selected =
-                        model.SelectedOrganizationId == o.Id
-                })
-                .ToList();
+                    Selected = model.SelectedOrganizationId == o.Id
+                }).ToList();
 
-            int? activeOrgId =
-                isAdmin
-                    ? model.SelectedOrganizationId
-                    : managerOrgId;
+            // 2. POPULAR DEPARTAMENTOS 
+            // Inicializamos vazio para garantir que, se não houver org, o select não contenha dados
+            model.Departments = new List<SelectListItem>();
 
-            var deptQuery = _context.Employees
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(e => e.DepartmentId.HasValue);
-
-            if (activeOrgId.HasValue)
+            // SÓ populamos se tivermos uma organização válida selecionada
+            if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
-                deptQuery =
-                    deptQuery.Where(e =>
-                        e.OrganizationId == activeOrgId.Value);
+                var deptQuery = _context.Employees
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(e => e.OrganizationId == activeOrgId.Value && e.DepartmentId.HasValue)
+                    .Select(e => new { e.DepartmentId, e.Department!.Name })
+                    .Distinct();
+
+                var departments = await deptQuery.ToListAsync();
+
+                model.Departments = departments
+                    .Select(d => new SelectListItem
+                    {
+                        Value = d.DepartmentId.ToString(),
+                        Text = d.Name,
+                        Selected = model.SelectedDepartmentId == d.DepartmentId
+                    }).ToList();
             }
 
-            var departments = await deptQuery
-                .Select(e => new
+            // 3. POPULAR OBRAS / LOCAIS
+            var wlQuery = _context.WorkLocations.AsNoTracking();
+            if (activeOrgId.HasValue && activeOrgId.Value > 0)
+            {
+                wlQuery = wlQuery.Where(w => w.OrganizationId == activeOrgId.Value);
+            }
+
+            var workLocations = await wlQuery.ToListAsync();
+
+            model.WorkLocations = workLocations
+                .Select(w => new SelectListItem
                 {
-                    e.DepartmentId,
-                    e.Department!.Name
-                })
-                .Distinct()
+                    Value = w.Id.ToString(),
+                    Text = w.Name,
+                    Selected = model.SelectedWorkLocationId == w.Id
+                }).ToList();
+
+            // 4. POPULAR COLABORADORES
+            var empQuery = _context.Employees.AsNoTracking();
+
+            if (activeOrgId.HasValue && activeOrgId.Value > 0)
+            {
+                empQuery = empQuery.Where(e => e.OrganizationId == activeOrgId.Value);
+            }
+
+            // Só filtramos por departamento se um departamento específico tiver sido selecionado
+            if (model.SelectedDepartmentId.HasValue && model.SelectedDepartmentId.Value > 0)
+            {
+                empQuery = empQuery.Where(e => e.DepartmentId == model.SelectedDepartmentId.Value);
+            }
+
+            var employees = await empQuery
+                .Select(e => new { e.Id, e.FullName })
+                .OrderBy(e => e.FullName)
                 .ToListAsync();
 
-            model.Departments = departments
-                .Select(d => new SelectListItem
+            model.Employees = employees
+                .Select(e => new SelectListItem
                 {
-                    Value = d.DepartmentId.ToString(),
-                    Text = d.Name,
-                    Selected =
-                        model.SelectedDepartmentId ==
-                        d.DepartmentId
-                })
-                .ToList();
+                    Value = e.Id.ToString(),
+                    Text = e.FullName,
+                    Selected = model.SelectedEmployeeId == e.Id
+                }).ToList();
         }
 
         // --- RANGE DE DATAS ---

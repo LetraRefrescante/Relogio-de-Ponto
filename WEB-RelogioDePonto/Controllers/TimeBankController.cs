@@ -119,6 +119,7 @@ namespace WEB_RelogioDePonto.Controllers
             DateTime fim = DateTime.Today.AddDays(1);
             DateTime inicio = DateTime.Today.AddDays(-30);
 
+            // Carregamento de dados prévio
             var todasPicagens = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -135,17 +136,31 @@ namespace WEB_RelogioDePonto.Controllers
                          && empIds.Contains(a.EmployeeId ?? 0))
                 .ToListAsync();
 
+            // Otimização: Carregar todos os calendários do período de uma vez
+            var todosCalendarios = await _context.EmployeeCalendars
+                .AsNoTracking()
+                .Where(c => c.Date >= inicio.Date && c.Date <= fim.Date && empIds.Contains(c.EmployeeId))
+                .ToListAsync();
+
             var modelList = colaboradores.Select(emp =>
             {
                 var picagens = todasPicagens.Where(p => p.EmployeeId == emp.Id).ToList();
                 var anomaliasDoEmp = todasAnomalias.Where(a => a.EmployeeId == emp.Id).ToList();
 
+                // Filtrar apenas o calendário deste colaborador
+                var calendariosDoEmp = todosCalendarios.Where(c => c.EmployeeId == emp.Id).ToList();
+
                 _logger.LogWarning(
                     "[TimeBank] {Nome} (ID {Id}) → {Count} picagens carregadas no período.",
                     emp.FullName, emp.Id, picagens.Count);
 
+                // Chamada atualizada com os 5 parâmetros
                 var (saldo, totalTrabalhado) = _calculator.CalcularEmMemoria(
-                    picagens, anomaliasDoEmp, inicio, fim);
+                    picagens,
+                    anomaliasDoEmp,
+                    calendariosDoEmp,
+                    inicio,
+                    fim);
 
                 return new TimeBankRowViewModel
                 {

@@ -49,9 +49,9 @@
                             </button>
                         </form>
 
-                        <a id="delete" asp-page="DeletePersonalData" class="btn btn-danger px-4 py-2 shadow-sm">
+                        <button type="button" class="btn btn-danger px-4 py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#deleteModal">
                             <i class="bi bi-trash3 me-2"></i>Eliminar Conta
-                        </a>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -61,4 +61,23 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header border-0 bg-danger text-white">
+                    <h5 class="modal-title" id="deleteModalLabel">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i> Confirmar Eliminação
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body py-4">
+                    <p>Tem a certeza que pretende eliminar a sua conta? <strong>Esta ação é irreversível</strong>. Ao confirmar, todos os seus dados pessoais, configurações e histórico de atividade serão permanentemente removidos do sistema.</p>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
+                    <a asp-page="DeletePersonalData" class="btn btn-danger px-4">Sim, eliminar conta</a>
+                </div>
+            </div>
+        </div>
+    </div>
 }

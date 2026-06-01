@@ -23,8 +23,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // -- MÉTODOS AUXILIARES ---
-        // --- OBTER ORGANIZATION ID ---
+        // --- MÉTODOS AUXILIARES ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -37,9 +36,21 @@ namespace WEB_RelogioDePonto.Controllers
 
             return emp?.OrganizationId;
         }
-        // --- LISTAS PARA DROPDOWNS ---
-        private async Task PrepareViewModelLists(EmployeeWorkLocationViewModel vm, int? orgId)
+
+        // Apenas utilizadores base (Exclui Admin e Manager)
+        private IQueryable<Employee> GetEmployeesOnlyQuery()
         {
+            return _context.Employees
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(e => e.UserId == null || !_context.UserRoles.Any(ur => ur.UserId == e.UserId &&
+                    _context.Roles.Any(r => r.Id == ur.RoleId &&
+                        (r.Name!.ToLower() == "admin" || r.Name.ToLower() == "manager"))));
+        }
+
+        private async Task PrepareViewModelLists(EmployeeWorkLocationViewModel vm, int? orgId, bool isManager)
+        {
+            // Se for Admin, carrega a lista completa de Organizações disponíveis
             if (User.IsInRole("Admin"))
             {
                 vm.Organizations = await _context.Organizations
@@ -49,25 +60,19 @@ namespace WEB_RelogioDePonto.Controllers
                     .ToListAsync();
             }
 
-            var empQuery = _context.Employees.IgnoreQueryFilters().AsNoTracking();
-            var locQuery = _context.WorkLocations.IgnoreQueryFilters().AsNoTracking();
-
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
-            {
-                empQuery = empQuery.Where(e => e.OrganizationId == orgId);
-                locQuery = locQuery.Where(w => w.OrganizationId == orgId);
-            }
-            else if (User.IsInRole("Admin") && orgId.HasValue && orgId.Value > 0)
-            {
-                empQuery = empQuery.Where(e => e.OrganizationId == orgId);
-                locQuery = locQuery.Where(w => w.OrganizationId == orgId);
-            }
-            else
+            // Regra Crítica: Se for Admin e não escolheu Organização válida, limpa tudo e para aqui
+            if (User.IsInRole("Admin") && (!orgId.HasValue || orgId.Value <= 0))
             {
                 vm.Employees = new List<SelectListItem>();
                 vm.WorkLocations = new List<SelectListItem>();
                 return;
             }
+
+            // Define o filtro com base no ID determinado (Seja fixo do Manager ou selecionado do Admin)
+            var targetOrgId = isManager ? await GetLoggedUserOrganizationId() : orgId;
+
+            var empQuery = GetEmployeesOnlyQuery().Where(e => e.OrganizationId == targetOrgId);
+            var locQuery = _context.WorkLocations.IgnoreQueryFilters().AsNoTracking().Where(w => w.OrganizationId == targetOrgId);
 
             vm.Employees = await empQuery.OrderBy(e => e.FullName)
                 .Select(e => new SelectListItem { Value = e.Id.ToString(), Text = e.FullName })
@@ -78,64 +83,119 @@ namespace WEB_RelogioDePonto.Controllers
                 .ToListAsync();
         }
 
-        // --- DADOS PARA CRIAÇÃO/EDIÇÃO (AJAX) ---
-        [HttpGet]
-        [Route("GetOrgData/{orgId:int}")]
+        // --- DADOS PARA DROPDOWNS (AJAX) ---
+        [HttpGet("GetOrgData/{orgId:int}")]
         public async Task<IActionResult> GetOrgData(int orgId)
         {
+            // 1. Validação estrita de Scope para Gestores
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var userOrgId = await GetLoggedUserOrganizationId();
-                if (userOrgId != orgId) return Forbid();
+                if (orgId != userOrgId) return Forbid();
             }
 
-            var employees = await _context.Employees
-                .IgnoreQueryFilters()
-                .AsNoTracking()
+            if (orgId <= 0)
+            {
+                return Json(new { employees = new List<object>(), locations = new List<object>() });
+            }
+
+            // 2. Coleta de Colaboradores usando a query protegida (evita listar admins/managers)
+            var employees = await GetEmployeesOnlyQuery()
                 .Where(e => e.OrganizationId == orgId)
-                .OrderBy(e => e.FullName)
                 .Select(e => new { id = e.Id, name = e.FullName })
                 .ToListAsync();
 
             var locations = await _context.WorkLocations
                 .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(w => w.OrganizationId == orgId)
-                .OrderBy(w => w.Name)
-                .Select(w => new { id = w.Id, name = w.Name })
+                .Where(l => l.OrganizationId == orgId)
+                .Select(l => new { id = l.Id, name = l.Name })
                 .ToListAsync();
 
             return Json(new { employees, locations });
         }
 
-        // --- LISTAR VINCULAÇÕES ---
+        // --- LISTAR VINCULAÇÕES (COM FILTROS DISCRETOS MODERNOS) ---
         [HttpGet]
         [Route("List")]
-        public async Task<IActionResult> ListEmployeeWorkLocations()
+        public async Task<IActionResult> ListEmployeeWorkLocations(int? organizationId, int? locationId, bool active = true)
         {
+            var userOrgId = await GetLoggedUserOrganizationId();
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
+
+            // Inicializar a Query base
             var query = _context.EmployeeWorkLocations
                 .IgnoreQueryFilters()
                 .Include(ew => ew.Employee)
                 .Include(ew => ew.WorkLocation)
                 .AsNoTracking();
 
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+            // 1. Regra de Escopo / Segurança (Manager só vê a sua organização)
+            if (isManager)
             {
-                var orgId = await GetLoggedUserOrganizationId();
-                query = query.Where(ew => ew.OrganizationId == orgId);
+                organizationId = userOrgId; // Força o filtro para a organização dele
+                query = query.Where(ew => ew.OrganizationId == userOrgId);
             }
+            else if (User.IsInRole("Admin") && organizationId.HasValue && organizationId.Value > 0)
+            {
+                // Se for Admin e escolheu uma Organização específica
+                query = query.Where(ew => ew.OrganizationId == organizationId.Value);
+            }
+
+            // 2. Aplicar Filtro de Local de Trabalho (Se selecionado)
+            if (locationId.HasValue && locationId.Value > 0)
+            {
+                query = query.Where(ew => ew.WorkLocationId == locationId.Value);
+            }
+
+            // 3. Aplicar Filtro de Estado (Ativo / Inativo)
+            query = query.Where(ew => ew.IsActive == active);
+
+            // --- PREPARAÇÃO DOS DADOS PARA OS DROPDOWNS DO FILTRO NA VIEW ---
+            if (User.IsInRole("Admin"))
+            {
+                // Admin vê todas as organizações para o dropdown de filtro
+                ViewBag.Organizations = await _context.Organizations
+                    .AsNoTracking()
+                    .OrderBy(o => o.Name)
+                    .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
+                    .ToListAsync();
+            }
+
+            // Carrega os locais de trabalho dependendo do escopo determinado
+            var targetOrgId = isManager ? userOrgId : organizationId;
+            if (targetOrgId.HasValue && targetOrgId.Value > 0)
+            {
+                ViewBag.Locations = await _context.WorkLocations
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(w => w.OrganizationId == targetOrgId.Value)
+                    .OrderBy(w => w.Name)
+                    .Select(w => new SelectListItem { Value = w.Id.ToString(), Text = w.Name })
+                    .ToListAsync();
+            }
+            else
+            {
+                ViewBag.Locations = new List<SelectListItem>();
+            }
+
+            // Guardar os valores atuais na ViewBag para manter o estado selecionado nos inputs da View
+            ViewBag.CurrentOrgId = organizationId?.ToString() ?? "";
+            ViewBag.CurrentLocationId = locationId?.ToString() ?? "";
+            ViewBag.CurrentActive = active;
 
             var assignments = await query.ToListAsync();
             return View($"{ViewPath}ListEmployeeWorkLocations.cshtml", assignments);
         }
-        // --- CRIAR VINCULAÇÕES ---
+
+        // --- CRIAR ---
         [HttpGet]
         [Route("Create")]
         public async Task<IActionResult> CreateEmployeeWorkLocations()
         {
             var orgId = await GetLoggedUserOrganizationId();
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
 
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && orgId == null)
+            if (isManager && orgId == null)
             {
                 TempData["Error"] = "Gestor sem organização vinculada.";
                 return RedirectToAction(nameof(ListEmployeeWorkLocations));
@@ -143,11 +203,11 @@ namespace WEB_RelogioDePonto.Controllers
 
             var vm = new EmployeeWorkLocationViewModel
             {
-                OrganizationId = orgId ?? 0,
+                OrganizationId = isManager ? (orgId ?? 0) : 0,
                 StartDate = DateTime.Today
             };
 
-            await PrepareViewModelLists(vm, orgId);
+            await PrepareViewModelLists(vm, vm.OrganizationId, isManager);
             return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
         }
 
@@ -156,26 +216,34 @@ namespace WEB_RelogioDePonto.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> CreateEmployeeWorkLocations(EmployeeWorkLocationViewModel vm)
         {
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
-            {
-                var orgId = await GetLoggedUserOrganizationId();
-                vm.OrganizationId = orgId ?? 0;
-            }
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
+            var orgId = await GetLoggedUserOrganizationId();
+
+            if (isManager) vm.OrganizationId = orgId ?? 0;
 
             if (ModelState.IsValid)
             {
+                var isValidEmployee = await GetEmployeesOnlyQuery()
+                    .AnyAsync(e => e.Id == vm.EmployeeId && e.OrganizationId == vm.OrganizationId);
+
+                var isValidLocation = await _context.WorkLocations
+                    .IgnoreQueryFilters()
+                    .AnyAsync(w => w.Id == vm.WorkLocationId && w.OrganizationId == vm.OrganizationId);
+
+                if (!isValidEmployee || !isValidLocation)
+                {
+                    ModelState.AddModelError(string.Empty, "Erro de Segurança: O colaborador ou local selecionado não pertence a esta organização.");
+                    await PrepareViewModelLists(vm, vm.OrganizationId, isManager);
+                    return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
+                }
+
                 var assignment = new EmployeeWorkLocation
                 {
                     EmployeeId = vm.EmployeeId,
                     WorkLocationId = vm.WorkLocationId,
                     OrganizationId = vm.OrganizationId,
-
-                    // CORREÇÃO: Evita problemas de fuso horário garantindo data em formato UTC
                     StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc)),
-                    EndDate = vm.EndDate.HasValue
-                        ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc))
-                        : null,
-
+                    EndDate = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : null,
                     IsActive = vm.IsActive
                 };
 
@@ -185,28 +253,22 @@ namespace WEB_RelogioDePonto.Controllers
                 return RedirectToAction(nameof(ListEmployeeWorkLocations));
             }
 
-            await PrepareViewModelLists(vm, vm.OrganizationId);
+            await PrepareViewModelLists(vm, vm.OrganizationId, isManager);
             return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
         }
 
-        // --- EDITAR VINCULAÇÕES ---
+        // --- EDITAR ---
         [HttpGet]
         [Route("Edit/{id:int}")]
         public async Task<IActionResult> EditEmployeeWorkLocations(int id)
         {
-            var assignment = await _context.EmployeeWorkLocations
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .FirstOrDefaultAsync(ew => ew.Id == id);
-
+            var assignment = await _context.EmployeeWorkLocations.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(ew => ew.Id == id);
             if (assignment == null) return NotFound();
 
             var managerOrgId = await GetLoggedUserOrganizationId();
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
 
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
-            {
-                if (assignment.OrganizationId != managerOrgId) return Forbid();
-            }
+            if (isManager && assignment.OrganizationId != managerOrgId) return Forbid();
 
             var vm = new EmployeeWorkLocationViewModel
             {
@@ -219,8 +281,7 @@ namespace WEB_RelogioDePonto.Controllers
                 IsActive = assignment.IsActive
             };
 
-            await PrepareViewModelLists(vm, assignment.OrganizationId);
-
+            await PrepareViewModelLists(vm, assignment.OrganizationId, isManager);
             return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
         }
 
@@ -231,37 +292,38 @@ namespace WEB_RelogioDePonto.Controllers
         {
             if (id != vm.Id) return BadRequest();
 
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
+            var managerOrgId = await GetLoggedUserOrganizationId();
+
+            var assignment = await _context.EmployeeWorkLocations.IgnoreQueryFilters().FirstOrDefaultAsync(ew => ew.Id == id);
+            if (assignment == null) return NotFound();
+            if (isManager && assignment.OrganizationId != managerOrgId) return Forbid();
+
+            var targetOrgId = User.IsInRole("Admin") ? vm.OrganizationId : assignment.OrganizationId;
+
             if (!ModelState.IsValid)
             {
-                await PrepareViewModelLists(vm, vm.OrganizationId);
+                await PrepareViewModelLists(vm, targetOrgId, isManager);
                 return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
             }
 
-            var assignment = await _context.EmployeeWorkLocations
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(ew => ew.Id == id);
+            var isValidEmployee = await GetEmployeesOnlyQuery().AnyAsync(e => e.Id == vm.EmployeeId && e.OrganizationId == targetOrgId);
+            var isValidLocation = await _context.WorkLocations.IgnoreQueryFilters().AnyAsync(w => w.Id == vm.WorkLocationId && w.OrganizationId == targetOrgId);
 
-            if (assignment == null) return NotFound();
-
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+            if (!isValidEmployee || !isValidLocation)
             {
-                var managerOrgId = await GetLoggedUserOrganizationId();
-                if (assignment.OrganizationId != managerOrgId) return Forbid();
+                ModelState.AddModelError(string.Empty, "Erro de Segurança: O colaborador ou local selecionado não pertence a esta organização.");
+                await PrepareViewModelLists(vm, targetOrgId, isManager);
+                return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
             }
 
             assignment.EmployeeId = vm.EmployeeId;
             assignment.WorkLocationId = vm.WorkLocationId;
             assignment.StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
-            assignment.EndDate = vm.EndDate.HasValue
-                ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc))
-                : null;
-
+            assignment.EndDate = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : null;
             assignment.IsActive = vm.IsActive;
 
-            if (User.IsInRole("Admin"))
-            {
-                assignment.OrganizationId = vm.OrganizationId;
-            }
+            if (User.IsInRole("Admin")) assignment.OrganizationId = vm.OrganizationId;
 
             _context.Update(assignment);
             await _context.SaveChangesAsync();
@@ -270,52 +332,25 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
         }
 
-        // --- APAGAR VINCULAÇÕES ---
+        // --- APAGAR ---
         [HttpPost]
         [Route("DeleteAssignment/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteAssignment(int id)
         {
-            var assignment = await _context.EmployeeWorkLocations
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(ew => ew.Id == id);
-
-            if (assignment == null)
-                return NotFound();
+            var assignment = await _context.EmployeeWorkLocations.IgnoreQueryFilters().FirstOrDefaultAsync(ew => ew.Id == id);
+            if (assignment == null) return NotFound();
 
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var managerOrgId = await GetLoggedUserOrganizationId();
-                if (assignment.OrganizationId != managerOrgId)
-                    return Forbid();
+                if (assignment.OrganizationId != managerOrgId) return Forbid();
             }
 
             _context.EmployeeWorkLocations.Remove(assignment);
             await _context.SaveChangesAsync();
-
             TempData["Success"] = "Alocação eliminada com sucesso!";
-
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
-        }
-
-        // --- ASSIGNMENTS DO FUNCIONÁRIO LOGADO ---
-        [HttpGet]
-        [Route("MyLocations")]
-        [Authorize(Roles = "Admin,Manager,Employee")]
-        public async Task<IActionResult> MyLocations()
-        {
-            var userId = _userManager.GetUserId(User);
-            if (userId == null) return Challenge();
-
-            var myAssignments = await _context.EmployeeWorkLocations
-                .Include(ew => ew.WorkLocation)
-                .Include(ew => ew.Employee)
-                .Where(ew => ew.Employee!.UserId == userId)
-                .AsNoTracking()
-                .ToListAsync();
-
-            // 3. Retornar para uma nova view
-            return View("~/Views/Employee/MyLocations.cshtml", myAssignments);
         }
     }
 }

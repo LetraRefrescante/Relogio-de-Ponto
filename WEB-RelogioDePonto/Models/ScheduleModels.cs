@@ -47,17 +47,18 @@ namespace WEB_RelogioDePonto.ViewModels
 {
     using WEB_RelogioDePonto.Models;
 
-    // 3. O ViewModel unificado para desenhar o ecrã
     public class ScheduleMatrixViewModel
     {
         public int? SelectedLocationId { get; set; }
         public bool OnlyActive { get; set; } = true;
         public int Year { get; set; } = 2026;
         public int Month { get; set; } = 5;
-
         public List<DateTime> DaysInMonth { get; set; } = new List<DateTime>();
         public List<EmployeeRowViewModel> Rows { get; set; } = new List<EmployeeRowViewModel>();
         public List<BaseShift> AvailableShifts { get; set; } = new List<BaseShift>();
+        public int? SelectedOrganizationId { get; set; }
+        public int? SelectedDepartmentId { get; set; }
+        public List<SelectListItem> Departments { get; set; } = new List<SelectListItem>();
     }
 
     public class EmployeeRowViewModel
@@ -66,6 +67,7 @@ namespace WEB_RelogioDePonto.ViewModels
         public string EmployeeName { get; set; } = string.Empty;
         public string EmployeeNumber { get; set; } = string.Empty;
         public string DepartmentName { get; set; } = "Geral";
-        public Dictionary<DateTime, int> DailyShiftIds { get; set; } = new Dictionary<DateTime, int>();
+        public Dictionary<DateTime, int> DailyShiftIds { get; set; } = new();
+        public Dictionary<DateTime, AnomalyType> DailyAnomalies { get; set; } = new();
     }
 }

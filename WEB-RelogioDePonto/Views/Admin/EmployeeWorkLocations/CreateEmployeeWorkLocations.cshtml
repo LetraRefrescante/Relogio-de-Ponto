@@ -1,21 +1,18 @@
 ﻿@model WEB_RelogioDePonto.ViewModels.EmployeeWorkLocationViewModel
 
+@{
+    ViewData["Title"] = "Nova Alocação de Local";
+}
+
 <div class="container mt-4">
-    <div class="card shadow-sm">
-        <div class="card-header bg-dark text-white">
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white d-flex align-items-center">
             <h4 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Nova Alocação de Local</h4>
         </div>
-        <div class="card-body">
-
-            @if (User.IsInRole("Manager") && !User.IsInRole("Admin") && !Model.Employees.Any())
-            {
-                <div class="alert alert-danger">
-                    <i class="fas fa-exclamation-triangle"></i> <strong>Atenção:</strong> Nenhum colaborador encontrado para a sua organização.
-                </div>
-            }
-
+        <div class="card-body p-4">
             <form asp-action="CreateEmployeeWorkLocations" method="post">
                 @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" class="text-danger mb-3 fw-bold"></div>
 
                 @if (User.IsInRole("Admin"))
                 {
@@ -24,7 +21,7 @@
                         <select asp-for="OrganizationId" id="OrganizationDropdown" asp-items="Model.Organizations" class="form-select shadow-none">
                             <option value="">-- Selecione uma Organização --</option>
                         </select>
-                        <span asp-validation-for="OrganizationId" class="text-danger"></span>
+                        <span asp-validation-for="OrganizationId" class="text-danger small"></span>
                     </div>
                 }
                 else
@@ -33,41 +30,62 @@
                 }
 
                 <div class="mb-3">
-                    <label asp-for="EmployeeId" class="form-label fw-bold"></label>
+                    <label asp-for="EmployeeId" class="form-label fw-bold">Colaborador</label>
                     <select asp-for="EmployeeId" id="EmployeeDropdown" asp-items="Model.Employees" class="form-select shadow-none">
-                        <option value="">-- Selecione o Colaborador --</option>
+                        @if (Model.OrganizationId > 0)
+                        {
+                            <option value="">-- Selecione o Colaborador --</option>
+                        }
+                        else
+                        {
+                            <option value="">-- Primeiro selecione a organização --</option>
+                        }
                     </select>
-                    <span asp-validation-for="EmployeeId" class="text-danger"></span>
+                    <span asp-validation-for="EmployeeId" class="text-danger small"></span>
                 </div>
 
                 <div class="mb-3">
-                    <label asp-for="WorkLocationId" class="form-label fw-bold"></label>
+                    <label asp-for="WorkLocationId" class="form-label fw-bold">Local de Trabalho</label>
                     <select asp-for="WorkLocationId" id="WorkLocationDropdown" asp-items="Model.WorkLocations" class="form-select shadow-none">
-                        <option value="">-- Selecione o Local --</option>
+                        @if (Model.OrganizationId > 0)
+                        {
+                            <option value="">-- Selecione o Local --</option>
+                        }
+                        else
+                        {
+                            <option value="">-- Primeiro selecione a organização --</option>
+                        }
                     </select>
-                    <span asp-validation-for="WorkLocationId" class="text-danger"></span>
+                    <span asp-validation-for="WorkLocationId" class="text-danger small"></span>
                 </div>
 
                 <div class="row">
                     <div class="col-md-6 mb-3">
-                        <label asp-for="StartDate" class="form-label fw-bold"></label>
+                        <label asp-for="StartDate" class="form-label fw-bold">Data de Início</label>
                         <input asp-for="StartDate" type="date" class="form-control shadow-none" />
-                        <span asp-validation-for="StartDate" class="text-danger"></span>
+                        <span asp-validation-for="StartDate" class="text-danger small"></span>
                     </div>
                     <div class="col-md-6 mb-3">
-                        <label asp-for="EndDate" class="form-label fw-bold"></label>
+                        <label asp-for="EndDate" class="form-label fw-bold">Data de Fim (Opcional)</label>
                         <input asp-for="EndDate" type="date" class="form-control shadow-none" />
+                        <span asp-validation-for="EndDate" class="text-danger small"></span>
                     </div>
                 </div>
 
-                <div class="mb-3 form-check form-switch">
-                    <input asp-for="IsActive" class="form-check-input" type="checkbox" role="switch">
-                    <label asp-for="IsActive" class="form-check-label">Alocação Ativa</label>
+                <div class="mb-4 mt-2">
+                    <div class="form-check form-switch">
+                        <input class="form-check-input shadow-none" type="checkbox" asp-for="IsActive" checked />
+                        <label class="form-check-label fw-bold" asp-for="IsActive">Alocação Ativa</label>
+                    </div>
                 </div>
 
-                <div class="mt-4">
-                    <button type="submit" class="btn btn-success px-4">Guardar</button>
-                    <a asp-action="ListEmployeeWorkLocations" class="btn btn-outline-secondary">Voltar</a>
+                <div class="d-flex gap-2">
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="fas fa-save me-1"></i> Guardar
+                    </button>
+                    <a asp-action="ListEmployeeWorkLocations" class="btn btn-outline-secondary px-4">
+                        <i class="fas fa-arrow-left me-1"></i> Voltar
+                    </a>
                 </div>
             </form>
         </div>
@@ -76,35 +94,89 @@
 
 @section Scripts {
     <script>
-        $(document).ready(function () {
-            var orgDropdown = $('#OrganizationDropdown');
-            var empDropdown = $('#EmployeeDropdown');
-            var locDropdown = $('#WorkLocationDropdown');
+        document.addEventListener("DOMContentLoaded", () => {
+            // Correção dos seletores baseados nos IDs exatos definidos no HTML acima
+            const orgSelect = document.getElementById("OrganizationDropdown");
+            const empSelect = document.getElementById("EmployeeDropdown");
+            const locSelect = document.getElementById("WorkLocationDropdown");
 
-            // Monitoriza a mudança de seleção na Organização
-            orgDropdown.change(function () {
-                var orgId = $(this).val();
+            // Se os elementos obrigatórios não existirem, interrompe o script
+            if (!empSelect || !locSelect) return;
 
-                // Limpa os controlos dependentes
-                empDropdown.empty().append('<option value="">-- Selecione o Colaborador --</option>');
-                locDropdown.empty().append('<option value="">-- Selecione o Local --</option>');
+            // Função reativa Ajax para buscar dados da organização selecionada
+            function updateDependentDropdowns(organizationId, selectedEmp = null, selectedLoc = null) {
+                if (!organizationId || organizationId === "0") {
+                    empSelect.innerHTML = '<option value="">-- Primeiro selecione a organização --</option>';
+                    locSelect.innerHTML = '<option value="">-- Primeiro selecione a organização --</option>';
+                    empSelect.disabled = true;
+                    locSelect.disabled = true;
+                    return;
+                }
 
-                if (!orgId || orgId === "0") return;
+                empSelect.innerHTML = '<option value="">A carregar colaboradores...</option>';
+                locSelect.innerHTML = '<option value="">A carregar locais...</option>';
+                empSelect.disabled = true;
+                locSelect.disabled = true;
 
-                // Chamada assíncrona ao servidor para trazer os dados filtrados da empresa
-                $.getJSON('/EmployeeWorkLocations/GetOrgData/' + orgId, function (data) {
-                    
-                    // Popula os Colaboradores
-                    $.each(data.employees, function (index, item) {
-                        empDropdown.append($('<option>', { value: item.id, text: item.name }));
+                fetch(`/EmployeeWorkLocations/GetOrgData/${organizationId}`)
+                    .then(res => {
+                        if (!res.ok) throw new Error("Erro de rede ou permissões");
+                        return res.json();
+                    })
+                    .then(data => {
+                        // Popular o dropdown de Colaboradores
+                        empSelect.innerHTML = '<option value="">-- Selecione o Colaborador --</option>';
+                        data.employees.forEach(e => {
+                            const opt = new Option(e.name, e.id);
+                            if (selectedEmp && e.id.toString() === selectedEmp.toString()) opt.selected = true;
+                            empSelect.add(opt);
+                        });
+
+                        // Popular o dropdown de Locais de Trabalho
+                        locSelect.innerHTML = '<option value="">-- Selecione o Local --</option>';
+                        data.locations.forEach(l => {
+                            const opt = new Option(l.name, l.id);
+                            if (selectedLoc && l.id.toString() === selectedLoc.toString()) opt.selected = true;
+                            locSelect.add(opt);
+                        });
+
+                        // Desbloquear após o carregamento bem-sucedido
+                        empSelect.disabled = false;
+                        locSelect.disabled = false;
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        empSelect.innerHTML = '<option value="">Erro ao carregar dados</option>';
+                        locSelect.innerHTML = '<option value="">Erro ao carregar dados</option>';
                     });
+            }
 
-                    // Popula os Locais de Trabalho
-                    $.each(data.locations, function (index, item) {
-                        locDropdown.append($('<option>', { value: item.id, text: item.name }));
-                    });
+            // --- FLUXO INICIAL (Ao Carregar a Página) ---
+            if (orgSelect && orgSelect.tagName.toLowerCase() === "select") {
+                // Cenário ADMIN: select está visível
+                const initialOrg = orgSelect.value;
+                const currentEmp = "@Model.EmployeeId";
+                const currentLoc = "@Model.WorkLocationId";
+
+                if (initialOrg && initialOrg !== "0") {
+                    updateDependentDropdowns(initialOrg, currentEmp, currentLoc);
+                } else {
+                    updateDependentDropdowns("", null, null);
+                }
+
+                orgSelect.addEventListener("change", function() {
+                    updateDependentDropdowns(this.value);
                 });
-            });
+            } else {
+                // Cenário MANAGER: input oculto (hidden)
+                const managerOrgId = "@Model.OrganizationId";
+                const currentEmp = "@Model.EmployeeId";
+                const currentLoc = "@Model.WorkLocationId";
+
+                if (managerOrgId && managerOrgId !== "0") {
+                    updateDependentDropdowns(managerOrgId, currentEmp, currentLoc);
+                }
+            }
         });
     </script>
 }

@@ -31,7 +31,7 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- MÉTODOS AUXILIARES ---
-        // --- OBTER O ID DA ORGANIZAÇÃO DO UTILIZADOR ---
+
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -45,33 +45,37 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
-        // --- OBTER DEPARTAMENTOS PARA SELECTLIST ---
         private async Task<List<SelectListItem>> GetDepartmentsAsync(int? organizationId)
         {
             var query = _context.Departments
+                .Include(d => d.Organization)
                 .IgnoreQueryFilters()
                 .AsNoTracking();
 
-            if (organizationId.HasValue && organizationId.Value > 0)
+            if (organizationId.HasValue)
             {
-                query = query.Where(d => d.OrganizationId == organizationId.Value);
+                query = query.Where(d => d.OrganizationId == organizationId);
             }
 
             return await query
+                .OrderBy(d => d.Organization != null ? d.Organization.Name : "ZZZ")
+                .ThenBy(d => d.Name)
                 .Select(d => new SelectListItem
                 {
                     Value = d.Id.ToString(),
-                    Text = d.Name
+                    Text = $"{d.Name} ({(d.Organization != null ? d.Organization.Name : "Sem Organização")})"
                 })
                 .ToListAsync();
         }
-        // --- LISTAS DE ORGANIZAÇÕES, DEPARTAMENTOS E ROLES PARA OS VIEWS ---
-        private async Task PopulateLists(EditEmployeeViewModel model, int? managerOrgId)
+
+        private async Task PopulateLists(EditEmployeeViewModel model, int targetOrganizationId, bool isManager)
         {
-            var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking(); // Adicionado Ignore global por segurança
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+            var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking();
+
+            if (isManager)
             {
-                orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
+                var loggedOrgId = await GetLoggedUserOrganizationId();
+                orgsQuery = orgsQuery.Where(o => o.Id == loggedOrgId);
             }
 
             model.Organizations = await orgsQuery
@@ -83,11 +87,9 @@ namespace WEB_RelogioDePonto.Controllers
                 .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
                 .ToListAsync();
 
-            int? targetOrgId = User.IsInRole("Admin") ? model.OrganizationId : managerOrgId;
-            model.Departments = await GetDepartmentsAsync(targetOrgId);
+            model.Departments = await GetDepartmentsAsync(targetOrganizationId);
         }
 
-        // --- CRIAÇÃO DE LISTAS ---
         private async Task PopulateCreateLists(CreateEmployeeViewModel model, int? managerOrgId)
         {
             var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking();
@@ -105,12 +107,10 @@ namespace WEB_RelogioDePonto.Controllers
                 .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
                 .ToListAsync();
 
-            int? targetOrgId = User.IsInRole("Admin") ? (model.OrganizationId > 0 ? model.OrganizationId : null) : managerOrgId;
-            model.Departments = await GetDepartmentsAsync(targetOrgId);
+            model.Departments = await GetDepartmentsAsync(managerOrgId);
         }
 
         // --- AÇÕES CONTROLLER ---
-        // --- LISTAGEM ---
 
         [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
@@ -125,36 +125,22 @@ namespace WEB_RelogioDePonto.Controllers
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var managerOrgId = await GetLoggedUserOrganizationId();
-                if (managerOrgId != null)
-                {
-                    query = query.Where(e => e.OrganizationId == managerOrgId);
-                }
-                else
-                {
-                    query = query.Where(e => false);
-                }
+                if (managerOrgId != null) query = query.Where(e => e.OrganizationId == managerOrgId);
+                else query = query.Where(e => false);
             }
 
             var allEmployees = await query.AsNoTracking().ToListAsync();
-
             var userRolesDict = new Dictionary<string, IList<string>>();
             var filteredEmployees = new List<Employee>();
 
             foreach (var emp in allEmployees)
             {
                 IList<string> roles = new List<string>();
-
-                if (emp.User != null && !string.IsNullOrEmpty(emp.UserId))
-                {
-                    roles = await _userManager.GetRolesAsync(emp.User);
-                }
+                if (emp.User != null && !string.IsNullOrEmpty(emp.UserId)) roles = await _userManager.GetRolesAsync(emp.User);
 
                 if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
                 {
-                    if (roles.Contains("Admin") || roles.Contains("Manager"))
-                    {
-                        continue;
-                    }
+                    if (roles.Contains("Admin") || roles.Contains("Manager")) continue;
                 }
 
                 userRolesDict[emp.UserId ?? "SEM_ID_" + emp.Id] = roles;
@@ -163,19 +149,15 @@ namespace WEB_RelogioDePonto.Controllers
 
             ViewBag.UserRoles = userRolesDict;
             ViewBag.DebugCount = filteredEmployees.Count;
-
             return View($"{ViewPath}ListEmployees.cshtml", filteredEmployees);
         }
 
-        // --- CRIAÇÃO ---
         [HttpGet("CreateEmployee")]
         public async Task<IActionResult> CreateEmployee()
         {
             var model = new CreateEmployeeViewModel();
             var managerOrgId = await GetLoggedUserOrganizationId();
-
             await PopulateCreateLists(model, managerOrgId);
-
             return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
 
@@ -184,7 +166,6 @@ namespace WEB_RelogioDePonto.Controllers
         public async Task<IActionResult> CreateEmployee(CreateEmployeeViewModel model)
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
-
             if (!ModelState.IsValid)
             {
                 await PopulateCreateLists(model, managerOrgId);
@@ -200,7 +181,6 @@ namespace WEB_RelogioDePonto.Controllers
             }
 
             using var transaction = await _context.Database.BeginTransactionAsync();
-
             try
             {
                 var user = new IdentityUser { UserName = model.Email, Email = model.Email, EmailConfirmed = true };
@@ -224,54 +204,18 @@ namespace WEB_RelogioDePonto.Controllers
 
                     _context.Employees.Add(newEmployee);
                     await _context.SaveChangesAsync();
-                    // Adiciona claim com OrganizationId ao utilizador para permitir os filtros globais funcionarem
-                    try
-                    {
-                        var orgIdClaim = new Claim("OrganizationId", newEmployee.OrganizationId.ToString());
-                        var existing = await _userManager.GetClaimsAsync(user);
-                        if (!existing.Any(c => c.Type == "OrganizationId"))
-                        {
-                            await _userManager.AddClaimAsync(user, orgIdClaim);
-                        }
-                    }
-                    catch
-                    {
-                        // Não bloqueia o fluxo principal se não for possível gravar o claim
-                    }
                     await transaction.CommitAsync();
-
                     TempData["Success"] = "Colaborador criado com sucesso!";
                     return RedirectToAction(nameof(ListEmployees));
                 }
-
-                foreach (var error in result.Errors)
-                {
-                    ModelState.AddModelError(string.Empty, error.Description);
-                }
+                foreach (var error in result.Errors) ModelState.AddModelError(string.Empty, error.Description);
             }
-            catch (DbUpdateException ex)
-            {
-                await transaction.RollbackAsync();
-                if (ex.InnerException is Microsoft.Data.SqlClient.SqlException sqlEx && sqlEx.Number == 2627)
-                {
-                    ModelState.AddModelError("EmployeeNumber", "Este Nº Mecanográfico já existe para esta organização.");
-                }
-                else
-                {
-                    ModelState.AddModelError(string.Empty, "Erro ao gravar na base de dados.");
-                }
-            }
-            catch (Exception)
-            {
-                await transaction.RollbackAsync();
-                ModelState.AddModelError(string.Empty, "Ocorreu um erro crítico. Tente novamente.");
-            }
+            catch (Exception) { await transaction.RollbackAsync(); ModelState.AddModelError(string.Empty, "Erro crítico."); }
 
             await PopulateCreateLists(model, managerOrgId);
             return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
 
-        // --- EDIÇÃO ---
         [HttpGet("EditEmployee/{id:int}")]
         public async Task<IActionResult> EditEmployee(int id)
         {
@@ -283,27 +227,9 @@ namespace WEB_RelogioDePonto.Controllers
             if (emp == null) return NotFound();
 
             var managerOrgId = await GetLoggedUserOrganizationId();
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && emp.OrganizationId != managerOrgId)
-            {
-                return Forbid();
-            }
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
 
-            if (emp.User != null)
-            {
-                var targetRoles = await _userManager.GetRolesAsync(emp.User);
-                if (targetRoles.Contains("Admin"))
-                {
-                    TempData["Error"] = "Ação revogada: Contas de Administração do Sistema são protegidas e imutáveis.";
-                    return RedirectToAction(nameof(ListEmployees));
-                }
-            }
-
-            string currentRole = "Employee";
-            if (emp.User != null)
-            {
-                var roles = await _userManager.GetRolesAsync(emp.User);
-                currentRole = roles.FirstOrDefault() ?? "Employee";
-            }
+            if (isManager && emp.OrganizationId != managerOrgId) return Forbid();
 
             var model = new EditEmployeeViewModel
             {
@@ -314,10 +240,10 @@ namespace WEB_RelogioDePonto.Controllers
                 DepartmentId = emp.DepartmentId ?? 0,
                 OrganizationId = emp.OrganizationId,
                 IsActive = emp.IsActive,
-                SelectedRole = currentRole
+                SelectedRole = (emp.User != null) ? (await _userManager.GetRolesAsync(emp.User)).FirstOrDefault() ?? "Employee" : "Employee"
             };
 
-            await PopulateLists(model, managerOrgId);
+            await PopulateLists(model, emp.OrganizationId, isManager);
             return View($"{ViewPath}EditEmployee.cshtml", model);
         }
 
@@ -334,26 +260,18 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (emp == null) return NotFound();
 
+            bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
             var managerOrgId = await GetLoggedUserOrganizationId();
-            if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
+
+            if (isManager)
             {
                 if (emp.OrganizationId != managerOrgId) return Forbid();
                 model.SelectedRole = "Employee";
             }
 
-            if (emp.User != null)
-            {
-                var targetRoles = await _userManager.GetRolesAsync(emp.User);
-                if (targetRoles.Contains("Admin"))
-                {
-                    TempData["Error"] = "Operação Proibida: Não pode modificar dados de Administradores globais.";
-                    return RedirectToAction(nameof(ListEmployees));
-                }
-            }
-
             if (!ModelState.IsValid)
             {
-                await PopulateLists(model, managerOrgId);
+                await PopulateLists(model, emp.OrganizationId, isManager);
                 return View($"{ViewPath}EditEmployee.cshtml", model);
             }
 
@@ -371,8 +289,6 @@ namespace WEB_RelogioDePonto.Controllers
             {
                 emp.User.Email = model.Email;
                 emp.User.UserName = model.Email;
-                emp.User.NormalizedEmail = model.Email.ToUpper();
-                emp.User.NormalizedUserName = model.Email.ToUpper();
 
                 var currentRoles = await _userManager.GetRolesAsync(emp.User);
                 if (!currentRoles.Contains(model.SelectedRole))
@@ -389,7 +305,6 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListEmployees));
         }
 
-        // --- REDEFINIÇÃO DE PASSWORD ---
         [HttpPost("ResetPassword")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id, string newPassword)
@@ -435,7 +350,6 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(EditEmployee), new { id });
         }
 
-        // --- APAGAR COLABORADOR ---
         [HttpPost("DeleteEmployee/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteEmployee(int id)
@@ -443,7 +357,6 @@ namespace WEB_RelogioDePonto.Controllers
             if (!User.IsInRole("Admin")) return Forbid();
 
             using var transaction = await _context.Database.BeginTransactionAsync();
-
             try
             {
                 var emp = await _context.Employees

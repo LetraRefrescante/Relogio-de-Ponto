@@ -5,6 +5,32 @@
     ViewData["Title"] = "Pedidos de Férias";
 }
 
+@functions {
+    string GetStatusBadgeClass(ApprovalStatus status) => status switch
+    {
+        ApprovalStatus.Pending => "bg-warning-subtle text-warning border-warning-subtle",
+        ApprovalStatus.Approved => "bg-success-subtle text-success border-success-subtle",
+        ApprovalStatus.Rejected => "bg-danger-subtle text-danger border-danger-subtle",
+        _ => "bg-secondary-subtle text-secondary border-secondary-subtle"
+    };
+
+    string GetStatusIcon(ApprovalStatus status) => status switch
+    {
+        ApprovalStatus.Pending => "fa-spinner fa-spin",
+        ApprovalStatus.Approved => "fa-check-circle",
+        ApprovalStatus.Rejected => "fa-times-circle",
+        _ => "fa-question-circle"
+    };
+
+    string GetStatusLabel(ApprovalStatus status) => status switch
+    {
+        ApprovalStatus.Pending => "Pendente",
+        ApprovalStatus.Approved => "Aprovado",
+        ApprovalStatus.Rejected => "Recusado",
+        _ => status.ToString()
+    };
+}
+
 <div class="container-fluid mt-2">
     <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
         <div>
@@ -45,26 +71,11 @@
                                         </span>
                                     </td>
                                     <td>
-                                        @switch (pedido.Status)
-                                        {
-                                            case ApprovalStatus.Pending:
-                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-3 py-2 small">
-                                                    <i class="fas fa-spinner fa-spin me-1"></i> Pendente
-                                                </span>
-                                                break;
-                                            case ApprovalStatus.Approved:
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3 py-2 small">
-                                                    <i class="fas fa-check-circle me-1"></i> Aprovado
-                                                </span>
-                                                break;
-                                            case ApprovalStatus.Rejected:
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3 py-2 small">
-                                                    <i class="fas fa-times-circle me-1"></i> Recusado
-                                                </span>
-                                                break;
-                                        }
+                                        <span class="badge border rounded-pill px-3 py-2 small @GetStatusBadgeClass(pedido.Status)">
+                                            <i class="fas @GetStatusIcon(pedido.Status) me-1"></i> @GetStatusLabel(pedido.Status)
+                                        </span>
                                     </td>
-                                    <td class="pe-4 text-muted small italic">
+                                    <td class="pe-4 text-muted small fst-italic">
                                         @(string.IsNullOrEmpty(pedido.ManagerNotes) ? "—" : pedido.ManagerNotes)
                                     </td>
                                 </tr>
@@ -86,6 +97,7 @@
     </div>
 </div>
 
+@* Modal Novo Pedido *@
 <div class="modal fade" id="modalNovoPedido" tabindex="-1" aria-labelledby="modalNovoPedidoLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4">

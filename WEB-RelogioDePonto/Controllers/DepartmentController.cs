@@ -127,7 +127,6 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}EditDepartment.cshtml", dept);
         }
 
-        // --- EDITAR DEPARTAMENTO ---
         [HttpPost("EditDepartment/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> EditDepartment(int id, Department model)
@@ -180,6 +179,35 @@ namespace WEB_RelogioDePonto.Controllers
             await _context.SaveChangesAsync();
 
             TempData["Success"] = "Departamento atualizado com sucesso!";
+            return RedirectToAction(nameof(ListDepartments));
+        }
+
+        // --- APAGAR DEPARTAMENTO ---
+        [HttpPost("DeleteDepartment/{id:int}")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeleteDepartment(int id)
+        {
+            var dept = await _context.Departments.IgnoreQueryFilters().FirstOrDefaultAsync(d => d.Id == id);
+            if (dept == null) return NotFound();
+
+            var managerOrgId = await GetLoggedUserOrganizationId();
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && dept.OrganizationId != managerOrgId)
+            {
+                return Forbid();
+            }
+
+            // Opcional: Validar se existem colaboradores associados antes de apagar
+            var hasEmployees = await _context.Employees.IgnoreQueryFilters().AnyAsync(e => e.DepartmentId == id);
+            if (hasEmployees)
+            {
+                TempData["Error"] = "Não é possível eliminar este departamento porque existem colaboradores associados a ele.";
+                return RedirectToAction(nameof(EditDepartment), new { id = id });
+            }
+
+            _context.Departments.Remove(dept);
+            await _context.SaveChangesAsync();
+
+            TempData["Success"] = "Departamento eliminado com sucesso!";
             return RedirectToAction(nameof(ListDepartments));
         }
     }

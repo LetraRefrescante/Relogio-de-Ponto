@@ -1,6 +1,53 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Política de Privacidade";
 }
-<h1>@ViewData["Title"]</h1>
 
-<p>Use this page to detail your site's privacy policy.</p>
+<div class="container py-4 py-md-5">
+    <div class="row justify-content-center">
+        <div class="col-12 col-md-10 col-lg-8">
+
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4 p-md-5">
+
+                    <div class="mb-4 text-center">
+                        <i class="fas fa-shield-alt text-primary fs-1 mb-3"></i>
+                        <h2 class="fw-bold text-dark">@ViewData["Title"]</h2>
+                        <p class="text-muted small">Última atualização: @DateTime.Now.ToString("dd/MM/yyyy")</p>
+                    </div>
+
+                    <hr class="my-4 border-light-subtle">
+
+                    <div class="content text-secondary">
+                        <h5 class="fw-bold text-dark mb-3">Introdução</h5>
+                        <p>A proteção da sua privacidade é uma prioridade para nós. Esta Política de Privacidade descreve como recolhemos, utilizamos e protegemos as informações fornecidas no âmbito do sistema de gestão de assiduidade.</p>
+
+                        <h5 class="fw-bold text-dark mt-4 mb-3">Recolha de Dados</h5>
+                        <p>Recolhemos apenas as informações necessárias para o funcionamento do sistema, incluindo:</p>
+                        <ul class="mb-4">
+                            <li>Dados de identificação do colaborador.</li>
+                            <li>Registos de data, hora e geolocalização no momento da picagem de ponto.</li>
+                            <li>Tipo de interação (Entrada, Saída, Pausa).</li>
+                        </ul>
+
+                        <h5 class="fw-bold text-dark mt-4 mb-3">Como utilizamos a sua informação</h5>
+                        <p>Os dados recolhidos servem exclusivamente para a gestão de assiduidade, verificação de cumprimento de horário e validação de local de trabalho. Não partilhamos os seus dados com terceiros sem consentimento, exceto por obrigação legal.</p>
+
+                        <h5 class="fw-bold text-dark mt-4 mb-3">Segurança</h5>
+                        <p>Implementámos medidas técnicas e organizativas adequadas para proteger os seus dados pessoais contra acesso, alteração ou divulgação não autorizada.</p>
+
+                        <h5 class="fw-bold text-dark mt-4 mb-3">Os seus direitos</h5>
+                        <p>Tem o direito de aceder, retificar ou solicitar a eliminação dos seus dados a qualquer momento. Para exercer estes direitos, por favor contacte o administrador do sistema da sua organização.</p>
+                    </div>
+
+                    <div class="mt-5 text-center">
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-primary px-4 rounded-3">
+                            <i class="fas fa-home me-2"></i>Voltar ao Início
+                        </a>
+                    </div>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>

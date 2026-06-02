@@ -60,7 +60,8 @@ namespace WEB_RelogioDePonto.Services
                 {
                     var tempoBruto = CalcularTempoEfetivo(diaPicagens);
 
-                    // Lógica de almoço: aplica-se se for dia de trabalho completo (Normal)
+                    // Lógica de almoço original mantida: aplica-se se for dia de trabalho completo (Normal)
+                    // e o colaborador não registou as pausas manualmente (apenas Entrada e Saída)
                     TimeSpan tempoAjustado = (diaPicagens.Count <= 2 && tempoBruto.TotalHours > 5)
                         ? tempoBruto - _lunchBreak
                         : tempoBruto;
@@ -116,29 +117,39 @@ namespace WEB_RelogioDePonto.Services
             };
         }
 
+        /// <summary>
+        /// Calcula as horas efetivas de trabalho utilizando tracking de estados em vez de saltos fixos de índice.
+        /// </summary>
         private TimeSpan CalcularTempoEfetivo(List<TimeClockEntry> entries)
         {
+            if (entries == null || !entries.Any()) return TimeSpan.Zero;
+
             TimeSpan total = TimeSpan.Zero;
             var sorted = entries.OrderBy(e => e.EntryDateTime).ToList();
 
-            for (int i = 0; i < sorted.Count - 1; i++)
-            {
-                var atual = sorted[i];
-                var proximo = sorted[i + 1];
+            DateTimeOffset? lastClockIn = null;
 
-                // Considera o tempo entre um ClockIn e um ClockOut
-                if (atual.EntryType == EntryType.ClockIn && proximo.EntryType == EntryType.ClockOut)
+            foreach (var entry in sorted)
+            {
+                // Se for uma entrada em serviço ou fim de pausa, guarda o marco temporal de início
+                if (entry.EntryType == EntryType.ClockIn || entry.EntryType == EntryType.EndBreak)
                 {
-                    total += (proximo.EntryDateTime.ToLocalTime() - atual.EntryDateTime.ToLocalTime());
-                    i++;
+                    lastClockIn = entry.EntryDateTime;
+                }
+                // Se for uma saída ou início de pausa, e houver um par de entrada aberto, acumula o tempo
+                else if ((entry.EntryType == EntryType.ClockOut || entry.EntryType == EntryType.StartBreak) && lastClockIn != null)
+                {
+                    total += (entry.EntryDateTime.ToLocalTime() - lastClockIn.Value.ToLocalTime());
+                    lastClockIn = null; // Fecha o bloco atual para o próximo ciclo
                 }
             }
+
             return total;
         }
 
         private bool IsDiaDeDescanso(DateTime date, PortugalPublicHoliday calendar) =>
             date.DayOfWeek == DayOfWeek.Saturday ||
             date.DayOfWeek == DayOfWeek.Sunday ||
-            calendar.IsPublicHoliday(date); 
+            calendar.IsPublicHoliday(date);
     }
 }

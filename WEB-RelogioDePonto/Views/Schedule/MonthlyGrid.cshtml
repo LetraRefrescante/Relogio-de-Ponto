@@ -1,4 +1,6 @@
 ﻿@model WEB_RelogioDePonto.ViewModels.ScheduleMatrixViewModel
+@using System.Text.Json
+
 @{
     ViewData["Title"] = "Horário Mensal";
     string[] diasSemana = { "Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb" };
@@ -11,42 +13,36 @@
     nomeMes = char.ToUpper(nomeMes[0]) + nomeMes.Substring(1);
 
     var feriadosLista = ViewBag.FeriadosJson as List<string> ?? new List<string>();
-
-    // Detetar se há uma organização selecionada na QueryString atual
     string orgSelecionadaId = Context.Request.Query["organizationId"].ToString();
     bool temOrganizacaoSelecionada = !string.IsNullOrEmpty(orgSelecionadaId);
+
+    // Definição centralizada de períodos para sincronizar C# e JS
+    var periodos = new[]
+    {
+        new { Id = 0, Nome = "Normal", Cor = "cell-period-0", DefaultTime = "08:00 - 17:00" },
+        new { Id = 1, Nome = "Folga", Cor = "cell-period-1", DefaultTime = "09:00 - 18:30" },
+        new { Id = 2, Nome = "Férias", Cor = "cell-period-2", DefaultTime = "08:00 - 17:00" },
+        new { Id = 3, Nome = "Feriado", Cor = "cell-period-3", DefaultTime = "09:00 - 18:30" },
+        new { Id = 4, Nome = "Ponte", Cor = "cell-period-4", DefaultTime = "08:00 - 17:00" },
+        new { Id = 5, Nome = "½ Dia", Cor = "cell-period-5", DefaultTime = "08:00 - 12:30" }
+    };
 }
 
 <div class="container-fluid mt-4">
     <div class="card shadow-sm border-0 rounded-4 mb-4">
         <div class="card-body bg-white p-4">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
-
                 <h4 class="mb-0 text-dark fw-bold d-flex align-items-center gap-2">
-                    <span class="bg-primary bg-opacity-10 text-primary p-2 rounded-3 d-flex align-items-center justify-content-center">
-                        <i class="bi bi-calendar3 fs-5"></i>
-                    </span>
+                    <span class="bg-primary bg-opacity-10 text-primary p-2 rounded-3"><i class="bi bi-calendar3 fs-5"></i></span>
                     Editar horário
                 </h4>
 
                 <div class="btn-group shadow-sm bg-white rounded-3">
-                    <a class="btn btn-outline-light border-secondary-subtle text-dark"
-                       asp-action="MonthlyGrid"
-                       asp-route-locationId="@Model.SelectedLocationId"
-                       asp-route-active="@Model.OnlyActive"
-                       asp-route-year="@dataAnterior.Year"
-                       asp-route-month="@dataAnterior.Month">
+                    <a class="btn btn-outline-light border-secondary-subtle text-dark" asp-action="MonthlyGrid" asp-route-locationId="@Model.SelectedLocationId" asp-route-active="@Model.OnlyActive" asp-route-year="@dataAnterior.Year" asp-route-month="@dataAnterior.Month">
                         <i class="bi bi-chevron-left me-1"></i> Anterior
                     </a>
-                    <span class="btn btn-light border-secondary-subtle fw-bold px-4 text-primary" style="cursor: default;">
-                        @nomeMes @Model.Year
-                    </span>
-                    <a class="btn btn-outline-light border-secondary-subtle text-dark"
-                       asp-action="MonthlyGrid"
-                       asp-route-locationId="@Model.SelectedLocationId"
-                       asp-route-active="@Model.OnlyActive"
-                       asp-route-year="@dataSeguinte.Year"
-                       asp-route-month="@dataSeguinte.Month">
+                    <span class="btn btn-light border-secondary-subtle fw-bold px-4 text-primary" style="cursor: default;">@nomeMes @Model.Year</span>
+                    <a class="btn btn-outline-light border-secondary-subtle text-dark" asp-action="MonthlyGrid" asp-route-locationId="@Model.SelectedLocationId" asp-route-active="@Model.OnlyActive" asp-route-year="@dataSeguinte.Year" asp-route-month="@dataSeguinte.Month">
                         Seguinte <i class="bi bi-chevron-right ms-1"></i>
                     </a>
                 </div>
@@ -79,474 +75,250 @@
                         }
                         else
                         {
-                            <option value="">-- Todos os Departamentos --</option>
-                            @if (Model.Departments != null && Model.Departments.Any())
-                            {
-                                foreach (var dept in Model.Departments)
-                                {
-                                    <option value="@dept.Value" selected="@dept.Selected">@dept.Text</option>
-                                }
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="col-12 col-md-3">
-                    <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Local de Trabalho</label>
-                    <select id="filterLocationId" name="locationId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
-                        <option value="">-- Selecione o Local --</option>
-                        @if (ViewBag.Locations != null)
-                        {
-                            foreach (var loc in (IEnumerable<SelectListItem>)ViewBag.Locations)
-                            {
-                                <option value="@loc.Value" selected="@(Model.SelectedLocationId.ToString() == loc.Value)">@loc.Text</option>
-                            }
-                        }
-                    </select>
-                </div>
-
-                <div class="col-12 col-md-3">
-                    <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Mostrar Inativos?</label>
-                    <select id="filterActive" name="active" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
-                        <option value="true" selected="@(Model.OnlyActive == true)">Não (Apenas Ativos)</option>
-                        <option value="false" selected="@(Model.OnlyActive == false)">Sim (Todos)</option>
-                    </select>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-5">
-        <div class="table-responsive custom-scrollbar" style="max-height: 70vh;">
-            <table class="table table-bordered table-schedule align-middle mb-0 text-center">
-                <thead class="sticky-top shadow-sm" style="z-index: 4;">
-                    <tr>
-                        <th class="text-start align-middle px-4 border-end-0" style="min-width: 240px; z-index: 5; left: 0; position: sticky; background: #1a1d20; color: #ffffff; border-bottom: 2px solid #000;">
-                            Colaborador
-                        </th>
-                        @foreach (var day in Model.DaysInMonth)
-                        {
-                            var isFeriadoNacional = feriadosLista.Contains(day.ToString("yyyy-MM-dd"));
-                            var fimDeSemana = day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday;
-
-                            var bgColor = (isFeriadoNacional || fimDeSemana) ? "#2c3034" : "#1a1d20";
-                            var dayTextColor = (isFeriadoNacional || fimDeSemana) ? "text-warning" : "text-white";
-                            var weekDayColor = (isFeriadoNacional || fimDeSemana) ? "#ffc107" : "#adb5bd";
-
-                            <th class="p-2 border-bottom-0" style="min-width: 95px; background-color: @bgColor; border-bottom: 2px solid #000; border-right: 1px solid #343a40;">
-                                <div class="small fw-semibold text-uppercase" style="font-size: 0.65rem; letter-spacing: 0.5px; color: @weekDayColor; opacity: 0.9;">
-                                    @diasSemana[(int)day.DayOfWeek]
-                                </div>
-                                <div class="fs-5 fw-bold d-flex justify-content-center align-items-center gap-1 @dayTextColor">
-                                    @day.Day
-                                    @if (isFeriadoNacional)
-                                    {
-                                        <i class="bi bi-star-fill" style="font-size: 0.65rem; color: #ffc107;" title="Feriado Nacional"></i>
-                                    }
-                                </div>
-                            </th>
-                        }
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (!Model.Rows.Any())
-                    {
-                        <tr>
-                            <td colspan="@(Model.DaysInMonth.Count + 1)" class="text-muted text-center py-5 bg-white">
-                                <div class="d-flex flex-column align-items-center justify-content-center opacity-50 py-4">
-                                    <i class="bi bi-inboxes fs-1 mb-3"></i>
-                                    <h5 class="fw-bold">Sem dados para mostrar</h5>
-                                    <p class="mb-0">Selecione um Local ou altere os filtros acima.</p>
-                                </div>
-                            </td>
-                        </tr>
-                    }
-                    else
-                    {
-                        @foreach (var row in Model.Rows)
-                        {
-                            <tr class="bg-white">
-                                <td class="text-start px-4 shadow-sm" style="position: sticky; left: 0; background: #ffffff; z-index: 2; box-shadow: 2px 0 5px rgba(0,0,0,0.04) !important; border-right: 2px solid #e2e8f0;">
-                                    <div class="fw-bold text-dark text-truncate" style="max-width: 190px; font-size: 0.9rem;">@row.EmployeeName</div>
-                                    <div class="d-flex align-items-center gap-2 mt-1">
-                                        <span class="badge bg-light text-secondary border border-secondary-subtle fw-normal">@row.DepartmentName</span>
-                                        <small class="text-muted" style="font-size: 0.7rem;">Nº @row.EmployeeNumber</small>
-                                    </div>
-                                </td>
-
-                                @foreach (var day in Model.DaysInMonth)
-                                {
-                                    var signalValue = row.DailyShiftIds[day];
-
-                                    string periodClass = "";
-                                    string displayText = "";
-                                    string initialPeriodEnum = "";
-                                    string defaultTime = "";
-
-                                    if (signalValue == -1)
-                                    {
-                                        bool isActualHoliday = feriadosLista.Contains(day.ToString("yyyy-MM-dd"));
-                                        periodClass = isActualHoliday ? "cell-period-3" : "cell-period-1";
-                                        displayText = isActualHoliday ? "Feriado" : "Folga";
-                                        initialPeriodEnum = isActualHoliday ? "3" : "1";
-                                        defaultTime = "09:00 - 18:30";
-                                    }
-                                    else if (signalValue == 0)
-                                    {
-                                        periodClass = "cell-period-0";
-                                        displayText = "Normal";
-                                        initialPeriodEnum = "0";
-                                        defaultTime = "08:00 - 17:00";
-                                    }
-                                    else if (signalValue < -9)
-                                    {
-                                        int periodId = Math.Abs(signalValue) - 10;
-                                        initialPeriodEnum = periodId.ToString();
-                                        periodClass = $"cell-period-{periodId}";
-
-                                        string[] nomes = { "Normal", "Folga", "Férias", "Feriado", "Ponte", "½ Dia" };
-                                        displayText = nomes[periodId];
-                                        defaultTime = periodId == 5 ? "08:00 - 12:30" : (periodId == 2 ? "" : "Editado");
-                                    }
-
-                                    <td class="p-1 cell-schedule cell-clickable @periodClass"
-                                        id="cell-@row.EmployeeId-@day.ToString("yyyy-MM-dd")"
-                                        data-day="@day.ToString("yyyy-MM-dd")"
-                                        data-emp="@row.EmployeeId"
-                                        data-empname="@row.EmployeeName"
-                                        data-period="@initialPeriodEnum"
-                                        data-desc=""
-                                        data-location=""
-                                        onclick="openEventModal(this)">
-                                        <div class="d-flex flex-column justify-content-center h-100 target-label rounded-2 px-1">
-                                            <div class="fw-bold" style="font-size: 0.8rem;">@displayText</div>
-                                            <div class="opacity-75" style="font-size:0.65rem;">@defaultTime</div>
-                                        </div>
-                                    </td>
-                                }
-                            </tr>
+                            <option value="">-- Todos os Departamentos --</option> @foreach (var dept in Model.Departments) {
+                            <option value="@dept.Value" selected="@dept.Selected">@dept.Text</option>
                         }
                     }
-                </tbody>
-            </table>
-        </div>
+                </select>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Local de Trabalho</label>
+                <select id="filterLocationId" name="locationId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
+                    <option value="">-- Selecione o Local --</option>
+                    @if (ViewBag.Locations != null)
+                    {
+                        foreach (var loc in (IEnumerable<SelectListItem>)ViewBag.Locations)
+                        {
+                            <option value="@loc.Value" selected="@(Model.SelectedLocationId.ToString() == loc.Value)">@loc.Text</option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="col-12 col-md-3">
+                <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Mostrar Inativos?</label>
+                <select id="filterActive" name="active" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
+                    <option value="true" selected="@(Model.OnlyActive == true)">Não (Apenas Ativos)</option>
+                    <option value="false" selected="@(Model.OnlyActive == false)">Sim (Todos)</option>
+                </select>
+            </div>
+        </form>
     </div>
 </div>
 
-<div class="modal fade" id="eventModal" data-bs-backdrop="static" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header bg-light border-bottom-0 pb-0 pt-4 px-4">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="bg-primary bg-opacity-10 text-primary p-2 rounded-circle d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                        <i class="bi bi-calendar2-event-fill"></i>
-                    </div>
-                    <h5 class="modal-title fw-bold text-dark">Editar Turno</h5>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-
-            <div class="modal-body px-4 pt-3 pb-4">
-                <div class="bg-light rounded-3 p-3 mb-4 border">
-                    <p class="mb-1 small text-muted text-uppercase tracking-wide">Data selecionada</p>
-                    <p class="mb-2 fw-bold text-dark fs-6" id="modalDateLabel">...</p>
-                    <p class="mb-1 small text-muted text-uppercase tracking-wide">Colaborador</p>
-                    <p class="mb-0 fw-bold text-primary fs-6" id="modalEmpLabel">...</p>
-                </div>
-
-                <input type="hidden" id="modalEmpId" />
-                <input type="hidden" id="modalDateIso" />
-
-                <div class="form-floating mb-3">
-                    <select id="modalLocationId" class="form-select rounded-3">
-                        <option value="">-- Automático / Sem alteração --</option>
-                        @if (ViewBag.Locations != null)
-                        {
-                            foreach (var loc in (IEnumerable<SelectListItem>)ViewBag.Locations)
-                            {
-                                <option value="@loc.Value">@loc.Text</option>
+<div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-5">
+    <div class="table-responsive custom-scrollbar" style="max-height: 70vh;">
+        <table class="table table-bordered table-schedule align-middle mb-0 text-center">
+            <thead class="sticky-top shadow-sm" style="z-index: 4;">
+                <tr>
+                    <th class="text-start align-middle px-4 border-end-0" style="min-width: 240px; z-index: 5; left: 0; position: sticky; background: #1a1d20; color: #ffffff; border-bottom: 2px solid #000;">Colaborador</th>
+                    @foreach (var day in Model.DaysInMonth)
+                    {
+                        var isFeriadoNacional = feriadosLista.Contains(day.ToString("yyyy-MM-dd"));
+                        var fimDeSemana = day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday;
+                        var bg = (isFeriadoNacional || fimDeSemana) ? "#2c3034" : "#1a1d20";
+                        <th class="p-2 border-bottom-0" style="min-width: 95px; background-color: @bg; border-bottom: 2px solid #000; border-right: 1px solid #343a40;">
+                            <div class="small fw-semibold text-uppercase" style="font-size: 0.65rem; color: @((isFeriadoNacional || fimDeSemana) ? "#ffc107" : "#adb5bd")">@diasSemana[(int)day.DayOfWeek]</div>
+                            <div class="fs-5 fw-bold d-flex justify-content-center align-items-center gap-1 @((isFeriadoNacional || fimDeSemana) ? "text-warning" : "text-white")">
+                                @day.Day @if (isFeriadoNacional) {
+                                <i class="bi bi-star-fill" style="font-size: 0.65rem; color: #ffc107;"></i>
                             }
+                        </div>
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (!Model.Rows.Any())
+            {
+                <tr><td colspan="@(Model.DaysInMonth.Count + 1)" class="text-muted text-center py-5">Sem dados</td></tr>
+            }
+            else
+            {
+                @foreach (var row in Model.Rows)
+                {
+                    <tr class="bg-white">
+                        <td class="text-start px-4 shadow-sm" style="position: sticky; left: 0; background: #ffffff; z-index: 2; border-right: 2px solid #e2e8f0;">
+                            <div class="fw-bold text-dark" style="font-size: 0.9rem;">@row.EmployeeName</div>
+                            <div class="d-flex align-items-center gap-2 mt-1">
+                                <span class="badge bg-light text-secondary border fw-normal">@row.DepartmentName</span>
+                            </div>
+                        </td>
+                        @foreach (var day in Model.DaysInMonth)
+                        {
+                            var signal = row.DailyShiftIds[day];
+                            var isFeriado = feriadosLista.Contains(day.ToString("yyyy-MM-dd"));
+
+                            // Determinar classe e dados iniciais logicamente
+                            int pId = (signal == -1) ? (isFeriado ? 3 : 1) : (signal == 0 ? 0 : Math.Abs(signal) - 10);
+                            var pData = periodos.FirstOrDefault(p => p.Id == pId) ?? periodos[0];
+
+                            <td class="p-1 cell-schedule cell-clickable @pData.Cor"
+                                id="cell-@row.EmployeeId-@day.ToString("yyyy-MM-dd")"
+                                data-day="@day.ToString("yyyy-MM-dd")"
+                                data-emp="@row.EmployeeId"
+                                data-empname="@row.EmployeeName"
+                                data-period="@pId"
+                                onclick="ScheduleManager.openModal(this)">
+                                <div class="d-flex flex-column justify-content-center h-100 target-label rounded-2 px-1">
+                                    <div class="fw-bold" style="font-size: 0.8rem;">@pData.Nome</div>
+                                    <div class="opacity-75" style="font-size:0.65rem;">@pData.DefaultTime</div>
+                                </div>
+                            </td>
                         }
-                    </select>
-                    <label class="text-muted">Local / Posto de Trabalho</label>
-                </div>
-
-                <div class="mb-4">
-                    <label class="form-label fw-bold text-dark small text-uppercase tracking-wide mb-2">Tipo de Período</label>
-
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <input type="radio" class="btn-check" name="periodRadio" id="pNormal" value="0" data-default-time="08:00 - 17:00" checked onchange="updateShiftTime()">
-                            <label class="btn btn-outline-success w-100 fw-semibold rounded-3 py-2" for="pNormal">Normal</label>
-                        </div>
-                        <div class="col-6">
-                            <input type="radio" class="btn-check" name="periodRadio" id="pFolga" value="1" data-default-time="09:00 - 18:30" onchange="updateShiftTime()">
-                            <label class="btn btn-outline-secondary w-100 fw-semibold rounded-3 py-2" for="pFolga">Folga</label>
-                        </div>
-                        <div class="col-6">
-                            <input type="radio" class="btn-check" name="periodRadio" id="pFerias" value="2" data-default-time="08:00 - 17:00" onchange="updateShiftTime()">
-                            <label class="btn btn-outline-warning w-100 fw-semibold rounded-3 py-2" for="pFerias">Férias</label>
-                        </div>
-                        <div class="col-6">
-                            <input type="radio" class="btn-check" name="periodRadio" id="pFeriado" value="3" data-default-time="09:00 - 18:30" onchange="updateShiftTime()">
-                            <label class="btn btn-outline-danger w-100 fw-semibold rounded-3 py-2" for="pFeriado">Feriado</label>
-                        </div>
-                        <div class="col-6">
-                            <input type="radio" class="btn-check" name="periodRadio" id="pPonte" value="4" data-default-time="08:00 - 17:00" onchange="updateShiftTime()">
-                            <label class="btn btn-outline-info w-100 fw-semibold rounded-3 py-2" for="pPonte">Ponte</label>
-                        </div>
-                        <div class="col-6">
-                            <input type="radio" class="btn-check" name="periodRadio" id="pMeio" value="5" data-default-time="08:00 - 12:30" onchange="updateShiftTime()">
-                            <label class="btn btn-outline-dark w-100 fw-semibold rounded-3 py-2" for="pMeio">½ Dia Férias</label>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-floating mb-3" id="shiftSelectContainer">
-                    <input type="text" id="modalShiftId" class="form-control rounded-3 fw-bold text-primary" readonly value="08:00 - 17:00" />
-                    <label class="text-muted">Horário Predefinido</label>
-                </div>
-
-                <div class="form-floating mb-1">
-                    <textarea id="modalDescription" class="form-control rounded-3" style="height: 80px" placeholder="Observações"></textarea>
-                    <label class="text-muted">Observações (Opcional)</label>
-                </div>
-            </div>
-
-            <div class="modal-footer bg-light border-top-0 px-4 py-3">
-                <button type="button" class="btn btn-link text-muted text-decoration-none fw-semibold" data-bs-dismiss="modal">Cancelar</button>
-                <button type="button" class="btn btn-primary fw-bold px-4 rounded-pill shadow-sm" onclick="saveEventFromModal()">
-                    <i class="bi bi-check2-circle me-1"></i> Guardar Evento
-                </button>
-            </div>
-        </div>
-    </div>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+</div>
 </div>
 
 @Html.AntiForgeryToken()
 
-<script>
-    let activeCell = null;
-    let modalObj = null;
+<div class="modal fade" id="eventModal" data-bs-backdrop="static" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header bg-light border-bottom-0 pb-0 pt-4 px-4">
+                <h5 class="modal-title fw-bold">Editar Turno</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body px-4 pt-3 pb-4">
+                <div class="bg-light rounded-3 p-3 mb-4 border">
+                    <p class="mb-1 small text-muted text-uppercase">Data: <span class="fw-bold text-dark" id="modalDateLabel"></span></p>
+                    <p class="mb-0 small text-muted text-uppercase">Colaborador: <span class="fw-bold text-primary" id="modalEmpLabel"></span></p>
+                </div>
+                <input type="hidden" id="modalEmpId" />
+                <input type="hidden" id="modalDateIso" />
+                <div class="form-floating mb-3">
+                    <select id="modalLocationId" class="form-select rounded-3">
+                        <option value="">-- Automático --</option>
+                        @foreach (var loc in (IEnumerable<SelectListItem>)ViewBag.Locations)
+                        {
+                            <option value="@loc.Value">@loc.Text</option>
+                        }
+                    </select>
+                    <label>Local de Trabalho</label>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold small text-uppercase mb-2">Tipo de Período</label>
+                    <div class="row g-2">
+                        @foreach (var p in periodos)
+                        {
+                            <div class="col-6">
+                                <input type="radio" class="btn-check" name="periodRadio" id="p_@p.Id" value="@p.Id" data-time="@p.DefaultTime" onchange="ScheduleManager.updateTime()">
+                                <label class="btn btn-outline-secondary w-100 fw-semibold rounded-3 py-2" for="p_@p.Id">@p.Nome</label>
+                            </div>
+                        }
+                    </div>
+                </div>
+                <div class="form-floating mb-3">
+                    <input type="text" id="modalShiftId" class="form-control rounded-3 fw-bold text-primary" readonly />
+                    <label>Horário Predefinido</label>
+                </div>
+            </div>
+            <div class="modal-footer bg-light border-top-0 px-4 py-3">
+                <button type="button" class="btn btn-link text-muted" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary fw-bold px-4 rounded-pill" onclick="ScheduleManager.save()">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
-    document.addEventListener("DOMContentLoaded", () => {
-        modalObj = new bootstrap.Modal(document.getElementById('eventModal'));
-
-        // Elementos do Filtro
-        const form = document.getElementById('filterForm');
-        const orgSelect = document.getElementById('filterOrganizationId');
-        const deptSelect = document.getElementById('filterDepartmentId');
-        const locSelect = document.querySelector('select[name="locationId"]');
-        const activeSelect = document.querySelector('select[name="active"]');
-
-        // Lógica de Submissão do Filtro ao mudar de Organização
-        if (orgSelect) {
-            orgSelect.addEventListener('change', function () {
-                if (deptSelect) deptSelect.value = ""; // Limpa o departamento ao mudar de organização
-                if (locSelect) locSelect.value = "";   // Limpa o local ao mudar de organização
-                form.submit();
-            });
-        }
-
-        // Listener genérico para os outros selects (submete o form ao mudar)
-        [deptSelect, locSelect, activeSelect].forEach(element => {
-            if (element) {
-                element.addEventListener('change', () => {
-                    form.submit();
-                });
-            }
-        });
-
-        // --- CARREGAMENTO INICIAL APÓS REFRESH DA PÁGINA ---
-        // Se houver uma organização selecionada no URL, carrega os dados dependentes dela
-        const urlParams = new URLSearchParams(window.location.search);
-        const currentOrg = urlParams.get('organizationId');
-
-        if (currentOrg) {
-            // Carrega os Departamentos daquela organização
-            loadDepartments(currentOrg, urlParams.get('departmentId'));
-
-            // Carrega os Locais de Trabalho daquela organização
-            loadLocations(currentOrg, urlParams.get('locationId'));
-        } else {
-            // Se nenhuma organização estiver selecionada, bloqueia e limpa os campos
-            if (deptSelect) {
-                deptSelect.innerHTML = '<option value="">-- Selecione uma Organização --</option>';
-                deptSelect.disabled = true;
-            }
-            if (locSelect) {
-                locSelect.innerHTML = '<option value="">-- Selecione uma Organização --</option>';
-                locSelect.disabled = true;
-            }
-        }
-    });
-
-    // Função para carregar os Departamentos via AJAX
-    function loadDepartments(organizationId, selectedDeptId = null) {
-        const deptSelect = document.getElementById('filterDepartmentId');
-        if (!deptSelect) return;
-
-        deptSelect.innerHTML = '<option value="">A carregar...</option>';
-        deptSelect.disabled = true;
-
-        fetch(`/Schedule/GetByOrganization?organizationId=${organizationId}`)
-            .then(response => response.json())
-            .then(data => {
-                deptSelect.innerHTML = '<option value="">-- Todos os Departamentos --</option>';
-                deptSelect.disabled = false;
-
-                data.forEach(dept => {
-                    const option = document.createElement('option');
-                    option.value = dept.id;
-                    option.text = dept.name;
-                    // Garante a correspondência mesmo comparando string com int
-                    if (selectedDeptId && dept.id.toString() === selectedDeptId.toString()) {
-                        option.selected = true;
-                    }
-                    deptSelect.appendChild(option);
-                });
-            })
-            .catch(() => {
-                deptSelect.innerHTML = '<option value="">Erro ao carregar</option>';
-            });
-    }
-
-    // Função para carregar os Locais de Trabalho via AJAX
-    function loadLocations(organizationId, selectedLocId = null) {
-        const locSelect = document.querySelector('select[name="locationId"]');
-        if (!locSelect) return;
-
-        locSelect.innerHTML = '<option value="">A carregar...</option>';
-        locSelect.disabled = true;
-
-        fetch(`/Schedule/GetLocationsByOrganization?organizationId=${organizationId}`)
-            .then(response => response.json())
-            .then(data => {
-                locSelect.innerHTML = '<option value="">-- Selecione o Local --</option>';
-                locSelect.disabled = false;
-
-                data.forEach(loc => {
-                    const option = document.createElement('option');
-                    option.value = loc.id;
-                    option.text = loc.name;
-                    // Garante a correspondência mesmo comparando string com int
-                    if (selectedLocId && loc.id.toString() === selectedLocId.toString()) {
-                        option.selected = true;
-                    }
-                    locSelect.appendChild(option);
-                });
-            })
-            .catch(() => {
-                locSelect.innerHTML = '<option value="">Erro ao carregar</option>';
-            });
-    }
-
-    // --- Funções do Modal ---
-    function openEventModal(cell) {
-        activeCell = cell;
-        document.getElementById('modalEmpId').value = cell.getAttribute('data-emp');
-        document.getElementById('modalDateIso').value = cell.getAttribute('data-day');
-        document.getElementById('modalDateLabel').innerText = cell.getAttribute('data-day');
-        document.getElementById('modalEmpLabel').innerText = cell.getAttribute('data-empname');
-
-        const cellLoc = cell.getAttribute('data-location');
-        document.getElementById('modalLocationId').value = cellLoc ? cellLoc : "@Model.SelectedLocationId";
-
-        let existingDesc = cell.getAttribute('data-desc') || "";
-        if (existingDesc.startsWith("Horário:")) {
-            const index = existingDesc.indexOf(". ");
-            existingDesc = (index !== -1) ? existingDesc.substring(index + 2) : existingDesc.replace(/^Horário:\s*[^.]+\.?\s*/, "");
-        }
-        document.getElementById('modalDescription').value = existingDesc;
-
-        const period = cell.getAttribute('data-period');
-        const radioBtn = document.querySelector(`input[name="periodRadio"][value="${period}"]`);
-        if (radioBtn) radioBtn.checked = true;
-
-        updateShiftTime();
-        modalObj.show();
-    }
-
-    function updateShiftTime() {
-        const radioSelecionado = document.querySelector('input[name="periodRadio"]:checked');
-        if (radioSelecionado) {
-            document.getElementById('modalShiftId').value = radioSelecionado.getAttribute('data-default-time');
-        }
-    }
-
-    function saveEventFromModal() {
-        const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-        const locationId = document.getElementById('modalLocationId').value;
-        const empId = document.getElementById('modalEmpId').value;
-        const dateIso = document.getElementById('modalDateIso').value;
-        const periodValue = document.querySelector('input[name="periodRadio"]:checked').value;
-        const horarioTexto = document.getElementById('modalShiftId').value;
-        const cleanDescription = document.getElementById('modalDescription').value.trim();
-
-        const fullDescription = `Horário: ${horarioTexto}. ${cleanDescription}`;
-        activeCell.className = "p-1 cell-schedule cell-clickable cell-saving";
-        activeCell.querySelector('.target-label').innerText = "A gravar...";
-
-        const formData = new FormData();
-        formData.append('employeeId', empId);
-        formData.append('dateIso', dateIso);
-        formData.append('period', periodValue);
-        formData.append('shiftId', "");
-        formData.append('description', fullDescription);
-        formData.append('locationId', locationId);
-
-        modalObj.hide();
-
-        fetch('/Schedule/SaveEvent', {
-            method: 'POST',
-            headers: { 'RequestVerificationToken': token },
-            body: formData
-        })
-        .then(res => res.json())
-        .then(data => {
-            activeCell.setAttribute('data-period', periodValue);
-            activeCell.setAttribute('data-desc', fullDescription);
-            activeCell.setAttribute('data-location', locationId);
-            activeCell.className = `p-1 cell-schedule cell-clickable cell-period-${periodValue}`;
-
-            const textos = ["Normal", "Folga", "Férias", "Feriado", "Ponte", "½ Dia"];
-            activeCell.querySelector('.target-label').innerHTML = `<div class="fw-bold" style="font-size: 0.8rem;">${textos[parseInt(periodValue)]}</div><div class="opacity-75" style="font-size:0.65rem;">${horarioTexto}</div>`;
-        })
-        .catch(() => {
-            alert('Erro ao guardar o evento. A página vai atualizar.');
-            location.reload();
-        });
-    }
+<script id="period-config-data" type="application/json">
+    @Html.Raw(JsonSerializer.Serialize(periodos))
 </script>
 
+<script>
+    // Agora o JS lê o JSON diretamente, sem Razor lá dentro
+    const PERIOD_CONFIG = JSON.parse(document.getElementById('period-config-data').textContent);
+
+    const ScheduleManager = {
+        modal: null,
+        activeCell: null,
+
+        init: function() {
+            this.modal = new bootstrap.Modal(document.getElementById('eventModal'));
+
+            // Event listeners
+            const filterInputs = ['filterOrganizationId', 'filterDepartmentId', 'filterLocationId', 'filterActive'];
+            filterInputs.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('change', () => document.getElementById('filterForm').submit());
+                }
+            });
+        },
+
+        openModal: function(cell) {
+            this.activeCell = cell;
+
+            // Leitura de atributos data-
+            const empId = cell.dataset.emp;
+            const dateIso = cell.dataset.day;
+            const empName = cell.dataset.empname;
+            const pId = cell.dataset.period;
+
+            document.getElementById('modalEmpId').value = empId;
+            document.getElementById('modalDateIso').value = dateIso;
+            document.getElementById('modalDateLabel').innerText = dateIso;
+            document.getElementById('modalEmpLabel').innerText = empName;
+
+            const radio = document.getElementById(`p_${pId}`);
+            if (radio) radio.checked = true;
+
+            this.updateTime();
+            this.modal.show();
+        },
+
+        updateTime: function() {
+            const selected = document.querySelector('input[name="periodRadio"]:checked');
+            if (selected) {
+                document.getElementById('modalShiftId').value = selected.getAttribute('data-time');
+            }
+        },
+
+        save: function() {
+            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+            const periodVal = document.querySelector('input[name="periodRadio"]:checked').value;
+            const config = PERIOD_CONFIG.find(p => p.Id == parseInt(periodVal));
+
+            const formData = new FormData();
+            formData.append('employeeId', document.getElementById('modalEmpId').value);
+            formData.append('dateIso', document.getElementById('modalDateIso').value);
+            formData.append('period', periodVal);
+            formData.append('locationId', document.getElementById('modalLocationId').value);
+
+            this.modal.hide();
+
+            fetch('/Schedule/SaveEvent', {
+                method: 'POST',
+                headers: { 'RequestVerificationToken': token },
+                body: formData
+            })
+            .then(res => {
+                if (!res.ok) throw new Error();
+
+                // Atualização da UI
+                this.activeCell.className = `p-1 cell-schedule cell-clickable ${config.Cor}`;
+                this.activeCell.dataset.period = periodVal;
+
+                // Usando HTML estruturado em vez de templates complexos para evitar confusão do editor
+                const labelDiv = this.activeCell.querySelector('.target-label');
+                labelDiv.innerHTML = `<div class="fw-bold" style="font-size: 0.8rem;">${config.Nome}</div><div class="opacity-75" style="font-size:0.65rem;">${config.DefaultTime}</div>`;
+            })
+            .catch(() => alert('Erro ao gravar dados.'));
+        }
+    };
+
+    document.addEventListener("DOMContentLoaded", () => ScheduleManager.init());
+</script>
 <style>
-    .tracking-wide {
-        letter-spacing: 0.05em;
-    }
-
-    .table-schedule {
-        border-collapse: separate;
-        border-spacing: 0;
-    }
-
-        .table-schedule td, .table-schedule th {
-            border-right: 1px solid #dee2e6;
-            border-bottom: 1px solid #dee2e6;
-        }
-
-        .table-schedule tr:last-child td {
-            border-bottom: none;
-        }
-
-        .table-schedule th:last-child, .table-schedule td:last-child {
-            border-right: none;
-        }
-
     .cell-clickable {
         cursor: pointer;
-        transition: background-color 0.15s ease, box-shadow 0.1s ease;
-        height: 60px;
-        vertical-align: middle;
+        transition: all 0.15s ease;
     }
 
         .cell-clickable:hover {
@@ -583,13 +355,6 @@
     .cell-period-5 {
         background-color: #e2d9f0 !important;
         color: #4a235a;
-        border: 1px dashed #6f42c1 !important;
-    }
-
-    .cell-saving {
-        background-color: #fff2cc !important;
-        color: #7f6000 !important;
-        font-style: italic;
     }
 
     .custom-scrollbar::-webkit-scrollbar {
@@ -606,8 +371,4 @@
         background: #cbd5e1;
         border-radius: 8px;
     }
-
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-        }
 </style>

@@ -94,8 +94,8 @@ namespace WEB_RelogioDePonto.Controllers
             {
                 OrganizationId = orgId ?? 0,
                 IsActive = true,
-                RequiresGeofence = false,
-                AllowedRadiusMeters = null,
+                RequiresGeofence = true, // Ativado por default
+                AllowedRadiusMeters = 300, // Valor padrão de 300m
                 Organizations = await GetOrgsList(orgId)
             };
 
@@ -120,9 +120,13 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
-            if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
+            // Validação de intervalo (100 - 500)
+            if (model.RequiresGeofence)
             {
-                ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 500 metros.");
+                if (!model.AllowedRadiusMeters.HasValue || model.AllowedRadiusMeters < 100 || model.AllowedRadiusMeters > 500)
+                {
+                    ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "O raio deve estar entre 100 e 500 metros.");
+                }
             }
 
             if (ModelState.IsValid)
@@ -182,7 +186,7 @@ namespace WEB_RelogioDePonto.Controllers
                 Latitude = loc.Latitude,
                 Longitude = loc.Longitude,
                 RequiresGeofence = loc.AllowedRadiusMeters > 0,
-                AllowedRadiusMeters = loc.AllowedRadiusMeters > 0 ? loc.AllowedRadiusMeters : null,
+                AllowedRadiusMeters = loc.AllowedRadiusMeters > 0 ? loc.AllowedRadiusMeters : 300,
                 IsActive = loc.IsActive,
                 Organizations = await GetOrgsList(managerOrgId)
             };
@@ -196,10 +200,13 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
 
-            // Validação de intervalo atualizada para 100-500
-            if (model.RequiresGeofence && !model.AllowedRadiusMeters.HasValue)
+            // Validação de intervalo (100 - 500)
+            if (model.RequiresGeofence)
             {
-                ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "Como ativou a limitação por raio, deve definir um valor entre 100 e 500 metros.");
+                if (!model.AllowedRadiusMeters.HasValue || model.AllowedRadiusMeters < 100 || model.AllowedRadiusMeters > 500)
+                {
+                    ModelState.AddModelError(nameof(model.AllowedRadiusMeters), "O raio deve estar entre 100 e 500 metros.");
+                }
             }
 
             if (!ModelState.IsValid)

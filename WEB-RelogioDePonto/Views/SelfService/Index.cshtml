@@ -25,6 +25,7 @@
     };
 }
 
+@* Modais *@
 <div class="modal fade" id="gpsPermissionModal" tabindex="-1" aria-labelledby="gpsModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
@@ -97,7 +98,6 @@
 
                     <div class="mb-3 text-start">
                         <label class="form-label fw-semibold small text-secondary">Local / Obra:</label>
-
                         @if (canChangeLocation)
                         {
                             <select class="form-select border-2" name="workLocationId" id="workLocationId" required>
@@ -118,7 +118,8 @@
                     <div class="d-grid gap-2" id="buttonContainer">
                         @if (currentState == null || currentState == EntryType.ClockOut)
                         {
-                            <button type="button" value="ClockIn" class="btn btn-success btn-lg py-3 rounded-3 shadow-sm action-btn">
+                            <button type="button" value="ClockIn" class="btn btn-success btn-lg py-3 rounded-3 shadow-sm action-btn"
+                                    data-original-html='<i class="fas fa-sign-in-alt me-2"></i>Entrar ao Serviço'>
                                 <i class="fas fa-sign-in-alt me-2"></i>Entrar ao Serviço
                             </button>
                         }
@@ -126,12 +127,14 @@
                         {
                             <div class="row g-2">
                                 <div class="col-6">
-                                    <button type="button" value="StartBreak" class="btn btn-warning btn-lg w-100 py-3 rounded-3 text-white action-btn">
+                                    <button type="button" value="StartBreak" class="btn btn-warning btn-lg w-100 py-3 rounded-3 text-white action-btn"
+                                            data-original-html='<i class="fas fa-coffee me-2"></i>Pausa'>
                                         <i class="fas fa-coffee me-2"></i>Pausa
                                     </button>
                                 </div>
                                 <div class="col-6">
-                                    <button type="button" value="ClockOut" class="btn btn-danger btn-lg w-100 py-3 rounded-3 action-btn">
+                                    <button type="button" value="ClockOut" class="btn btn-danger btn-lg w-100 py-3 rounded-3 action-btn"
+                                            data-original-html='<i class="fas fa-sign-out-alt me-2"></i>Sair'>
                                         <i class="fas fa-sign-out-alt me-2"></i>Sair
                                     </button>
                                 </div>
@@ -139,7 +142,8 @@
                         }
                         else if (currentState == EntryType.StartBreak)
                         {
-                            <button type="button" value="EndBreak" class="btn btn-info btn-lg py-3 rounded-3 text-white shadow-sm action-btn">
+                            <button type="button" value="EndBreak" class="btn btn-info btn-lg py-3 rounded-3 text-white shadow-sm action-btn"
+                                    data-original-html='<i class="fas fa-play me-2"></i>Retomar Trabalho'>
                                 <i class="fas fa-play me-2"></i>Retomar Trabalho
                             </button>
                         }
@@ -171,8 +175,8 @@
                                             <td class="fw-bold">@entry.EntryDateTime.ToLocalTime().ToString("HH:mm")</td>
                                             <td>
                                                 <span class="badge @(entry.EntryType == EntryType.ClockIn ? "bg-success-subtle text-success" :
-                                                                                                                            entry.EntryType == EntryType.ClockOut ? "bg-danger-subtle text-danger" :
-                                                                                                                            entry.EntryType == EntryType.StartBreak ? "bg-warning-subtle text-warning" : "bg-info-subtle text-info") rounded-pill px-2">
+                                                                                                                        entry.EntryType == EntryType.ClockOut ? "bg-danger-subtle text-danger" :
+                                                                                                                        entry.EntryType == EntryType.StartBreak ? "bg-warning-subtle text-warning" : "bg-info-subtle text-info") rounded-pill px-2">
                                                     @TraduzirAcao(entry.EntryType)
                                                 </span>
                                             </td>
@@ -200,20 +204,18 @@
             document.getElementById('digitalClock').innerText = new Date().toLocaleTimeString('pt-PT');
         }, 1000);
 
-        // Estado interno
+        // Configurações e Estado
         let pendingEntryType = null;
         const gpsPermissionModal = new bootstrap.Modal(document.getElementById('gpsPermissionModal'));
-        const gpsErrorModal      = new bootstrap.Modal(document.getElementById('gpsErrorModal'));
-
-        // Chave única para o armazenamento local do browser
+        const gpsErrorModal = new bootstrap.Modal(document.getElementById('gpsErrorModal'));
         const GPS_ALERT_SEEN_KEY = 'timeclock_gps_modal_seen';
 
-        // Clique nos botões de ação
+        // Lógica de Clique dos Botões
         document.querySelectorAll('.action-btn').forEach(btn => {
             btn.addEventListener('click', function () {
                 const locationSelect = document.getElementById('workLocationId');
 
-                // Valida o seletor de local (apenas quando está visível)
+                // Valida o seletor de local
                 if (locationSelect && !locationSelect.value) {
                     alert("Por favor, selecione um local de trabalho.");
                     return;
@@ -221,15 +223,13 @@
 
                 pendingEntryType = this.value;
 
-                // Verifica se o browser suporta geolocalização
                 if (!navigator.geolocation) {
-                    showGpsError("O seu browser não suporta geolocalização. Utilize um browser moderno.");
+                    showGpsError("O seu browser não suporta geolocalização.");
                     return;
                 }
 
-                // Valida se o utilizador já aceitou o termo explicativo anteriormente
+                // Verifica se já aceitou termos GPS
                 const alreadySeen = localStorage.getItem(GPS_ALERT_SEEN_KEY);
-
                 if (alreadySeen === 'true') {
                     requestLocationAndSubmit();
                 } else {
@@ -238,25 +238,24 @@
             });
         });
 
-        // Botão "Permitir Localização" no modal
-        document.getElementById('btnAllowGps').addEventListener('click', function () {
+        // Eventos dos Modais
+        document.getElementById('btnAllowGps').addEventListener('click', () => {
             gpsPermissionModal.hide();
             localStorage.setItem(GPS_ALERT_SEEN_KEY, 'true');
             requestLocationAndSubmit();
         });
 
-        // Botão "Cancelar" no modal
-        document.getElementById('btnDenyGps').addEventListener('click', function () {
+        document.getElementById('btnDenyGps').addEventListener('click', () => {
             gpsPermissionModal.hide();
             pendingEntryType = null;
         });
 
-        // Obter GPS e submeter
+        // Submissão
         function requestLocationAndSubmit() {
-            const form    = document.getElementById('timeClockForm');
+            const form = document.getElementById('timeClockForm');
             const buttons = document.querySelectorAll('.action-btn');
 
-            // Bloqueia os botões e dá feedback visual
+            // Feedback visual
             buttons.forEach(btn => {
                 btn.disabled = true;
                 btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> A validar posição...';
@@ -264,56 +263,38 @@
 
             document.getElementById('hiddenEntryType').value = pendingEntryType;
 
-            // Configuração otimizada para garantir a precisão máxima do GPS
-            const gpsOptions = {
-                enableHighAccuracy: true,
-                timeout: 15000, // Aumentado para 15s para estabilização do chip de GPS mobile
-                maximumAge: 0   // Força a leitura de um novo ponto, ignorando cache
-            };
+            const gpsOptions = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
 
             navigator.geolocation.getCurrentPosition(
-                function (position) {
-                    // Substitui vírgulas por pontos para evitar erros de parsing no backend C#
-                    document.getElementById('latitude').value  = position.coords.latitude.toString().replace(',', '.');
+                (position) => {
+                    document.getElementById('latitude').value = position.coords.latitude.toString().replace(',', '.');
                     document.getElementById('longitude').value = position.coords.longitude.toString().replace(',', '.');
                     form.submit();
                 },
-                function (error) {
+                (error) => {
                     resetButtons(buttons);
-
-                    let msg = "Erro desconhecido ao obter a localização.";
-                    switch (error.code) {
-                        case error.PERMISSION_DENIED:
-                            msg = "Permissão de localização negada. Por favor, ative o acesso nas definições do seu browser/telemóvel.";
-                            break;
-                        case error.POSITION_UNAVAILABLE:
-                            msg = "Sinal GPS indisponível. Tente estar mais próximo de uma janela ou área aberta.";
-                            break;
-                        case error.TIMEOUT:
-                            msg = "O telemóvel demorou muito a encontrar a posição exata. Tente novamente.";
-                            break;
-                    }
-
+                    let msg = "Erro ao obter localização.";
+                    if (error.code === error.PERMISSION_DENIED) msg = "Permissão negada. Ative o GPS nas definições.";
+                    else if (error.code === error.POSITION_UNAVAILABLE) msg = "Sinal GPS indisponível.";
+                    else if (error.code === error.TIMEOUT) msg = "Tempo excedido ao tentar obter posição.";
                     showGpsError(msg);
                 },
                 gpsOptions
             );
         }
 
-        // Mostra o modal de erro
         function showGpsError(message) {
             document.getElementById('gpsErrorMessage').textContent = message;
             gpsErrorModal.show();
         }
 
-        // Restaura os botões de ação para o estado original
         function resetButtons(buttons) {
             buttons.forEach(btn => {
                 btn.disabled = false;
-                if (btn.value === 'ClockIn') btn.innerHTML = '<i class="fas fa-sign-in-alt me-2"></i>Entrar ao Serviço';
-                if (btn.value === 'StartBreak') btn.innerHTML = '<i class="fas fa-coffee me-2"></i>Pausa';
-                if (btn.value === 'ClockOut') btn.innerHTML = '<i class="fas fa-sign-out-alt me-2"></i>Sair';
-                if (btn.value === 'EndBreak') btn.innerHTML = '<i class="fas fa-play me-2"></i>Retomar Trabalho';
+                // Restaura o conteúdo usando o atributo personalizado data-original-html
+                if (btn.dataset.originalHtml) {
+                    btn.innerHTML = btn.dataset.originalHtml;
+                }
             });
         }
     </script>

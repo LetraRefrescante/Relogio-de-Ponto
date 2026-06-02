@@ -136,8 +136,10 @@ namespace WEB_RelogioDePonto.Controllers
                          && empIds.Contains(a.EmployeeId ?? 0))
                 .ToListAsync();
 
-            // Otimização: Carregar todos os calendários do período de uma vez
+            // --- CORREÇÃO AQUI: Adicionado .IgnoreQueryFilters() ---
+            // Sem isto, filtros globais (ex: Soft Delete ou Tenant) impedem a leitura correta das Férias/Folgas
             var todosCalendarios = await _context.EmployeeCalendars
+                .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(c => c.Date >= inicio.Date && c.Date <= fim.Date && empIds.Contains(c.EmployeeId))
                 .ToListAsync();
@@ -154,7 +156,7 @@ namespace WEB_RelogioDePonto.Controllers
                     "[TimeBank] {Nome} (ID {Id}) → {Count} picagens carregadas no período.",
                     emp.FullName, emp.Id, picagens.Count);
 
-                // Chamada atualizada com os 5 parâmetros
+                // Executa a chamada com a lógica robusta da máquina de estados atualizada
                 var (saldo, totalTrabalhado) = _calculator.CalcularEmMemoria(
                     picagens,
                     anomaliasDoEmp,

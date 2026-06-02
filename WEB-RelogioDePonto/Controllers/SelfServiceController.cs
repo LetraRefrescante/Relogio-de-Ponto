@@ -186,7 +186,7 @@ namespace WEB_RelogioDePonto.Controllers
                         CreatedByUserId = userId,
                         BaseShiftId = calendar?.BaseShiftId,
                         DeviationMinutes = compliance.deviationMinutes,
-                        IsCompliant = !compliance.isLate
+                        IsCompliant = compliance.isCompliant
                     };
 
                     _context.TimeClockEntries.Add(entry);

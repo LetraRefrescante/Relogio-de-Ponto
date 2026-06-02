@@ -4,34 +4,42 @@
     ViewData["Title"] = "Locais de Trabalho";
 }
 
-<div class="container mt-4">
+<div class="container-fluid py-3 py-md-4">
 
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="fas fa-map-marker-alt me-2 text-danger"></i>Locais de Trabalho</h2>
-        <a asp-controller="WorkLocations" asp-action="CreateWorkLocation" class="btn btn-success shadow-sm">
-            <i class="fas fa-plus me-1"></i> Novo Local
-        </a>
+    @* Cabeçalho Responsivo *@
+    <div class="mb-4">
+        <h3 class="fw-bold text-dark mb-1">
+            <i class="fas fa-map-marker-alt text-danger me-2"></i>Locais de Trabalho
+        </h3>
+        <p class="text-muted small mb-0">Gestão dos locais físicos ou virtuais de picagem.</p>
+        <div class="mt-3">
+            <a asp-controller="WorkLocations" asp-action="CreateWorkLocation" class="btn btn-success fw-medium shadow-sm rounded-3 px-4 w-100 w-md-auto text-nowrap">
+                <i class="fas fa-plus me-2 small"></i>Novo Local
+            </a>
+        </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded">
+    @* Tabela *@
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
         <div class="table-responsive">
-            <table class="table table-hover bg-white align-middle mb-0">
-                <thead class="table-dark">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
                     <tr>
-                        <th style="width: 25%">Nome</th>
-                        <th style="width: 15%">Tipo</th>
-                        <th style="width: 30%">Organização / Morada</th>
-                        <th style="width: 15%">Geofence (Raio)</th>
-                        <th style="width: 10%">Estado</th>
-                        <th style="width: 5%" class="text-center">Ações</th>
+                        <th class="ps-4">Nome</th>
+                        <th class="d-none d-md-table-cell">Tipo</th>
+                        <th>Organização / Morada</th>
+                        <th class="d-none d-lg-table-cell">Geofence</th>
+                        <th>Estado</th>
+                        <th class="text-center pe-4">Ações</th>
                     </tr>
                 </thead>
                 <tbody>
                     @if (Model == null || !Model.Any())
                     {
                         <tr>
-                            <td colspan="6" class="text-center py-4 text-muted">
-                                <i class="fas fa-info-circle me-1"></i> Nenhum local de trabalho registado.
+                            <td colspan="6" class="text-center py-5 text-muted">
+                                <i class="fas fa-map-marker-alt fs-2 d-block mb-3 opacity-25"></i>
+                                Nenhum local de trabalho registado.
                             </td>
                         </tr>
                     }
@@ -40,44 +48,40 @@
                         foreach (var item in Model)
                         {
                             <tr>
-                                <td>
-                                    <span class="fw-bold text-dark">@item.Name</span>
-                                </td>
-                                <td>
-                                    <span class="badge bg-light text-dark border shadow-sm">
-                                        <i class="fas fa-tag me-1 text-secondary"></i>
+                                <td class="ps-4 fw-bold text-dark">@item.Name</td>
+                                <td class="d-none d-md-table-cell">
+                                    <span class="badge bg-secondary-subtle text-secondary px-3 py-2 rounded-pill">
                                         @Html.DisplayFor(modelItem => item.LocationType)
                                     </span>
                                 </td>
                                 <td>
-                                    <div class="fw-bold" style="font-size: 0.9rem;">@(item.Organization?.Name ?? "Sem Organização")</div>
-                                    <div class="text-muted small text-truncate" style="max-width: 280px;" title="@item.Address">
-                                        <i class="fas fa-location-dot me-1 text-danger"></i> @(string.IsNullOrEmpty(item.Address) ? "Sem morada configurada" : item.Address)
+                                    <div class="fw-semibold small text-dark">@(item.Organization?.Name ?? "Sem Organização")</div>
+                                    <div class="text-muted small text-truncate" style="max-width: 250px;">
+                                        <i class="fas fa-map-pin me-1 text-danger"></i> @(string.IsNullOrEmpty(item.Address) ? "Sem morada" : item.Address)
                                     </div>
                                 </td>
-                                <td>
+                                <td class="d-none d-lg-table-cell">
                                     @if (item.AllowedRadiusMeters > 0)
                                     {
-                                        <span class="badge bg-warning text-dark border border-warning shadow-sm">
-                                            <i class="fas fa-circle-dot me-1 text-danger"></i> Ativo (@item.AllowedRadiusMeters m)
+                                        <span class="badge bg-warning-subtle text-warning px-3 py-2 rounded-pill border border-warning-subtle">
+                                            <i class="fas fa-circle-dot me-1"></i> @item.AllowedRadiusMeters m
                                         </span>
                                     }
                                     else
                                     {
-                                        <span class="badge bg-light text-muted border shadow-sm">
-                                            <i class="fas fa-earth-europe me-1 text-secondary"></i> Sem Restrição
+                                        <span class="badge bg-light text-muted border px-3 py-2 rounded-pill">
+                                            Sem Restrição
                                         </span>
                                     }
                                 </td>
                                 <td>
-                                    <span class="badge @(item.IsActive ? "bg-success" : "bg-danger") shadow-sm">
-                                        <i class="fas @(item.IsActive ? "fa-check" : "fa-times") me-1"></i>
+                                    <span class="badge @(item.IsActive ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger") px-3 py-2 rounded-pill">
                                         @(item.IsActive ? "Ativo" : "Inativo")
                                     </span>
                                 </td>
-                                <td class="text-center">
-                                    <a asp-controller="WorkLocations" asp-action="EditWorkLocation" asp-route-id="@item.Id" class="btn btn-sm btn-warning shadow-sm">
-                                        <i class="fas fa-edit me-1"></i>Editar
+                                <td class="text-center pe-4">
+                                    <a asp-controller="WorkLocations" asp-action="EditWorkLocation" asp-route-id="@item.Id" class="btn btn-sm btn-outline-warning rounded-3 px-3">
+                                        <i class="fas fa-edit me-1"></i> <span class="d-none d-sm-inline">Editar</span>
                                     </a>
                                 </td>
                             </tr>
@@ -88,7 +92,3 @@
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-}

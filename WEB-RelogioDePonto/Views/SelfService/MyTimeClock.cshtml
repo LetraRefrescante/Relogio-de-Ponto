@@ -5,10 +5,30 @@
     ViewData["Title"] = "O Meu Histórico";
 }
 
+@functions {
+    string TraduzirAcao(EntryType type) => type switch
+    {
+        EntryType.ClockIn => "Entrada",
+        EntryType.ClockOut => "Saída",
+        EntryType.StartBreak => "Início de Pausa",
+        EntryType.EndBreak => "Fim de Pausa",
+        _ => type.ToString()
+    };
+
+    string GetBadgeClass(EntryType type) => type switch
+    {
+        EntryType.ClockIn => "bg-success-subtle text-success border-success-subtle",
+        EntryType.ClockOut => "bg-danger-subtle text-danger border-danger-subtle",
+        EntryType.StartBreak => "bg-warning-subtle text-warning border-warning-subtle",
+        EntryType.EndBreak => "bg-info-subtle text-info border-info-subtle",
+        _ => "bg-secondary-subtle text-secondary border-secondary-subtle"
+    };
+}
+
 <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
         <h2><i class="fas fa-history me-2 text-primary"></i>O Meu Histórico</h2>
-        <a asp-controller="SelfService" asp-action="Index" class="btn btn-outline-primary shadow-sm">
+        <a asp-controller="SelfService" asp-action="Index" class="btn btn-outline-primary shadow-sm rounded-pill">
             <i class="fas fa-clock me-1"></i> Voltar ao Registo
         </a>
     </div>
@@ -35,21 +55,9 @@
                                     <td class="ps-4">@entry.EntryDateTime.ToLocalTime().ToString("dd/MM/yyyy")</td>
                                     <td class="fw-bold">@entry.EntryDateTime.ToLocalTime().ToString("HH:mm")</td>
                                     <td>
-                                        @switch (entry.EntryType)
-                                        {
-                                            case EntryType.ClockIn:
-                                                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-3">Entrada</span>
-                                                break;
-                                            case EntryType.ClockOut:
-                                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill px-3">Saída</span>
-                                                break;
-                                            case EntryType.StartBreak:
-                                                <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill px-3">Início Pausa</span>
-                                                break;
-                                            case EntryType.EndBreak:
-                                                <span class="badge bg-info-subtle text-info border border-info-subtle rounded-pill px-3">Fim Pausa</span>
-                                                break;
-                                        }
+                                        <span class="badge border rounded-pill px-3 @GetBadgeClass(entry.EntryType)">
+                                            @TraduzirAcao(entry.EntryType)
+                                        </span>
                                     </td>
                                     <td>
                                         <div class="d-flex align-items-center">
@@ -58,8 +66,14 @@
                                         </div>
                                     </td>
                                     <td class="text-center">
-                                        <i class="fas @(entry.IsLocationValid ? "fa-check-circle text-success" : "fa-times-circle text-danger")"
-                                           title="@(entry.IsLocationValid ? "Validado" : "Fora do raio")"></i>
+                                        @if (entry.IsLocationValid)
+                                        {
+                                            <i class="fas fa-check-circle text-success" title="Validado"></i>
+                                        }
+                                        else
+                                        {
+                                            <i class="fas fa-times-circle text-danger" title="Fora do raio"></i>
+                                        }
                                     </td>
                                 </tr>
                             }

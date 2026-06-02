@@ -9,6 +9,8 @@
 
 @if (isEmployee)
 {
+    <li class="sidebar-heading"><i class="fas fa-user-circle me-2"></i> Pessoal</li>
+
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="Index"><i class="fas fa-clock fa-fw sidebar-icon me-3"></i> Registar Ponto</a></li>
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="MyTimeClock"><i class="fas fa-history fa-fw sidebar-icon me-3"></i> Histórico</a></li>
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="SelfService" asp-action="TimeOffRequests"><i class="fas fa-umbrella-beach fa-fw sidebar-icon me-3"></i> Pedir Férias</a></li>
@@ -18,8 +20,9 @@
 
 @if (canAccessAdminPanel)
 {
+    <li class="sidebar-heading mt-4"><i class="fas fa-briefcase me-2"></i> Gerência Operacional</li>
+
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Admin" asp-action="Index"><i class="fas fa-chart-line fa-fw sidebar-icon me-3"></i> Dashboard</a></li>
-    <li class="sidebar-heading">Gerência Operacional</li>
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Attendance" asp-action="Index"><i class="fas fa-check-double fa-fw sidebar-icon me-3"></i> Gestão</a></li>
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Anomalies" asp-action="Index"><i class="fas fa-exclamation-triangle fa-fw sidebar-icon me-3"></i> Anomalias</a></li>
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="TimeOff" asp-action="Index"><i class="fas fa-plane-departure fa-fw sidebar-icon me-3"></i> Pedidos de Férias</a></li>
@@ -34,7 +37,8 @@
 
 @if (isAdmin)
 {
-    <li class="sidebar-heading">Administração</li>
+    <li class="sidebar-heading mt-4"><i class="fas fa-shield-alt me-2"></i> Administração</li>
+
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="Organizations" asp-action="Index"><i class="fas fa-building fa-fw sidebar-icon me-3"></i> Organizações</a></li>
     <li><a class="nav-link sidebar-link d-flex align-items-center px-3 py-2" asp-controller="AuditLogs" asp-action="Index"><i class="fas fa-user-shield fa-fw sidebar-icon me-3"></i> Logs de Auditoria</a></li>
 }

@@ -9,6 +9,7 @@
     var isEmployee = User.IsInRole("Employee");
     var canAccessAdminPanel = isAdmin || isManager;
 }
+
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -19,12 +20,25 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
-    @* Inclusão Proativa dos Bootstrap Icons necessários para a página de Horários *@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
 
     <style>
             body {
                 overflow-x: hidden;
+            }
+
+            /* Estilo dos Títulos de Secção (Melhorado) */
+            .sidebar-heading {
+                font-size: 0.65rem;
+                font-weight: 800;
+                color: #6c757d;
+                text-transform: uppercase;
+                letter-spacing: 0.05rem;
+                margin-top: 1.5rem;
+                margin-bottom: 0.5rem;
+                padding-left: 1rem;
+                padding-bottom: 0.5rem;
+                border-bottom: 1px solid #e9ecef;
             }
 
             .sidebar-link {
@@ -50,16 +64,6 @@
                 color: #6c757d;
             }
 
-            .sidebar-heading {
-                font-size: 0.7rem;
-                font-weight: 700;
-                color: #adb5bd;
-                text-transform: uppercase;
-                margin-top: 1.5rem;
-                margin-bottom: 0.5rem;
-                padding-left: 1rem;
-            }
-
             .top-header {
                 background-color: rgba(255,255,255,0.95);
                 backdrop-filter: blur(10px);
@@ -72,53 +76,48 @@
             }
 
             @@media (min-width: 992px) {
-            .offcanvas-lg {
-            position: static !important;
-            transform: none !important;
-            visibility: visible !important;
-            }
+                .offcanvas-lg {
+                    position: static !important;
+                    transform: none !important;
+                    visibility: visible !important;
+                }
             }
 
             @@media (max-width: 991.98px) {
-            .desktop-sidebar {
-            display: none;
-            }
+                .desktop-sidebar {
+                    display: none;
+                }
             }
 
             @@media (min-width: 992px) {
-            .mobile-menu-btn {
-            display: none;
+                .mobile-menu-btn {
+                    display: none;
+                }
             }
-            }
-        </style>
+    </style>
 </head>
 <body class="bg-light">
 
     @if (isSignedIn)
     {
         <div class="d-flex">
-            @* FIX 1: Adicionado flex-shrink-0 para garantir que a tabela de horários nunca esmague a largura da barra lateral *@
             <aside class="offcanvas-lg app-sidebar bg-white desktop-sidebar" style="width: 280px; min-height: 100vh; flex-shrink: 0;">
                 <div class="p-3">
                     <div class="d-flex align-items-center mb-4 mt-2 px-2">
                         <div class="bg-primary text-white rounded p-2 me-3 shadow-sm"><i class="fas fa-user-clock"></i></div>
                         <span class="fs-5 fw-bold">Relógio de Ponto</span>
                     </div>
-
                     <ul class="nav nav-pills flex-column gap-1">
                         @await Html.PartialAsync("_SidebarLinks")
                     </ul>
                 </div>
             </aside>
 
-            @* FIX 2: Adicionado min-width: 0 para que este container consiga encolher e acionar o scrollbar horizontal interno das tabelas responsivas *@
             <div class="flex-grow-1" style="min-width: 0;">
-                @* FIX 3: Removido o justify-content-between do header e adicionado um wrapper ms-auto na Partial. Desta forma o menu fica SEMPRE alinhado à direita, mesmo quando o botão mobile desaparece *@
                 <header class="top-header py-2 px-3 sticky-top d-flex align-items-center">
                     <button class="btn btn-light mobile-menu-btn border shadow-sm me-3" data-bs-toggle="offcanvas" data-bs-target="#mobileSidebar">
                         <i class="fas fa-bars"></i>
                     </button>
-
                     <div class="ms-auto">
                         <partial name="_LoginPartial" />
                     </div>
@@ -144,13 +143,26 @@
         <main class="container min-vh-100 d-flex align-items-center justify-content-center">@RenderBody()</main>
     }
 
+    @* --- CORREÇÃO: O JQUERY TEM DE CARREGAR ANTES DOS SCRIPTS --- *@
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
     <script>
+        document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('.sidebar-link').forEach(el => {
         el.addEventListener('click', () => {
         const sidebar = document.getElementById('mobileSidebar');
         const instance = bootstrap.Offcanvas.getInstance(sidebar);
         if (instance) instance.hide();
+        });
+        });
+
+        const currentPath = window.location.pathname;
+        document.querySelectorAll('.sidebar-link').forEach(link => {
+        link.classList.remove('active-menu');
+        if (link.getAttribute('href') === currentPath) {
+        link.classList.add('active-menu');
+        }
         });
         });
     </script>

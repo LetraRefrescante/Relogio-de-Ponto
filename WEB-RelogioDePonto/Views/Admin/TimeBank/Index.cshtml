@@ -5,51 +5,56 @@
     bool isAdmin = User.IsInRole("Admin");
 }
 
-<div class="container-fluid mt-4">
+<div class="container-fluid py-3 py-md-4">
+
+    @* Cabeçalho *@
     <div class="mb-4">
-        <h3 class="fw-bold text-secondary"><i class="fas fa-wallet me-2"></i>Bolsa de Horas</h3>
-        <p class="text-muted">Gestão e acompanhamento de saldo de horas dos colaboradores.</p>
+        <h3 class="fw-bold text-dark mb-1">
+            <i class="fas fa-wallet text-secondary me-2"></i>Bolsa de Horas
+        </h3>
+        <p class="text-muted small">Gestão e acompanhamento de saldo de horas dos colaboradores.</p>
     </div>
 
-    <div class="card shadow-sm border-0 mb-4 bg-light">
-        <div class="card-body">
+    @* Filtros *@
+    <div class="card border-0 shadow-sm rounded-3 mb-4">
+        <div class="card-body p-3 p-md-4">
             <form asp-action="Index" method="get" id="filterForm" class="row g-3 align-items-end">
-
                 @if (isAdmin)
                 {
-                    <div class="col-md-4">
-                        <label class="form-label fw-bold small text-muted">Empresa</label>
-                        <select id="orgSelect" name="organizationId" asp-items="ViewBag.OrganizationsList" class="form-select border-primary shadow-sm">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label fw-semibold text-dark small mb-1">Empresa</label>
+                        <select id="orgSelect" name="organizationId" asp-items="ViewBag.OrganizationsList" class="form-select border-light-subtle rounded-3 py-2">
                             <option value="">-- Todas as Empresas --</option>
                         </select>
                     </div>
                 }
 
-                <div class="col-md-4">
-                    <label class="form-label fw-bold small text-muted">Departamento</label>
-                    <select id="deptSelect" name="departmentId" asp-items="ViewBag.DepartmentsList" class="form-select shadow-sm">
+                <div class="col-12 col-md-4">
+                    <label class="form-label fw-semibold text-dark small mb-1">Departamento</label>
+                    <select id="deptSelect" name="departmentId" asp-items="ViewBag.DepartmentsList" class="form-select border-light-subtle rounded-3 py-2">
                         <option value="">-- Selecione o departamento --</option>
                     </select>
                 </div>
 
-                <div class="col-md-4">
-                    <a asp-action="Index" class="btn btn-outline-secondary w-100 shadow-sm">
-                        <i class="fas fa-eraser me-1"></i> Limpar Filtros
+                <div class="col-12 col-md-4">
+                    <a asp-action="Index" class="btn btn-light w-100 border rounded-3 py-2">
+                        <i class="fas fa-eraser me-2"></i>Limpar Filtros
                     </a>
                 </div>
             </form>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0">
+    @* Tabela *@
+    <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-dark">
+            <table class="table table-hover align-middle mb-0 text-nowrap">
+                <thead class="table-light">
                     <tr>
-                        <th class="py-3 ps-4">Nº Mecanográfico</th>
-                        <th class="py-3">Colaborador</th>
-                        <th class="py-3">Departamento</th>
-                        <th class="py-3 text-end pe-4">Saldo Acumulado (30d)</th>
+                        <th class="ps-4 d-none d-md-table-cell">Nº Mecanográfico</th>
+                        <th>Colaborador</th>
+                        <th>Departamento</th>
+                        <th class="text-end pe-4">Saldo Acumulado (30d)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -58,10 +63,10 @@
                         foreach (var item in Model.OrderBy(x => x.Nome))
                         {
                             <tr>
-                                <td class="fw-bold text-muted ps-4">@item.Codigo</td>
+                                <td class="ps-4 d-none d-md-table-cell text-muted small">@item.Codigo</td>
                                 <td class="fw-bold text-dark">@item.Nome</td>
                                 <td>
-                                    <span class="badge bg-light text-dark border">@item.Local</span>
+                                    <span class="badge bg-light text-dark border border-light-subtle rounded-pill px-3">@item.Local</span>
                                 </td>
                                 <td class="text-end fw-bold pe-4 @(item.IsNegative ? "text-danger" : "text-success")">
                                     @item.SaldoHoras
@@ -73,7 +78,7 @@
                     {
                         <tr>
                             <td colspan="4" class="text-center py-5 text-muted">
-                                <i class="fas fa-search mb-2 d-block fs-3"></i>
+                                <i class="fas fa-search fs-2 d-block mb-3 opacity-25"></i>
                                 Nenhum registo encontrado para os filtros selecionados.
                             </td>
                         </tr>
@@ -91,32 +96,19 @@
             const deptSelect = document.getElementById('deptSelect');
 
             function updateDeptState() {
-                // Se for Admin e não selecionou empresa, bloqueia o departamento
                 if (orgSelect) {
-                    if (orgSelect.value === "") {
-                        deptSelect.disabled = true;
-                    } else {
-                        deptSelect.disabled = false;
-                    }
+                    deptSelect.disabled = (orgSelect.value === "");
                 } else {
-                    // Se não for Admin, empresa é fixa, deixa o departamento sempre ativo
                     deptSelect.disabled = false;
                 }
             }
 
-            // Executa na carga da página
             updateDeptState();
 
-            // Eventos de mudança
             if (orgSelect) {
-                orgSelect.addEventListener('change', function() {
-                    this.form.submit();
-                });
+                orgSelect.addEventListener('change', () => orgSelect.form.submit());
             }
-
-            deptSelect.addEventListener('change', function() {
-                this.form.submit();
-            });
+            deptSelect.addEventListener('change', () => deptSelect.form.submit());
         });
     </script>
 }

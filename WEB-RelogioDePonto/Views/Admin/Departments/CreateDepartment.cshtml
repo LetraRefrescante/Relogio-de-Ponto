@@ -3,25 +3,36 @@
     ViewData["Title"] = "Criar Departamento";
 }
 
-<div class="container mt-5">
+<div class="container-fluid py-3 py-md-4">
     <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow border-0">
-                <div class="card-header bg-primary text-white py-3">
-                    <h5 class="mb-0"><i class="fas fa-folder-plus me-2"></i>Adicionar Departamento</h5>
-                </div>
-                <div class="card-body p-4">
+        <div class="col-12 col-md-8 col-lg-6" style="max-width: 600px;">
+
+            @* Cabeçalho / Link de Retorno Rápido *@
+            <div class="mb-4">
+                <a asp-action="ListDepartments" class="text-decoration-none text-muted small fw-medium">
+                    <i class="fas fa-arrow-left me-1 small"></i> Voltar para a Lista
+                </a>
+                <h3 class="fw-bold text-dark mt-2 mb-1">
+                    <i class="fas fa-folder-plus text-primary me-2"></i>Adicionar Departamento
+                </h3>
+                <p class="text-muted small mb-0">Crie uma nova secção ou departamento para segmentar os colaboradores.</p>
+            </div>
+
+            @* Cartão Principal do Formulário *@
+            <div class="card border-0 shadow-sm bg-white rounded-3">
+                <div class="card-body p-3 p-md-4">
+
                     <form asp-action="CreateDepartment" method="post">
                         <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
 
                         @if (User.IsInRole("Admin"))
                         {
                             <div class="mb-3">
-                                <label asp-for="OrganizationId" class="form-label fw-bold">Associar à Organização</label>
-                                <select asp-for="OrganizationId" asp-items="ViewBag.Organizations" class="form-select border-primary">
+                                <label asp-for="OrganizationId" class="form-label fw-semibold text-dark small mb-1">Associar à Organização</label>
+                                <select asp-for="OrganizationId" asp-items="ViewBag.Organizations" class="form-select border-light-subtle rounded-3 py-2">
                                     <option value="">-- Selecione a Empresa --</option>
                                 </select>
-                                <span asp-validation-for="OrganizationId" class="text-danger small"></span>
+                                <span asp-validation-for="OrganizationId" class="text-danger small mt-1 d-block"></span>
                             </div>
                         }
                         else
@@ -29,21 +40,23 @@
                             <input type="hidden" asp-for="OrganizationId" />
                         }
 
-                        <div class="mb-3">
-                            <label asp-for="Name" class="form-label fw-bold">Nome do Departamento / Secção</label>
-                            <input asp-for="Name" class="form-control" placeholder="Ex: Cozinha, Sala, Balcão, Logística..." required />
-                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        <div class="mb-4">
+                            <label asp-for="Name" class="form-label fw-semibold text-dark small mb-1">Nome do Departamento / Secção</label>
+                            <input asp-for="Name" class="form-control border-light-subtle rounded-3 py-2" placeholder="Ex: Cozinha, Sala, Balcão, Logística..." required />
+                            <span asp-validation-for="Name" class="text-danger small mt-1 d-block"></span>
                         </div>
 
-                        <hr class="my-4">
-
-                        <div class="d-flex justify-content-between">
-                            <a asp-action="ListDepartments" class="btn btn-outline-secondary">Voltar</a>
-                            <button type="submit" class="btn btn-primary px-4 fw-bold">Criar Secção</button>
+                        <div class="d-flex flex-column-reverse flex-sm-row gap-2 justify-content-end border-top pt-3">
+                            <a asp-action="ListDepartments" class="btn btn-light fw-medium border rounded-3 px-3 w-100 w-sm-auto">Cancelar</a>
+                            <button type="submit" class="btn btn-primary fw-medium rounded-3 shadow-sm px-3 w-100 w-sm-auto">
+                                <i class="fas fa-plus me-2 small"></i>Criar Secção
+                            </button>
                         </div>
                     </form>
+
                 </div>
             </div>
+
         </div>
     </div>
 </div>
@@ -52,5 +65,4 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
-
 }

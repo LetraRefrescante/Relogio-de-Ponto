@@ -3,22 +3,31 @@
 @{
     ViewData["Title"] = "Estado em Tempo Real";
 }
-<head>
-    <meta http-equiv="refresh" content="60">
-</head>
 
-<div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2><i class="fas fa-satellite-dish text-danger me-2"></i>Estado em Tempo Real</h2>
-        <a asp-action="Index" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>Voltar</a>
+@* Mantendo o meta-refresh como pediste *@
+@section Styles {
+    <meta http-equiv="refresh" content="60">
+}
+
+<div class="container-fluid py-3 py-md-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+        <div>
+            <h3 class="fw-bold text-dark mb-1">
+                <i class="fas fa-satellite-dish text-danger me-2"></i>Estado em Tempo Real
+            </h3>
+            <p class="text-muted small mb-0">Monitorização em direto da atividade dos colaboradores.</p>
+        </div>
+        <a asp-action="Index" class="btn btn-outline-secondary rounded-3 px-4">
+            <i class="fas fa-arrow-left me-1"></i>Voltar
+        </a>
     </div>
 
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
         @if (Model != null && Model.Any())
         {
             @foreach (var item in Model)
             {
-                // Determinar as cores com base no texto do status gerado no Controller
+                // MANTIDA A TUA LÓGICA ORIGINAL PARA OS ESTILOS
                 string badgeColor = "bg-secondary";
                 string borderColor = "border-secondary";
 
@@ -34,24 +43,25 @@
                 }
 
                 <div class="col">
-                    <div class="card h-100 border-0 shadow-sm border-start @borderColor border-4">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <h5 class="card-title fw-bold">@item.FullName</h5>
-                                <span class="badge @badgeColor">
+                    <div class="card h-100 border-0 shadow-sm rounded-3 border-start border-4 @borderColor">
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <h6 class="card-title fw-bold text-dark mb-0">@item.FullName</h6>
+                                <span class="badge @badgeColor rounded-pill px-3 py-1 small">
                                     @item.LastAction
                                 </span>
                             </div>
-                            <p class="card-text text-muted small mt-2">
+                            <div class="text-muted small">
                                 @if (item.LastEntryDate.HasValue)
                                 {
-                                    <span><i class="fas fa-clock me-1"></i> Último registo: @item.LastEntryDate.Value.ToString("dd/MM HH:mm")</span>
+                                    <i class="fas fa-clock me-1"></i> 
+                                    @item.LastEntryDate.Value.ToString("dd/MM HH:mm")
                                 }
                                 else
                                 {
-                                    <span>Sem registos associados.</span>
+                                    <span class="text-opacity-50">Sem registos recentes.</span>
                                 }
-                            </p>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -60,7 +70,8 @@
         else
         {
             <div class="col-12">
-                <div class="alert alert-warning">
+                <div class="alert alert-light border-0 shadow-sm rounded-3 text-center py-5 text-muted">
+                    <i class="fas fa-user-slash fs-2 d-block mb-3 opacity-50"></i>
                     Nenhum colaborador encontrado para a sua organização.
                 </div>
             </div>

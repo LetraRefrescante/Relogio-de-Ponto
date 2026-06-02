@@ -7,9 +7,7 @@
 
 <div class="container-fluid mt-4">
 
-    <!-- HEADER -->
     <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-
         <div>
             <h2 class="fw-bold text-dark mb-1">
                 <i class="bi bi-bar-chart-line-fill text-primary"></i>
@@ -67,10 +65,8 @@
                 </a>
             </div>
         }
-
     </div>
 
-    <!-- WARNING -->
     @if (ViewBag.Warning != null)
     {
         <div class="alert alert-warning shadow-sm border-0 rounded-4">
@@ -79,9 +75,7 @@
         </div>
     }
 
-    <!-- FILTROS -->
     <div class="card border-0 shadow-sm rounded-4 mb-4">
-
         <div class="card-header bg-white border-0 pt-4 px-4">
             <h5 class="fw-bold text-dark mb-0">
                 <i class="bi bi-funnel-fill text-primary"></i>
@@ -90,19 +84,14 @@
         </div>
 
         <div class="card-body px-4 pb-4">
-
-            <form asp-controller="Reports" asp-action="Index" method="get">
-
+            <form id="reportForm" asp-controller="Reports" asp-action="Index" method="get">
                 <input type="hidden" id="hiddenReportType" name="reportType" value="@activeReport" />
 
                 <div class="row g-3">
-
                     @if (User.IsInRole("Admin"))
                     {
                         <div class="col-lg-3 col-md-6">
-                            <label asp-for="SelectedOrganizationId" class="form-label fw-semibold small text-muted">
-                                Organização
-                            </label>
+                            <label asp-for="SelectedOrganizationId" class="form-label fw-semibold small text-muted">Organização</label>
                             <select asp-for="SelectedOrganizationId"
                                     asp-items="Model.Organizations"
                                     class="form-select form-select-sm select2"
@@ -113,9 +102,7 @@
                     }
 
                     <div class="col-lg-3 col-md-6">
-                        <label asp-for="SelectedDepartmentId" class="form-label fw-semibold small text-muted">
-                            Departamento
-                        </label>
+                        <label asp-for="SelectedDepartmentId" class="form-label fw-semibold small text-muted">Departamento</label>
                         <select asp-for="SelectedDepartmentId"
                                 asp-items="Model.Departments"
                                 class="form-select form-select-sm select2"
@@ -125,9 +112,7 @@
                     </div>
 
                     <div class="col-lg-3 col-md-6">
-                        <label asp-for="SelectedWorkLocationId" class="form-label fw-semibold small text-muted">
-                            Obra / Local
-                        </label>
+                        <label asp-for="SelectedWorkLocationId" class="form-label fw-semibold small text-muted">Obra / Local</label>
                         <select asp-for="SelectedWorkLocationId"
                                 asp-items="Model.WorkLocations"
                                 class="form-select form-select-sm select2"
@@ -137,9 +122,7 @@
                     </div>
 
                     <div class="col-lg-3 col-md-6">
-                        <label asp-for="SelectedEmployeeId" class="form-label fw-semibold small text-muted">
-                            Colaborador
-                        </label>
+                        <label asp-for="SelectedEmployeeId" class="form-label fw-semibold small text-muted">Colaborador</label>
                         <select asp-for="SelectedEmployeeId"
                                 asp-items="Model.Employees"
                                 class="form-select form-select-sm select2"
@@ -149,78 +132,63 @@
                     </div>
 
                     <div class="col-md-3">
-                        <label asp-for="StartDate" class="form-label fw-semibold small text-muted">
-                            Data Início
-                        </label>
-                        <input asp-for="StartDate"
-                               type="date"
-                               class="form-control form-control-sm"
-                               onchange="this.form.submit()" />
+                        <label asp-for="StartDate" class="form-label fw-semibold small text-muted">Data Início</label>
+                        <input asp-for="StartDate" type="date" class="form-control form-control-sm" onchange="this.form.submit()" />
                     </div>
 
                     <div class="col-md-3">
-                        <label asp-for="EndDate" class="form-label fw-semibold small text-muted">
-                            Data Fim
-                        </label>
-                        <input asp-for="EndDate"
-                               type="date"
-                               class="form-control form-control-sm"
-                               onchange="this.form.submit()" />
+                        <label asp-for="EndDate" class="form-label fw-semibold small text-muted">Data Fim</label>
+                        <input asp-for="EndDate" type="date" class="form-control form-control-sm" onchange="this.form.submit()" />
                     </div>
-
                 </div>
 
                 <div class="row mt-4 pt-3 border-top g-2">
-
                     <div class="col-lg-2 col-md-4 col-6">
-                        <button type="submit" onclick="setReport('daily')"
+                        <button type="button" onclick="submitWithReport('daily')"
                                 class="btn btn-sm rounded-pill fw-semibold w-100 @(activeReport == "daily" ? "btn-primary" : "btn-outline-primary")">
                             <i class="bi bi-calendar-day"></i> Diário
                         </button>
                     </div>
 
                     <div class="col-lg-2 col-md-4 col-6">
-                        <button type="submit" onclick="setReport('monthly')"
+                        <button type="button" onclick="submitWithReport('monthly')"
                                 class="btn btn-sm rounded-pill fw-semibold w-100 @(activeReport == "monthly" ? "btn-primary" : "btn-outline-primary")">
                             <i class="bi bi-calendar-month"></i> Mensal
                         </button>
                     </div>
 
                     <div class="col-lg-2 col-md-4 col-6">
-                        <button type="submit" onclick="setReport('worklocation')"
+                        <button type="button" onclick="submitWithReport('worklocation')"
                                 class="btn btn-sm rounded-pill fw-semibold w-100 @(activeReport == "worklocation" ? "btn-primary" : "btn-outline-primary")">
                             <i class="bi bi-building"></i> Obra
                         </button>
                     </div>
 
                     <div class="col-lg-2 col-md-4 col-6">
-                        <button type="submit" onclick="setReport('hours')"
+                        <button type="button" onclick="submitWithReport('hours')"
                                 class="btn btn-sm rounded-pill fw-semibold w-100 @(activeReport == "hours" ? "btn-primary" : "btn-outline-primary")">
                             <i class="bi bi-clock-history"></i> Horas
                         </button>
                     </div>
 
                     <div class="col-lg-2 col-md-4 col-6">
-                        <button type="submit" onclick="setReport('breaks')"
+                        <button type="button" onclick="submitWithReport('breaks')"
                                 class="btn btn-sm rounded-pill fw-semibold w-100 @(activeReport == "breaks" ? "btn-primary" : "btn-outline-primary")">
                             <i class="bi bi-cup-hot"></i> Pausas
                         </button>
                     </div>
 
                     <div class="col-lg-2 col-md-4 col-6">
-                        <button type="submit" onclick="setReport('irregularities')"
+                        <button type="button" onclick="submitWithReport('irregularities')"
                                 class="btn btn-sm rounded-pill fw-semibold w-100 @(activeReport == "irregularities" ? "btn-primary" : "btn-outline-primary")">
                             <i class="bi bi-exclamation-octagon"></i> Irregularidades
                         </button>
                     </div>
-
                 </div>
             </form>
-
         </div>
     </div>
 
-    <!-- RESULTADOS -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
         <div class="card-body p-0">
 
@@ -235,7 +203,6 @@
             else
             {
                 <div class="table-responsive">
-
                     @if (activeReport == "daily" || activeReport == "worklocation" || activeReport == "hours")
                     {
                         <table class="table table-hover align-middle mb-0 text-nowrap">
@@ -254,50 +221,37 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @if (!Model.DailyReportData.Any())
+                                @if (Model.DailyReportData == null || !Model.DailyReportData.Any())
                                 {
                                     <tr>
-                                        <td colspan="10" class="text-center py-5 text-muted">
-                                            Nenhum registo encontrado.
-                                        </td>
+                                        <td colspan="10" class="text-center py-5 text-muted">Nenhum registo encontrado.</td>
                                     </tr>
                                 }
-                                @foreach (var row in Model.DailyReportData)
+                                else
                                 {
-                                    <tr>
-                                        <td>@row.Data.ToString("dd/MM/yyyy")</td>
-                                        <td>
-                                            <span class="badge rounded-pill bg-dark-subtle text-dark border">
-                                                @row.EmployeeNumber
-                                            </span>
-                                        </td>
-                                        <td class="fw-semibold">@row.EmployeeName</td>
-                                        <td>@row.DepartmentName</td>
-                                        <td>
-                                            <i class="bi bi-geo-alt-fill text-danger small"></i>
-                                            @row.WorkLocationName
-                                        </td>
-                                        <td>@row.PrimeiraEntrada</td>
-                                        <td>@row.UltimaSaida</td>
-                                        <td class="fw-bold text-primary">@row.HorasTrabalhadas</td>
-                                        <td>
-                                            <span class="fw-bold @(row.IsNegative ? "text-danger" : "text-success")">
-                                                @row.SaldoDoDia
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <span class="badge rounded-pill @(row.Ocorrencia == "Normal"
-                                                                                                  ? "bg-success-subtle text-success border border-success-subtle"
-                                                                                                  : "bg-danger-subtle text-danger border border-danger-subtle")">
-                                                @row.Ocorrencia
-                                            </span>
-                                        </td>
-                                    </tr>
+                                    @foreach (var row in Model.DailyReportData)
+                                    {
+                                        <tr>
+                                            <td>@row.Data.ToString("dd/MM/yyyy")</td>
+                                            <td><span class="badge rounded-pill bg-dark-subtle text-dark border">@row.EmployeeNumber</span></td>
+                                            <td class="fw-semibold">@row.EmployeeName</td>
+                                            <td>@row.DepartmentName</td>
+                                            <td><i class="bi bi-geo-alt-fill text-danger small"></i> @row.WorkLocationName</td>
+                                            <td>@row.PrimeiraEntrada</td>
+                                            <td>@row.UltimaSaida</td>
+                                            <td class="fw-bold text-primary">@row.HorasTrabalhadas</td>
+                                            <td><span class="fw-bold @(row.IsNegative ? "text-danger" : "text-success")">@row.SaldoDoDia</span></td>
+                                            <td>
+                                                <span class="badge rounded-pill @(row.Ocorrencia == "Normal" ? "bg-success-subtle text-success border border-success-subtle" : "bg-danger-subtle text-danger border border-danger-subtle")">
+                                                    @row.Ocorrencia
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    }
                                 }
                             </tbody>
                         </table>
                     }
-
                     else if (activeReport == "monthly")
                     {
                         <table class="table table-hover align-middle mb-0 text-nowrap">
@@ -313,38 +267,30 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @if (!Model.MonthlyReportData.Any())
+                                @if (Model.MonthlyReportData == null || !Model.MonthlyReportData.Any())
                                 {
                                     <tr>
-                                        <td colspan="7" class="text-center py-5 text-muted">
-                                            Nenhum registo encontrado.
-                                        </td>
+                                        <td colspan="7" class="text-center py-5 text-muted">Nenhum registo encontrado.</td>
                                     </tr>
                                 }
-                                @foreach (var row in Model.MonthlyReportData)
+                                else
                                 {
-                                    <tr>
-                                        <td>
-                                            <span class="badge rounded-pill bg-dark-subtle text-dark border">
-                                                @row.EmployeeNumber
-                                            </span>
-                                        </td>
-                                        <td class="fw-semibold">@row.EmployeeName</td>
-                                        <td>@row.DepartmentName</td>
-                                        <td class="text-center text-success fw-bold">@row.DiasTrabalhados</td>
-                                        <td class="text-center text-danger fw-bold">@row.DiasAusente</td>
-                                        <td class="fw-bold text-primary">@row.TotalHorasTrabalhadas</td>
-                                        <td>
-                                            <span class="fw-bold @(row.IsNegative ? "text-danger" : "text-success")">
-                                                @row.SaldoAcumulado
-                                            </span>
-                                        </td>
-                                    </tr>
+                                    @foreach (var row in Model.MonthlyReportData)
+                                    {
+                                        <tr>
+                                            <td><span class="badge rounded-pill bg-dark-subtle text-dark border">@row.EmployeeNumber</span></td>
+                                            <td class="fw-semibold">@row.EmployeeName</td>
+                                            <td>@row.DepartmentName</td>
+                                            <td class="text-center text-success fw-bold">@row.DiasTrabalhados</td>
+                                            <td class="text-center text-danger fw-bold">@row.DiasAusente</td>
+                                            <td class="fw-bold text-primary">@row.TotalHorasTrabalhadas</td>
+                                            <td><span class="fw-bold @(row.IsNegative ? "text-danger" : "text-success")">@row.SaldoAcumulado</span></td>
+                                        </tr>
+                                    }
                                 }
                             </tbody>
                         </table>
                     }
-
                     else if (activeReport == "breaks")
                     {
                         <table class="table table-hover align-middle mb-0 text-nowrap">
@@ -358,28 +304,28 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @if (!Model.BreakReportData.Any())
+                                @if (Model.BreakReportData == null || !Model.BreakReportData.Any())
                                 {
                                     <tr>
-                                        <td colspan="5" class="text-center py-5 text-muted">
-                                            Nenhum registo encontrado.
-                                        </td>
+                                        <td colspan="5" class="text-center py-5 text-muted">Nenhum registo encontrado.</td>
                                     </tr>
                                 }
-                                @foreach (var row in Model.BreakReportData)
+                                else
                                 {
-                                    <tr>
-                                        <td>@row.Data.ToString("dd/MM/yyyy")</td>
-                                        <td class="fw-semibold">@row.EmployeeName</td>
-                                        <td>@row.InicioPausa</td>
-                                        <td>@row.FimPausa</td>
-                                        <td class="fw-bold">@row.TempoTotalPausa</td>
-                                    </tr>
+                                    @foreach (var row in Model.BreakReportData)
+                                    {
+                                        <tr>
+                                            <td>@row.Data.ToString("dd/MM/yyyy")</td>
+                                            <td class="fw-semibold">@row.EmployeeName</td>
+                                            <td>@row.InicioPausa</td>
+                                            <td>@row.FimPausa</td>
+                                            <td class="fw-bold">@row.TempoTotalPausa</td>
+                                        </tr>
+                                    }
                                 }
                             </tbody>
                         </table>
                     }
-
                     else if (activeReport == "irregularities")
                     {
                         <table class="table table-hover align-middle mb-0 text-nowrap">
@@ -392,41 +338,39 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @if (!Model.IrregularityReportData.Any())
+                                @if (Model.IrregularityReportData == null || !Model.IrregularityReportData.Any())
                                 {
                                     <tr>
-                                        <td colspan="4" class="text-center py-5 text-muted">
-                                            Nenhuma irregularidade encontrada.
-                                        </td>
+                                        <td colspan="4" class="text-center py-5 text-muted">Nenhuma irregularidade encontrada.</td>
                                     </tr>
                                 }
-                                @foreach (var row in Model.IrregularityReportData)
+                                else
                                 {
-                                    <tr class="table-warning">
-                                        <td>@row.Data.ToString("dd/MM/yyyy")</td>
-                                        <td class="fw-semibold">@row.EmployeeName</td>
-                                        <td>
-                                            <span class="badge bg-danger">@row.TipoIrregularidade</span>
-                                        </td>
-                                        <td class="small">@row.Detalhes</td>
-                                    </tr>
+                                    @foreach (var row in Model.IrregularityReportData)
+                                    {
+                                        <tr class="table-warning">
+                                            <td>@row.Data.ToString("dd/MM/yyyy")</td>
+                                            <td class="fw-semibold">@row.EmployeeName</td>
+                                            <td><span class="badge bg-danger">@row.TipoIrregularidade</span></td>
+                                            <td class="small">@row.Detalhes</td>
+                                        </tr>
+                                    }
                                 }
                             </tbody>
                         </table>
                     }
-
                 </div>
             }
-
         </div>
     </div>
-
 </div>
 
 @section Scripts {
     <script>
-        function setReport(type) {
+        // CORREÇÃO: Garante a alteração do valor no input oculto e submete o formulário via JS com segurança
+        function submitWithReport(type) {
             document.getElementById('hiddenReportType').value = type;
+            document.getElementById('reportForm').submit();
         }
 
         $(document).ready(function () {

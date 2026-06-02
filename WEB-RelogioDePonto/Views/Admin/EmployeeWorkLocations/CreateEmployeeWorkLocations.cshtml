@@ -12,6 +12,8 @@
         <div class="card-body p-4">
             <form asp-action="CreateEmployeeWorkLocations" method="post">
                 @Html.AntiForgeryToken()
+
+                <!-- Este bloco renderizará as mensagens de erro de duplicados enviadas pelo Controller -->
                 <div asp-validation-summary="ModelOnly" class="text-danger mb-3 fw-bold"></div>
 
                 @if (User.IsInRole("Admin"))
@@ -31,7 +33,7 @@
 
                 <div class="mb-3">
                     <label asp-for="EmployeeId" class="form-label fw-bold">Colaborador</label>
-                    <select asp-for="EmployeeId" id="EmployeeDropdown" asp-items="Model.Employees" class="form-select shadow-none">
+                    <select asp-for="EmployeeId" id="EmployeeDropdown" asp-items="Model.Employees" class="form-select shadow-none" disabled>
                         @if (Model.OrganizationId > 0)
                         {
                             <option value="">-- Selecione o Colaborador --</option>
@@ -46,7 +48,7 @@
 
                 <div class="mb-3">
                     <label asp-for="WorkLocationId" class="form-label fw-bold">Local de Trabalho</label>
-                    <select asp-for="WorkLocationId" id="WorkLocationDropdown" asp-items="Model.WorkLocations" class="form-select shadow-none">
+                    <select asp-for="WorkLocationId" id="WorkLocationDropdown" asp-items="Model.WorkLocations" class="form-select shadow-none" disabled>
                         @if (Model.OrganizationId > 0)
                         {
                             <option value="">-- Selecione o Local --</option>
@@ -80,7 +82,7 @@
                 </div>
 
                 <div class="d-flex gap-2">
-                    <button type="submit" class="btn btn-success px-4">
+                    <button type="submit" class="btn btn-success px-4 fw-bold">
                         <i class="fas fa-save me-1"></i> Guardar
                     </button>
                     <a asp-action="ListEmployeeWorkLocations" class="btn btn-outline-secondary px-4">
@@ -95,15 +97,13 @@
 @section Scripts {
     <script>
         document.addEventListener("DOMContentLoaded", () => {
-            // Correção dos seletores baseados nos IDs exatos definidos no HTML acima
             const orgSelect = document.getElementById("OrganizationDropdown");
             const empSelect = document.getElementById("EmployeeDropdown");
             const locSelect = document.getElementById("WorkLocationDropdown");
 
-            // Se os elementos obrigatórios não existirem, interrompe o script
             if (!empSelect || !locSelect) return;
 
-            // Função reativa Ajax para buscar dados da organização selecionada
+            // Função Ajax para popular dropdowns dependentes
             function updateDependentDropdowns(organizationId, selectedEmp = null, selectedLoc = null) {
                 if (!organizationId || organizationId === "0") {
                     empSelect.innerHTML = '<option value="">-- Primeiro selecione a organização --</option>';
@@ -124,7 +124,7 @@
                         return res.json();
                     })
                     .then(data => {
-                        // Popular o dropdown de Colaboradores
+                        // Popular Colaboradores
                         empSelect.innerHTML = '<option value="">-- Selecione o Colaborador --</option>';
                         data.employees.forEach(e => {
                             const opt = new Option(e.name, e.id);
@@ -132,7 +132,7 @@
                             empSelect.add(opt);
                         });
 
-                        // Popular o dropdown de Locais de Trabalho
+                        // Popular Locais de Trabalho
                         locSelect.innerHTML = '<option value="">-- Selecione o Local --</option>';
                         data.locations.forEach(l => {
                             const opt = new Option(l.name, l.id);
@@ -140,7 +140,6 @@
                             locSelect.add(opt);
                         });
 
-                        // Desbloquear após o carregamento bem-sucedido
                         empSelect.disabled = false;
                         locSelect.disabled = false;
                     })
@@ -151,12 +150,14 @@
                     });
             }
 
-            // --- FLUXO INICIAL (Ao Carregar a Página) ---
+            // --- FLUXO INICIAL ADAPTADO PARA RECARREGAMENTO COM VALIDAÇÃO DE ERROS ---
+            // Se o ModelState falhar e retornar a View, estes IDs terão o valor submetido anteriormente.
+            const currentEmp = "@Model.EmployeeId" !== "0" ? "@Model.EmployeeId" : null;
+            const currentLoc = "@Model.WorkLocationId" !== "0" ? "@Model.WorkLocationId" : null;
+
             if (orgSelect && orgSelect.tagName.toLowerCase() === "select") {
-                // Cenário ADMIN: select está visível
+                // Cenário ADMIN: Select visível
                 const initialOrg = orgSelect.value;
-                const currentEmp = "@Model.EmployeeId";
-                const currentLoc = "@Model.WorkLocationId";
 
                 if (initialOrg && initialOrg !== "0") {
                     updateDependentDropdowns(initialOrg, currentEmp, currentLoc);
@@ -165,13 +166,11 @@
                 }
 
                 orgSelect.addEventListener("change", function() {
-                    updateDependentDropdowns(this.value);
+                    updateDependentDropdowns(this.value, null, null);
                 });
             } else {
-                // Cenário MANAGER: input oculto (hidden)
-                const managerOrgId = "@Model.OrganizationId";
-                const currentEmp = "@Model.EmployeeId";
-                const currentLoc = "@Model.WorkLocationId";
+                // Cenário MANAGER: Input oculto
+                const managerOrgId = orgSelect ? orgSelect.value : "@Model.OrganizationId";
 
                 if (managerOrgId && managerOrgId !== "0") {
                     updateDependentDropdowns(managerOrgId, currentEmp, currentLoc);

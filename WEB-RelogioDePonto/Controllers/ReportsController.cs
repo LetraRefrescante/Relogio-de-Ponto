@@ -267,38 +267,63 @@ namespace WEB_RelogioDePonto.Controllers
 
         // --- PROCESSAMENTO CENTRAL ---
         private async Task<ReportFilterViewModel> ProcessarDadosRelatorio(
-    ReportFilterViewModel model,
-    string reportType,
-    bool isAdmin,
-    int? managerOrgId)
+        ReportFilterViewModel model,
+        string reportType,
+        bool isAdmin,
+        int? managerOrgId)
         {
+            // ==========================================
             // 1. FILTRAGEM BASE DE COLABORADORES
+            // ==========================================
             var empQuery = _context.Employees
                 .Include(e => e.Department)
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .Where(e => e.UserId != null);
 
-            if (!isAdmin) empQuery = empQuery.Where(e => e.OrganizationId == managerOrgId!.Value);
-            else if (model.SelectedOrganizationId.HasValue) empQuery = empQuery.Where(e => e.OrganizationId == model.SelectedOrganizationId.Value);
+            // Determinar o ID da Organização ativa para blindar a pesquisa
+            int? activeOrgId = null;
+            if (!isAdmin)
+            {
+                activeOrgId = managerOrgId!.Value;
+                empQuery = empQuery.Where(e => e.OrganizationId == activeOrgId.Value);
+            }
+            else if (model.SelectedOrganizationId.HasValue)
+            {
+                activeOrgId = model.SelectedOrganizationId.Value;
+                empQuery = empQuery.Where(e => e.OrganizationId == activeOrgId.Value);
+            }
 
-            if (model.SelectedDepartmentId.HasValue) empQuery = empQuery.Where(e => e.DepartmentId == model.SelectedDepartmentId.Value);
-            if (model.SelectedEmployeeId.HasValue) empQuery = empQuery.Where(e => e.Id == model.SelectedEmployeeId.Value);
+            // Filtro por Departamento (Garante que pertence à organização ativa se houver)
+            if (model.SelectedDepartmentId.HasValue)
+            {
+                empQuery = empQuery.Where(e => e.DepartmentId == model.SelectedDepartmentId.Value);
+            }
 
-            if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
+            // Filtro por Colaborador específico
+            if (model.SelectedEmployeeId.HasValue)
+            {
+                empQuery = empQuery.Where(e => e.Id == model.SelectedEmployeeId.Value);
+            }
+
+            // Filtro por Obra/Local (Apenas se NÃO tiver selecionado um colaborador específico diretamente)
+            if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0 && !model.SelectedEmployeeId.HasValue)
             {
                 var employeeIdsInLocation = await _context.EmployeeWorkLocations
                     .IgnoreQueryFilters()
                     .Where(x => x.WorkLocationId == model.SelectedWorkLocationId.Value)
                     .Select(x => x.EmployeeId)
                     .ToListAsync();
+
                 empQuery = empQuery.Where(e => employeeIdsInLocation.Contains(e.Id));
             }
 
             var employees = await empQuery.ToListAsync();
             var employeeIds = employees.Select(e => e.Id).ToList();
 
+            // ==========================================
             // 2. BUSCA DE DADOS (Listas completas)
+            // ==========================================
             var todosCalendarios = await _context.EmployeeCalendars
                 .AsNoTracking()
                 .Where(c => c.Date >= model.StartDate && c.Date <= model.EndDate && employeeIds.Contains(c.EmployeeId))
@@ -311,10 +336,23 @@ namespace WEB_RelogioDePonto.Controllers
                             t.EntryDateTime >= model.StartDate.Date &&
                             t.EntryDateTime < model.EndDate.Date.AddDays(1));
 
+
             if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
+            {
                 entriesQuery = entriesQuery.Where(t => t.WorkLocationId == model.SelectedWorkLocationId.Value);
+            }
 
             var allEntries = await entriesQuery.ToListAsync();
+
+            if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
+            {
+                var empsComPicagemNaObra = allEntries.Select(x => x.EmployeeId).Distinct().ToList();
+                if (empsComPicagemNaObra.Any())
+                {
+                    employees = employees.Where(e => empsComPicagemNaObra.Contains(e.Id)).ToList();
+                    employeeIds = employees.Select(e => e.Id).ToList();
+                }
+            }
 
             var allAnomalies = await _context.Anomalies
                 .IgnoreQueryFilters()
@@ -680,7 +718,7 @@ namespace WEB_RelogioDePonto.Controllers
                 }).ToList();
 
             // 2. POPULAR DEPARTAMENTOS 
-            // Inicializamos vazio para garantir que, se não houver org, o select não contenha dados
+            // Inicializamos vazio para garantir que, se não houver org, o select não contenha dados misturados
             model.Departments = new List<SelectListItem>();
 
             // SÓ populamos se tivermos uma organização válida selecionada
@@ -705,52 +743,77 @@ namespace WEB_RelogioDePonto.Controllers
             }
 
             // 3. POPULAR OBRAS / LOCAIS
-            var wlQuery = _context.WorkLocations.AsNoTracking();
+            // Tal como nos departamentos, começa vazio e só carrega os da organização ativa
+            model.WorkLocations = new List<SelectListItem>();
+
             if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
-                wlQuery = wlQuery.Where(w => w.OrganizationId == activeOrgId.Value);
+                var wlQuery = _context.WorkLocations
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(w => w.OrganizationId == activeOrgId.Value);
+
+                var workLocations = await wlQuery.ToListAsync();
+
+                model.WorkLocations = workLocations
+                    .Select(w => new SelectListItem
+                    {
+                        Value = w.Id.ToString(),
+                        Text = w.Name,
+                        Selected = model.SelectedWorkLocationId == w.Id
+                    }).ToList();
             }
-
-            var workLocations = await wlQuery.ToListAsync();
-
-            model.WorkLocations = workLocations
-                .Select(w => new SelectListItem
-                {
-                    Value = w.Id.ToString(),
-                    Text = w.Name,
-                    Selected = model.SelectedWorkLocationId == w.Id
-                }).ToList();
 
             // 4. POPULAR COLABORADORES
-            var empQuery = _context.Employees.AsNoTracking();
+            model.Employees = new List<SelectListItem>();
 
             if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
-                empQuery = empQuery.Where(e => e.OrganizationId == activeOrgId.Value);
-            }
+                // 1. Obter todos os IDs de utilizadores que têm a role "Employee"
+                var employeeUserIds = await _userManager.GetUsersInRoleAsync("Employee");
+                var employeeUserIdsList = employeeUserIds.Select(u => u.Id).ToList();
 
-            // Só filtramos por departamento se um departamento específico tiver sido selecionado
-            if (model.SelectedDepartmentId.HasValue && model.SelectedDepartmentId.Value > 0)
-            {
-                empQuery = empQuery.Where(e => e.DepartmentId == model.SelectedDepartmentId.Value);
-            }
+                // 2. Iniciar a consulta aos Empregados
+                var empQuery = _context.Employees
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(e => e.OrganizationId == activeOrgId.Value)
+                    .Where(e => employeeUserIdsList.Contains(e.UserId!));
 
-            var employees = await empQuery
-                .Select(e => new { e.Id, e.FullName })
-                .OrderBy(e => e.FullName)
-                .ToListAsync();
-
-            model.Employees = employees
-                .Select(e => new SelectListItem
+                // CASCATA 1: Filtro de Departamento
+                if (model.SelectedDepartmentId.HasValue && model.SelectedDepartmentId.Value > 0)
                 {
-                    Value = e.Id.ToString(),
-                    Text = e.FullName,
-                    Selected = model.SelectedEmployeeId == e.Id
-                }).ToList();
+                    empQuery = empQuery.Where(e => e.DepartmentId == model.SelectedDepartmentId.Value);
+                }
+
+                // CASCATA 2: Filtro de Obra/Local
+                if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
+                {
+                    var employeeIdsInLocation = await _context.EmployeeWorkLocations
+                        .IgnoreQueryFilters()
+                        .Where(x => x.WorkLocationId == model.SelectedWorkLocationId.Value)
+                        .Select(x => x.EmployeeId)
+                        .ToListAsync();
+
+                    empQuery = empQuery.Where(e => employeeIdsInLocation.Contains(e.Id));
+                }
+
+                var employees = await empQuery
+                    .Select(e => new { e.Id, e.FullName, e.EmployeeNumber })
+                    .OrderBy(e => e.FullName)
+                    .ToListAsync();
+
+                model.Employees = employees
+                    .Select(e => new SelectListItem
+                    {
+                        Value = e.Id.ToString(),
+                        Text = string.IsNullOrEmpty(e.EmployeeNumber) ? e.FullName : $"{e.EmployeeNumber} - {e.FullName}",
+                        Selected = model.SelectedEmployeeId == e.Id
+                    }).ToList();
+            }
         }
 
         // --- RANGE DE DATAS ---
-
         private IEnumerable<DateTime> GetDateRange(
             DateTime start,
             DateTime end)

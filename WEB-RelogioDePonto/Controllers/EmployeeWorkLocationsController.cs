@@ -50,7 +50,6 @@ namespace WEB_RelogioDePonto.Controllers
 
         private async Task PrepareViewModelLists(EmployeeWorkLocationViewModel vm, int? orgId, bool isManager)
         {
-            // Se for Admin, carrega a lista completa de Organizações disponíveis
             if (User.IsInRole("Admin"))
             {
                 vm.Organizations = await _context.Organizations
@@ -60,7 +59,6 @@ namespace WEB_RelogioDePonto.Controllers
                     .ToListAsync();
             }
 
-            // Regra Crítica: Se for Admin e não escolheu Organização válida, limpa tudo e para aqui
             if (User.IsInRole("Admin") && (!orgId.HasValue || orgId.Value <= 0))
             {
                 vm.Employees = new List<SelectListItem>();
@@ -68,7 +66,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return;
             }
 
-            // Define o filtro com base no ID determinado (Seja fixo do Manager ou selecionado do Admin)
             var targetOrgId = isManager ? await GetLoggedUserOrganizationId() : orgId;
 
             var empQuery = GetEmployeesOnlyQuery().Where(e => e.OrganizationId == targetOrgId);
@@ -87,7 +84,6 @@ namespace WEB_RelogioDePonto.Controllers
         [HttpGet("GetOrgData/{orgId:int}")]
         public async Task<IActionResult> GetOrgData(int orgId)
         {
-            // 1. Validação estrita de Scope para Gestores
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var userOrgId = await GetLoggedUserOrganizationId();
@@ -99,7 +95,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return Json(new { employees = new List<object>(), locations = new List<object>() });
             }
 
-            // 2. Coleta de Colaboradores usando a query protegida (evita listar admins/managers)
             var employees = await GetEmployeesOnlyQuery()
                 .Where(e => e.OrganizationId == orgId)
                 .Select(e => new { id = e.Id, name = e.FullName })
@@ -114,7 +109,7 @@ namespace WEB_RelogioDePonto.Controllers
             return Json(new { employees, locations });
         }
 
-        // --- LISTAR VINCULAÇÕES (COM FILTROS DISCRETOS MODERNOS) ---
+        // --- LISTAR VINCULAÇÕES ---
         [HttpGet]
         [Route("List")]
         public async Task<IActionResult> ListEmployeeWorkLocations(int? organizationId, int? locationId, bool active = true)
@@ -122,38 +117,31 @@ namespace WEB_RelogioDePonto.Controllers
             var userOrgId = await GetLoggedUserOrganizationId();
             bool isManager = User.IsInRole("Manager") && !User.IsInRole("Admin");
 
-            // Inicializar a Query base
             var query = _context.EmployeeWorkLocations
                 .IgnoreQueryFilters()
                 .Include(ew => ew.Employee)
                 .Include(ew => ew.WorkLocation)
                 .AsNoTracking();
 
-            // 1. Regra de Escopo / Segurança (Manager só vê a sua organização)
             if (isManager)
             {
-                organizationId = userOrgId; // Força o filtro para a organização dele
+                organizationId = userOrgId;
                 query = query.Where(ew => ew.OrganizationId == userOrgId);
             }
             else if (User.IsInRole("Admin") && organizationId.HasValue && organizationId.Value > 0)
             {
-                // Se for Admin e escolheu uma Organização específica
                 query = query.Where(ew => ew.OrganizationId == organizationId.Value);
             }
 
-            // 2. Aplicar Filtro de Local de Trabalho (Se selecionado)
             if (locationId.HasValue && locationId.Value > 0)
             {
                 query = query.Where(ew => ew.WorkLocationId == locationId.Value);
             }
 
-            // 3. Aplicar Filtro de Estado (Ativo / Inativo)
             query = query.Where(ew => ew.IsActive == active);
 
-            // --- PREPARAÇÃO DOS DADOS PARA OS DROPDOWNS DO FILTRO NA VIEW ---
             if (User.IsInRole("Admin"))
             {
-                // Admin vê todas as organizações para o dropdown de filtro
                 ViewBag.Organizations = await _context.Organizations
                     .AsNoTracking()
                     .OrderBy(o => o.Name)
@@ -161,7 +149,6 @@ namespace WEB_RelogioDePonto.Controllers
                     .ToListAsync();
             }
 
-            // Carrega os locais de trabalho dependendo do escopo determinado
             var targetOrgId = isManager ? userOrgId : organizationId;
             if (targetOrgId.HasValue && targetOrgId.Value > 0)
             {
@@ -178,7 +165,6 @@ namespace WEB_RelogioDePonto.Controllers
                 ViewBag.Locations = new List<SelectListItem>();
             }
 
-            // Guardar os valores atuais na ViewBag para manter o estado selecionado nos inputs da View
             ViewBag.CurrentOrgId = organizationId?.ToString() ?? "";
             ViewBag.CurrentLocationId = locationId?.ToString() ?? "";
             ViewBag.CurrentActive = active;
@@ -237,13 +223,33 @@ namespace WEB_RelogioDePonto.Controllers
                     return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
                 }
 
+                // --- VALIDAÇÃO MATEMÁTICA PERFEITA CONTRA SOBREPOSIÇÕES (CREATE) ---
+                var dataInicioNova = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
+                var dataFimNova = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : (DateTimeOffset?)null;
+
+                bool existeSobreposicao = await _context.EmployeeWorkLocations
+                    .IgnoreQueryFilters()
+                    .AnyAsync(ew => ew.EmployeeId == vm.EmployeeId
+                                 && ew.WorkLocationId == vm.WorkLocationId
+                                 && ew.IsActive
+                                 && (dataFimNova == null || dataFimNova >= ew.StartDate)
+                                 && (ew.EndDate == null || dataInicioNova <= ew.EndDate));
+
+                if (existeSobreposicao)
+                {
+                    ModelState.AddModelError(string.Empty, "Conflito de Agendamento: Este colaborador já possui uma vinculação ativa para este local de trabalho que se sobrepõe ao período selecionado.");
+                    await PrepareViewModelLists(vm, vm.OrganizationId, isManager);
+                    return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
+                }
+                // --- FIM DA VALIDAÇÃO ---
+
                 var assignment = new EmployeeWorkLocation
                 {
                     EmployeeId = vm.EmployeeId,
                     WorkLocationId = vm.WorkLocationId,
                     OrganizationId = vm.OrganizationId,
-                    StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc)),
-                    EndDate = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : null,
+                    StartDate = dataInicioNova,
+                    EndDate = dataFimNova,
                     IsActive = vm.IsActive
                 };
 
@@ -317,10 +323,34 @@ namespace WEB_RelogioDePonto.Controllers
                 return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
             }
 
+            // --- VALIDAÇÃO MATEMÁTICA PERFEITA CONTRA SOBREPOSIÇÕES (EDIT) ---
+            var dataInicioNova = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
+            var dataFimNova = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : (DateTimeOffset?)null;
+
+            if (vm.IsActive)
+            {
+                bool existeSobreposicao = await _context.EmployeeWorkLocations
+                    .IgnoreQueryFilters()
+                    .AnyAsync(ew => ew.Id != id // Ignora o próprio registo
+                                 && ew.EmployeeId == vm.EmployeeId
+                                 && ew.WorkLocationId == vm.WorkLocationId
+                                 && ew.IsActive
+                                 && (dataFimNova == null || dataFimNova >= ew.StartDate)
+                                 && (ew.EndDate == null || dataInicioNova <= ew.EndDate));
+
+                if (existeSobreposicao)
+                {
+                    ModelState.AddModelError(string.Empty, "Conflito de Agendamento: As alterações falharam porque este colaborador já possui outra vinculação ativa para este local no período indicado.");
+                    await PrepareViewModelLists(vm, targetOrgId, isManager);
+                    return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
+                }
+            }
+            // --- FIM DA VALIDAÇÃO ---
+
             assignment.EmployeeId = vm.EmployeeId;
             assignment.WorkLocationId = vm.WorkLocationId;
-            assignment.StartDate = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
-            assignment.EndDate = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : null;
+            assignment.StartDate = dataInicioNova;
+            assignment.EndDate = dataFimNova;
             assignment.IsActive = vm.IsActive;
 
             if (User.IsInRole("Admin")) assignment.OrganizationId = vm.OrganizationId;
@@ -328,7 +358,7 @@ namespace WEB_RelogioDePonto.Controllers
             _context.Update(assignment);
             await _context.SaveChangesAsync();
 
-            TempData["Success"] = "Alocação atualizada com sucesso!";
+            TempData["Success"] = "Alocação actualizada com sucesso!";
             return RedirectToAction(nameof(ListEmployeeWorkLocations));
         }
 

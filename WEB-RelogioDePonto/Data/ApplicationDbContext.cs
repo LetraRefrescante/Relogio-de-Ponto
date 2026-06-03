@@ -22,7 +22,6 @@ namespace WEB_RelogioDePonto.Data
         {
             _httpContextAccessor = httpContextAccessor;
 
-            // --- Lógica de Multi-Tenant ---
             var user = httpContextAccessor?.HttpContext?.User;
             if (user?.Identity?.IsAuthenticated == true)
             {
@@ -46,11 +45,10 @@ namespace WEB_RelogioDePonto.Data
         public DbSet<Anomalies> Anomalies { get; set; }
         public DbSet<Department> Departments { get; set; }
         public DbSet<BaseShift> BaseShifts { get; set; }
-        // ✅ CORRIGIDO: Mudado de ponto e vírgula para propriedade automática { get; set; }
         public DbSet<EmployeeCalendar> EmployeeCalendars { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
 
-        // --- Interceção Automática para Auditoria ---
+        // --- AUDITORIA ---
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var auditEntries = OnBeforeSaveChanges();

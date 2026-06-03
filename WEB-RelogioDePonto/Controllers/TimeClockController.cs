@@ -48,6 +48,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             return employeeOrgId != null && employeeOrgId == emp.OrganizationId;
         }
+
         // --- EDITAR REGISTOS DE PONTO ---
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
@@ -110,8 +111,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction("Index", "Attendance");
         }
 
-        // --- DROPDOWNS PARA EDIÇÃO ---
-
+        // --- DROPDOWNS ---
         private async Task PopulateDropdowns(int orgId, EntryType selectedType, int? locId)
         {
             var locations = await _context.WorkLocations

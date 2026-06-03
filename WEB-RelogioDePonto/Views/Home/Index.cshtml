@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Registo de Ponto";
 
-    // MÁQUINA DE ESTADOS (Lógica de exibição dos botões - MANTIDA IGUAL)
     bool canClockIn = Model.LastEntryType == null || Model.LastEntryType == EntryType.ClockOut;
     bool canClockOut = Model.LastEntryType == EntryType.ClockIn || Model.LastEntryType == EntryType.EndBreak;
     bool canStartBreak = Model.LastEntryType == EntryType.ClockIn || Model.LastEntryType == EntryType.EndBreak;
@@ -17,7 +16,6 @@
             <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
                 <div class="card-body p-4 p-md-5">
 
-                    @* Cabeçalho *@
                     <div class="text-center mb-4">
                         <h2 class="fw-bold text-dark mb-1">Olá, @Model.Employee?.FullName!</h2>
                         <p class="text-muted small mb-3">@Model.Employee?.Organization?.Name</p>
@@ -27,7 +25,6 @@
                         </div>
                     </div>
 
-                    @* Seleção de Local *@
                     <div class="mb-4">
                         <label class="form-label fw-semibold text-muted small"><i class="fas fa-map-marker-alt me-1"></i> Local de Trabalho:</label>
                         <select id="workLocationSelect" class="form-select form-select-lg border-light-subtle shadow-sm rounded-3">
@@ -41,7 +38,6 @@
                         </select>
                     </div>
 
-                    @* Mensagem de Erro GPS *@
                     <div id="gpsError" class="alert alert-danger d-none border-0 shadow-sm rounded-3 mb-4 p-3" role="alert">
                         <div class="d-flex">
                             <i class="fas fa-exclamation-triangle me-3 mt-1"></i>
@@ -49,7 +45,6 @@
                         </div>
                     </div>
 
-                    @* Botões de Ação *@
                     <div class="d-grid gap-2">
                         <form id="timeClockForm" asp-controller="SelfService" asp-action="RegisterTime" method="post">
                             <input type="hidden" id="selectedLocationId" name="WorkLocationId" />
@@ -103,7 +98,6 @@
 
 @section Scripts {
     <script>
-        // MANTIDO: Relógio em tempo real
         function updateClock() {
             const now = new Date();
             document.getElementById('clock').innerText = now.toLocaleTimeString();
@@ -111,7 +105,6 @@
         setInterval(updateClock, 1000);
         updateClock();
 
-        // MANTIDO: Cálculo da Distância (Fórmula de Haversine)
         function calculateDistance(lat1, lon1, lat2, lon2) {
             const R = 6371e3;
             const φ1 = lat1 * Math.PI/180;
@@ -126,7 +119,6 @@
             return R * c;
         }
 
-        // MANTIDO: Fluxo de cliques (IDs e classes preservados)
         document.querySelectorAll('.action-btn').forEach(btn => {
             btn.addEventListener('click', function () {
                 const select = document.getElementById('workLocationSelect');

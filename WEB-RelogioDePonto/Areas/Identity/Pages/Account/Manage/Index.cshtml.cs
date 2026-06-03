@@ -24,7 +24,6 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
             _signInManager = signInManager;
             _context = context;
 
-            // Inicializar propriedades não-anuláveis para evitar o erro do construtor
             Username = string.Empty;
             EmployeeNumber = string.Empty;
             OrganizationName = string.Empty;
@@ -38,7 +37,7 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
         public string DepartmentName { get; set; }
 
         [TempData]
-        public string? StatusMessage { get; set; } // O StatusMessage pode ser nulo
+        public string? StatusMessage { get; set; }
 
         [BindProperty]
         public InputModel Input { get; set; }
@@ -47,10 +46,10 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
         {
             [Phone]
             [Display(Name = "Número de Telefone")]
-            public string? PhoneNumber { get; set; } // Número de telefone pode ser nulo
+            public string? PhoneNumber { get; set; }
 
             [Display(Name = "Nome Completo")]
-            public string? FullName { get; set; } // Nome completo pode ser nulo na validação inicial
+            public string? FullName { get; set; }
         }
 
         private async Task LoadAsync(IdentityUser user)
@@ -131,7 +130,6 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
                 }
             }
 
-            // Tratamento seguro contra referências nulas ao atualizar o Nome Completo
             var employee = await _context.Employees.FirstOrDefaultAsync(e => e.UserId == user.Id);
             if (employee != null && Input.FullName != null && employee.FullName != Input.FullName)
             {

@@ -21,7 +21,6 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Número Mecanográfico")]
         public string EmployeeNumber { get; set; } = string.Empty;
 
-        // ALTERAÇÃO AQUI: De string para int? para aceitar o ID selecionado
         [Required(ErrorMessage = "O departamento é obrigatório")]
         [Display(Name = "Departamento")]
         public int? DepartmentId { get; set; }

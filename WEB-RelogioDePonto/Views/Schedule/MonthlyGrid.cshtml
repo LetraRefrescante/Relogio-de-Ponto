@@ -16,7 +16,6 @@
     string orgSelecionadaId = Context.Request.Query["organizationId"].ToString();
     bool temOrganizacaoSelecionada = !string.IsNullOrEmpty(orgSelecionadaId);
 
-    // Definição centralizada de períodos para sincronizar C# e JS
     var periodos = new[]
     {
         new { Id = 0, Nome = "Normal", Cor = "cell-period-0", DefaultTime = "08:00 - 17:00" },
@@ -150,7 +149,6 @@
                             var signal = row.DailyShiftIds[day];
                             var isFeriado = feriadosLista.Contains(day.ToString("yyyy-MM-dd"));
 
-                            // Determinar classe e dados iniciais logicamente
                             int pId = (signal == -1) ? (isFeriado ? 3 : 1) : (signal == 0 ? 0 : Math.Abs(signal) - 10);
                             var pData = periodos.FirstOrDefault(p => p.Id == pId) ?? periodos[0];
 
@@ -232,7 +230,6 @@
 </script>
 
 <script>
-    // Agora o JS lê o JSON diretamente, sem Razor lá dentro
     const PERIOD_CONFIG = JSON.parse(document.getElementById('period-config-data').textContent);
 
     const ScheduleManager = {
@@ -255,7 +252,6 @@
         openModal: function(cell) {
             this.activeCell = cell;
 
-            // Leitura de atributos data-
             const empId = cell.dataset.emp;
             const dateIso = cell.dataset.day;
             const empName = cell.dataset.empname;
@@ -301,11 +297,9 @@
             .then(res => {
                 if (!res.ok) throw new Error();
 
-                // Atualização da UI
                 this.activeCell.className = `p-1 cell-schedule cell-clickable ${config.Cor}`;
                 this.activeCell.dataset.period = periodVal;
 
-                // Usando HTML estruturado em vez de templates complexos para evitar confusão do editor
                 const labelDiv = this.activeCell.querySelector('.target-label');
                 labelDiv.innerHTML = `<div class="fw-bold" style="font-size: 0.8rem;">${config.Nome}</div><div class="opacity-75" style="font-size:0.65rem;">${config.DefaultTime}</div>`;
             })

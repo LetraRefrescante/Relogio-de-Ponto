@@ -17,7 +17,6 @@
     int currentMonth = (int)ViewBag.CurrentMonth;
     var dataAtual = new DateTime(currentYear, currentMonth, 1);
 
-    // Configuração utilizando a classe PeriodInfo
     var periodConfig = new Dictionary<PeriodType, PeriodInfo>
     {
         { PeriodType.Normal, new PeriodInfo { Name = "Normal", Css = "cell-period-0", DefaultTime = "08:00 - 17:00" } },
@@ -35,7 +34,6 @@
     var feriadosLista = ViewBag.FeriadosJson as List<string> ?? new List<string>();
     var modelList = Model.ToList();
 
-    // Função local para extrair o horário
     string GetHorario(EmployeeCalendar item)
     {
         if (item.Period == PeriodType.Normal) return "08:00 - 17:00";
@@ -97,7 +95,6 @@
                 <tr>
                     @foreach (var item in modelList)
                     {
-                        // Acesso seguro usando a classe PeriodInfo
                         var cfg = periodConfig.GetValueOrDefault(item.Period, new PeriodInfo { Name = "Indefinido", Css = "", DefaultTime = "00:00 - 00:00" });
 
                         <td class="p-2 cell-view @cfg.Css">

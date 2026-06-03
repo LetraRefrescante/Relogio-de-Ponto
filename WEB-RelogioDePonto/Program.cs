@@ -1,4 +1,6 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Services;
@@ -22,6 +24,8 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options => {
 builder.Services.AddControllersWithViews()
     .AddMvcOptions(options =>
     {
+        options.ModelBinderProviders.Insert(0, new InvariantDecimalModelBinderProvider());
+
         options.ModelBindingMessageProvider.SetValueMustNotBeNullAccessor(
             _ => "Este campo é de preenchimento obrigatório.");
         options.ModelBindingMessageProvider.SetAttemptedValueIsInvalidAccessor(
@@ -57,7 +61,6 @@ var localizationOptions = new RequestLocalizationOptions()
     .AddSupportedUICultures(supportedCultures);
 
 localizationOptions.ApplyCurrentCultureToResponseHeaders = true;
-
 
 var app = builder.Build();
 

@@ -23,7 +23,7 @@ namespace WEB_RelogioDePonto.Controllers
 
         public IActionResult Index() => RedirectToAction(nameof(ListOrganizations));
 
-        // LISTAGEM
+        // --- LISTAGEM ---
         [HttpGet]
         public async Task<IActionResult> ListOrganizations()
         {
@@ -33,7 +33,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}ListOrganizations.cshtml", orgs);
         }
 
-        // CRIAR
+        // --- CRIAR ---
         [HttpGet]
         public IActionResult CreateOrganization()
         {
@@ -63,7 +63,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListOrganizations));
         }
 
-        // EDITAR
+        // --- EDITAR ---
         [HttpGet]
         public async Task<IActionResult> EditOrganization(int id)
         {
@@ -111,7 +111,7 @@ namespace WEB_RelogioDePonto.Controllers
             }
         }
 
-        // ELIMINAR 
+        // --- ELIMINAR ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteOrganization(int id)

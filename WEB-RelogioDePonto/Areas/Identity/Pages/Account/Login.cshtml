@@ -5,7 +5,6 @@
     ViewData["Title"] = "Iniciar Sessão";
 }
 
-@* Adicionado container-fluid e py-4 para garantir que em mobile não fique encostado ao topo *@
 <div class="container-fluid d-flex justify-content-center align-items-center" style="min-height: 80vh;">
 
     <div class="w-100" style="max-width: 460px;">
@@ -28,13 +27,13 @@
                         <div asp-validation-summary="ModelOnly" class="text-danger small mb-3" role="alert"></div>
 
                         <div class="form-floating mb-3">
-                            <input asp-for="Input.Email" class="form-control rounded-3" autocomplete="username" aria-required="true" placeholder="name@example.com" />
+                            <input asp-for="Input.Email" class="form-control rounded-3" autocomplete="username" aria-required="true" />
                             <label asp-for="Input.Email" class="form-label text-muted">Email</label>
                             <span asp-validation-for="Input.Email" class="text-danger small"></span>
                         </div>
 
                         <div class="form-floating mb-3">
-                            <input asp-for="Input.Password" class="form-control rounded-3" autocomplete="current-password" aria-required="true" placeholder="password" />
+                            <input asp-for="Input.Password" class="form-control rounded-3" autocomplete="current-password" aria-required="true" />
                             <label asp-for="Input.Password" class="form-label text-muted">Password</label>
                             <span asp-validation-for="Input.Password" class="text-danger small"></span>
                         </div>
@@ -47,7 +46,6 @@
                         </div>
 
                         <div class="mb-0">
-                            @* Correção: alterado py-2-5 para py-2 *@
                             <button id="login-submit" type="submit" class="w-100 btn btn-lg btn-primary rounded-3 fw-bold shadow-sm py-2">
                                 Entrar
                             </button>
@@ -63,7 +61,6 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
 
-    @* Dica de UX: Desativa o botão ao clicar para evitar envios duplicados *@
     <script>
         document.getElementById('account').addEventListener('submit', function() {
             var btn = document.getElementById('login-submit');

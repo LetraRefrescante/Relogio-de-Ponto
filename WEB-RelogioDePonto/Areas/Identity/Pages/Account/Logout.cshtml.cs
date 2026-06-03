@@ -9,8 +9,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
-using WEB_RelogioDePonto.Data;   // ✅ Adicionado
-using WEB_RelogioDePonto.Models; // ✅ Adicionado
+using WEB_RelogioDePonto.Data;
+using WEB_RelogioDePonto.Models;
 
 namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
 {
@@ -18,11 +18,11 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
     {
         private readonly SignInManager<IdentityUser> _signInManager;
         private readonly ILogger<LogoutModel> _logger;
-        private readonly ApplicationDbContext _context; // ✅ Adicionado
+        private readonly ApplicationDbContext _context;
 
         public LogoutModel(SignInManager<IdentityUser> signInManager,
                            ILogger<LogoutModel> logger,
-                           ApplicationDbContext context) // ✅ Injetado no construtor
+                           ApplicationDbContext context)
         {
             _signInManager = signInManager;
             _logger = logger;
@@ -31,10 +31,8 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPost(string returnUrl = null)
         {
-            // 📝 1. Captura o email do utilizador antes de limpar a sessão
             var userEmail = User.Identity?.Name ?? "Anónimo";
 
-            // 📝 2. Cria e grava o log de Logout na tabela de auditoria
             _context.AuditLogs.Add(new AuditLog
             {
                 UserId = userEmail,
@@ -55,8 +53,6 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
             }
             else
             {
-                // This needs to be a redirect so that the browser performs a new
-                // request and the identity for the user gets updated.
                 return RedirectToPage();
             }
         }

@@ -75,12 +75,11 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
             {
                 var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
 
-                // --- 1. SUCESSO NO LOGIN ---
+                // --- SUCESSO NO LOGIN ---
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User logged in.");
 
-                    // 📝 Regista o log de sucesso
                     _context.AuditLogs.Add(new AuditLog
                     {
                         UserId = Input.Email,
@@ -110,10 +109,9 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
 
                 if (result.RequiresTwoFactor) return RedirectToPage("./LoginWith2fa", new { ReturnUrl = returnUrl, RememberMe = Input.RememberMe });
 
-                // --- 2. CONTA BLOQUEADA ---
+                // --- CONTA BLOQUEADA ---
                 if (result.IsLockedOut)
                 {
-                    // 📝 Regista o log de bloqueio
                     _context.AuditLogs.Add(new AuditLog
                     {
                         UserId = Input.Email,
@@ -127,8 +125,6 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
                     return RedirectToPage("./Lockout");
                 }
 
-                // --- 3. FALHA NO LOGIN (Password errada ou utilizador inexistente) ---
-                // 📝 Regista o log de tentativa falhada
                 _context.AuditLogs.Add(new AuditLog
                 {
                     UserId = Input.Email,

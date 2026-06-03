@@ -14,24 +14,12 @@
 
         if (user != null)
         {
-            // 1. Prioridade: Se for Admin, mostra "Administrador"
-            if (await UserManager.IsInRoleAsync(user, "Admin"))
-            {
-                userDisplayName = "Administrador";
-            }
-            else
-            {
-                // 2. Tenta encontrar na tabela Employees
-                // Adicionado .IgnoreQueryFilters() para garantir que, se o funcionário
-                // estiver marcado como "inativo" ou "apagado" (soft delete), ainda consiga encontrar
-                var currentEmployee = await DbContextApp.Employees
-                    .IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(e => e.UserId == user.Id);
+            var currentEmployee = await DbContextApp.Employees
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(e => e.UserId == user.Id);
 
-                // 3. Fallback: Se encontrar, mostra o nome (FullName), senão, mostra o Email
-                userDisplayName = currentEmployee?.FullName ?? user.UserName ?? "Utilizador";
-            }
+            userDisplayName = currentEmployee?.FullName ?? user.UserName ?? "Utilizador";
         }
     }
 }

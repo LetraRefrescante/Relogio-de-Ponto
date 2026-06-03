@@ -36,8 +36,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             return emp?.OrganizationId;
         }
-
-        // Apenas utilizadores base (Exclui Admin e Manager)
         private IQueryable<Employee> GetEmployeesOnlyQuery()
         {
             return _context.Employees
@@ -223,7 +221,7 @@ namespace WEB_RelogioDePonto.Controllers
                     return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
                 }
 
-                // --- VALIDAÇÃO MATEMÁTICA PERFEITA CONTRA SOBREPOSIÇÕES (CREATE) ---
+                // --- VALIDAÇÃO (CREATE) ---
                 var dataInicioNova = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
                 var dataFimNova = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : (DateTimeOffset?)null;
 
@@ -323,7 +321,7 @@ namespace WEB_RelogioDePonto.Controllers
                 return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
             }
 
-            // --- VALIDAÇÃO MATEMÁTICA PERFEITA CONTRA SOBREPOSIÇÕES (EDIT) ---
+            // --- VALIDAÇÃO (EDIT) ---
             var dataInicioNova = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
             var dataFimNova = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : (DateTimeOffset?)null;
 

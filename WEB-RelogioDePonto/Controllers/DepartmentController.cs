@@ -196,7 +196,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return Forbid();
             }
 
-            // Opcional: Validar se existem colaboradores associados antes de apagar
             var hasEmployees = await _context.Employees.IgnoreQueryFilters().AnyAsync(e => e.DepartmentId == id);
             if (hasEmployees)
             {

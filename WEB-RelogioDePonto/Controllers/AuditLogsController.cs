@@ -24,19 +24,16 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var query = _context.AuditLogs.AsNoTracking().AsQueryable();
 
-            // 1. Filtro por Tipo de Evento
             if (!string.IsNullOrEmpty(logType))
             {
                 query = query.Where(l => l.Type == logType);
             }
 
-            // 2. Filtro por texto (Agora vai aceitar emails perfeitamente!)
             if (!string.IsNullOrEmpty(searchString))
             {
                 query = query.Where(l => l.UserId!.Contains(searchString) || l.TableName.Contains(searchString));
             }
 
-            // Executa a query trazendo os últimos 200 registos
             var logs = await query
                 .OrderByDescending(l => l.DateTime)
                 .Take(200)

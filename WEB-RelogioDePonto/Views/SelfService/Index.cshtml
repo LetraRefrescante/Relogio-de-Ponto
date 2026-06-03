@@ -25,7 +25,6 @@
     };
 }
 
-@* Modais *@
 <div class="modal fade" id="gpsPermissionModal" tabindex="-1" aria-labelledby="gpsModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
@@ -175,8 +174,8 @@
                                             <td class="fw-bold">@entry.EntryDateTime.ToLocalTime().ToString("HH:mm")</td>
                                             <td>
                                                 <span class="badge @(entry.EntryType == EntryType.ClockIn ? "bg-success-subtle text-success" :
-                                                                                                                        entry.EntryType == EntryType.ClockOut ? "bg-danger-subtle text-danger" :
-                                                                                                                        entry.EntryType == EntryType.StartBreak ? "bg-warning-subtle text-warning" : "bg-info-subtle text-info") rounded-pill px-2">
+                                                        entry.EntryType == EntryType.ClockOut ? "bg-danger-subtle text-danger" :
+                                                        entry.EntryType == EntryType.StartBreak ? "bg-warning-subtle text-warning" : "bg-info-subtle text-info") rounded-pill px-2">
                                                     @TraduzirAcao(entry.EntryType)
                                                 </span>
                                             </td>
@@ -199,23 +198,19 @@
 
 @section Scripts {
     <script>
-        // Relógio digital
         setInterval(() => {
             document.getElementById('digitalClock').innerText = new Date().toLocaleTimeString('pt-PT');
         }, 1000);
 
-        // Configurações e Estado
         let pendingEntryType = null;
         const gpsPermissionModal = new bootstrap.Modal(document.getElementById('gpsPermissionModal'));
         const gpsErrorModal = new bootstrap.Modal(document.getElementById('gpsErrorModal'));
         const GPS_ALERT_SEEN_KEY = 'timeclock_gps_modal_seen';
 
-        // Lógica de Clique dos Botões
         document.querySelectorAll('.action-btn').forEach(btn => {
             btn.addEventListener('click', function () {
                 const locationSelect = document.getElementById('workLocationId');
 
-                // Valida o seletor de local
                 if (locationSelect && !locationSelect.value) {
                     alert("Por favor, selecione um local de trabalho.");
                     return;
@@ -228,7 +223,6 @@
                     return;
                 }
 
-                // Verifica se já aceitou termos GPS
                 const alreadySeen = localStorage.getItem(GPS_ALERT_SEEN_KEY);
                 if (alreadySeen === 'true') {
                     requestLocationAndSubmit();
@@ -238,7 +232,6 @@
             });
         });
 
-        // Eventos dos Modais
         document.getElementById('btnAllowGps').addEventListener('click', () => {
             gpsPermissionModal.hide();
             localStorage.setItem(GPS_ALERT_SEEN_KEY, 'true');
@@ -250,12 +243,10 @@
             pendingEntryType = null;
         });
 
-        // Submissão
         function requestLocationAndSubmit() {
             const form = document.getElementById('timeClockForm');
             const buttons = document.querySelectorAll('.action-btn');
 
-            // Feedback visual
             buttons.forEach(btn => {
                 btn.disabled = true;
                 btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span> A validar posição...';
@@ -291,7 +282,6 @@
         function resetButtons(buttons) {
             buttons.forEach(btn => {
                 btn.disabled = false;
-                // Restaura o conteúdo usando o atributo personalizado data-original-html
                 if (btn.dataset.originalHtml) {
                     btn.innerHTML = btn.dataset.originalHtml;
                 }

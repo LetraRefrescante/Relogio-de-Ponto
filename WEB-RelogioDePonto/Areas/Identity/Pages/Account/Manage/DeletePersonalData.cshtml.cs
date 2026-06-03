@@ -73,20 +73,16 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
                 }
             }
 
-            // Início da Transação
             using var transaction = await _context.Database.BeginTransactionAsync();
 
             try
             {
-                // 1. Procurar o Employee associado ao utilizador
                 var employee = await _context.Employees
                     .IgnoreQueryFilters()
                     .FirstOrDefaultAsync(e => e.UserId == user.Id);
 
                 if (employee != null)
                 {
-                    // 2. Apagar TODAS as dependências primeiro
-                    // Apagar EmployeeWorkLocations
                     var linkedLocations = await _context.Set<EmployeeWorkLocation>()
                         .IgnoreQueryFilters()
                         .Where(wl => wl.EmployeeId == employee.Id)
@@ -95,7 +91,6 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
                     if (linkedLocations.Any())
                         _context.Set<EmployeeWorkLocation>().RemoveRange(linkedLocations);
 
-                    // Apagar TimeClockEntries
                     var linkedEntries = await _context.TimeClockEntries
                         .IgnoreQueryFilters()
                         .Where(t => t.EmployeeId == employee.Id)
@@ -104,31 +99,25 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account.Manage
                     if (linkedEntries.Any())
                         _context.TimeClockEntries.RemoveRange(linkedEntries);
 
-                    // 3. Agora podemos apagar o Employee
                     _context.Employees.Remove(employee);
 
-                    // 4. Salvar as alterações dos dados (Business Data) ANTES de apagar o User
                     await _context.SaveChangesAsync();
                 }
 
-                // 5. Agora removemos o utilizador do Identity
                 var result = await _userManager.DeleteAsync(user);
                 if (!result.Succeeded)
                 {
                     throw new Exception("Erro ao apagar o utilizador: " + string.Join(", ", result.Errors.Select(e => e.Description)));
                 }
-
-                // 6. Se chegámos aqui, está tudo bem
                 await transaction.CommitAsync();
 
                 _logger.LogInformation("Utilizador com ID '{UserId}' eliminou a conta com sucesso.", user.Id);
             }
             catch (Exception ex)
             {
-                await transaction.RollbackAsync(); // Reverte tudo se algo falhar
+                await transaction.RollbackAsync();
                 _logger.LogError(ex, "Erro fatal ao apagar conta.");
 
-                // Exibe o erro real para si, em vez de uma mensagem genérica
                 var errorMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
                 ModelState.AddModelError(string.Empty, $"Erro na base de dados: {errorMessage}");
 

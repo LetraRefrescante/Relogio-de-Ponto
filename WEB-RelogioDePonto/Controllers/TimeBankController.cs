@@ -119,7 +119,6 @@ namespace WEB_RelogioDePonto.Controllers
             DateTime fim = DateTime.Today.AddDays(1);
             DateTime inicio = DateTime.Today.AddDays(-30);
 
-            // Carregamento de dados prévio
             var todasPicagens = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -136,8 +135,6 @@ namespace WEB_RelogioDePonto.Controllers
                          && empIds.Contains(a.EmployeeId ?? 0))
                 .ToListAsync();
 
-            // --- CORREÇÃO AQUI: Adicionado .IgnoreQueryFilters() ---
-            // Sem isto, filtros globais (ex: Soft Delete ou Tenant) impedem a leitura correta das Férias/Folgas
             var todosCalendarios = await _context.EmployeeCalendars
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -149,14 +146,12 @@ namespace WEB_RelogioDePonto.Controllers
                 var picagens = todasPicagens.Where(p => p.EmployeeId == emp.Id).ToList();
                 var anomaliasDoEmp = todasAnomalias.Where(a => a.EmployeeId == emp.Id).ToList();
 
-                // Filtrar apenas o calendário deste colaborador
                 var calendariosDoEmp = todosCalendarios.Where(c => c.EmployeeId == emp.Id).ToList();
 
                 _logger.LogWarning(
                     "[TimeBank] {Nome} (ID {Id}) → {Count} picagens carregadas no período.",
                     emp.FullName, emp.Id, picagens.Count);
 
-                // Executa a chamada com a lógica robusta da máquina de estados atualizada
                 var (saldo, totalTrabalhado) = _calculator.CalcularEmMemoria(
                     picagens,
                     anomaliasDoEmp,

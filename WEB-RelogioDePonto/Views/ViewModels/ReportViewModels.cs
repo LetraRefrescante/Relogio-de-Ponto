@@ -35,7 +35,7 @@ namespace WEB_RelogioDePonto.ViewModels
         public string HorasTrabalhadas { get; set; } = "00:00";
         public string SaldoDoDia { get; set; } = "00:00";
         public bool IsNegative { get; set; }
-        public string Ocorrencia { get; set; } = "Normal"; // Férias, Baixa, Falta, etc.
+        public string Ocorrencia { get; set; } = "Normal";
     }
 
     public class MonthlyReportSummary
@@ -44,7 +44,7 @@ namespace WEB_RelogioDePonto.ViewModels
         public string EmployeeName { get; set; } = string.Empty;
         public string DepartmentName { get; set; } = string.Empty;
         public int DiasTrabalhados { get; set; }
-        public int DiasAusente { get; set; } // Faltas + Anomalias
+        public int DiasAusente { get; set; }
         public string TotalHorasTrabalhadas { get; set; } = "00:00";
         public string SaldoAcumulado { get; set; } = "00:00";
         public bool IsNegative { get; set; }
@@ -62,7 +62,7 @@ namespace WEB_RelogioDePonto.ViewModels
     {
         public DateTime Data { get; set; }
         public string EmployeeName { get; set; } = string.Empty;
-        public string TipoIrregularidade { get; set; } = string.Empty; // Ex: "Falta Injustificada", "Picagem Ímpar"
+        public string TipoIrregularidade { get; set; } = string.Empty;
         public string Detalhes { get; set; } = string.Empty;
     }
 }

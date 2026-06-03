@@ -2,6 +2,7 @@
 
 @{
     ViewData["Title"] = "Novo Local de Trabalho";
+    var currentOrgName = Model.Organizations?.FirstOrDefault(o => o.Value == Model.OrganizationId.ToString())?.Text ?? "A sua organização";
 }
 
 <div class="container-fluid py-3 py-md-4">
@@ -17,9 +18,27 @@
                 </h3>
             </div>
 
-            <form asp-action="CreateWorkLocation" method="post">
+            <form asp-action="CreateWorkLocation" method="post" id="mainForm">
                 @Html.AntiForgeryToken()
-                <div asp-validation-summary="ModelOnly" class="text-danger small mb-3"></div>
+
+                @if (!ViewData.ModelState.IsValid)
+                {
+                    <div class="alert alert-danger small mb-3" id="validationSummary">
+                        <ul class="mb-0">
+                            @foreach (var entry in ViewData.ModelState.Values)
+                            {
+                                foreach (var error in entry.Errors)
+                                {
+                                    <li>@error.ErrorMessage</li>
+                                }
+                            }
+                        </ul>
+                    </div>
+                }
+                else
+                {
+                    <div class="alert alert-danger small mb-3" id="validationSummary" style="display:none;"></div>
+                }
 
                 <div class="row g-4">
                     <div class="col-12 col-lg-6">
@@ -27,20 +46,44 @@
                             <div class="card-body p-4">
                                 <h6 class="fw-bold text-uppercase text-muted mb-3"><i class="fas fa-info-circle me-2"></i>Detalhes do Local</h6>
                                 <div class="row g-3">
+
+                                    @if (User.IsInRole("Admin"))
+                                    {
+                                        <div class="col-12">
+                                            <label asp-for="OrganizationId" class="form-label fw-semibold text-dark small mb-1">Organização</label>
+                                            <select asp-for="OrganizationId" class="form-select border-light-subtle rounded-3 py-2" asp-items="Model.Organizations">
+                                                <option value="">-- Selecione a Organização --</option>
+                                            </select>
+                                            <span asp-validation-for="OrganizationId" class="text-danger small"></span>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <input type="hidden" asp-for="OrganizationId" />
+                                        <div class="col-12">
+                                            <label class="form-label fw-semibold text-muted small mb-1">Organização</label>
+                                            <input class="form-control bg-light border-light-subtle rounded-3 py-2" value="@currentOrgName" readonly />
+                                        </div>
+                                    }
+
                                     <div class="col-12">
                                         <label asp-for="Name" class="form-label fw-semibold text-dark small mb-1">Nome do Local</label>
                                         <input asp-for="Name" class="form-control border-light-subtle rounded-3 py-2" placeholder="Ex: Sede, Obra X..." />
                                         <span asp-validation-for="Name" class="text-danger small"></span>
                                     </div>
+
                                     <div class="col-12">
                                         <label asp-for="LocationType" class="form-label fw-semibold text-dark small mb-1">Tipo de Local</label>
                                         <select asp-for="LocationType" asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.LocationType>()" class="form-select border-light-subtle rounded-3 py-2">
                                             <option value="">-- Selecione o Tipo --</option>
                                         </select>
+                                        <span asp-validation-for="LocationType" class="text-danger small"></span>
                                     </div>
+
                                     <div class="col-12">
-                                        <label asp-for="Address" class="form-label fw-semibold text-dark small mb-1">Morada Final</label>
-                                        <input asp-for="Address" id="AddressInput" class="form-control bg-light border-light-subtle rounded-3 py-2" readonly placeholder="Clique no mapa..." />
+                                        <label asp-for="Address" class="form-label fw-semibold text-dark small mb-1">Morada</label>
+                                        <input type="text" id="AddressDisplay" class="form-control bg-light border-light-subtle rounded-3 py-2" readonly placeholder="Clique no mapa para preencher..." />
+                                        <input type="hidden" asp-for="Address" id="AddressInput" />
                                     </div>
                                 </div>
                             </div>
@@ -55,14 +98,34 @@
                                     <div class="col-12">
                                         <div class="input-group">
                                             <input type="text" id="searchAddress" class="form-control border-light-subtle rounded-start-3 py-2" placeholder="Pesquisar morada..." />
+                                            <button class="btn btn-outline-secondary" type="button" id="btnMyLocation" title="Usar a minha localização atual">
+                                                <i class="fas fa-crosshairs"></i>
+                                            </button>
                                             <button class="btn btn-primary" type="button" id="btnSearchAddress"><i class="fas fa-search"></i></button>
                                         </div>
+                                        <div id="search-results-list" class="list-group mt-1 shadow-sm" style="display:none;"></div>
                                     </div>
                                     <div class="col-12">
-                                        <div id="map" class="border border-light-subtle rounded-3" style="height: 250px;"></div>
+                                        <div style="position:relative;">
+                                            <div id="map" class="border border-light-subtle rounded-3" style="height: 250px;"></div>
+                                            <div id="mapOverlay" style="position:absolute;inset:0;background:rgba(255,255,255,0.65);backdrop-filter:blur(2px);z-index:1000;display:flex;align-items:center;justify-content:center;border-radius:0.375rem;pointer-events:all;">
+                                                <div class="text-center text-muted small">
+                                                    <div class="spinner-border spinner-border-sm text-primary mb-2" role="status"></div>
+                                                    <div>A obter localização...</div>
+                                                </div>
+                                            </div>
+                                        </div>
                                     </div>
                                     <input type="hidden" asp-for="Latitude" id="LatInput" />
                                     <input type="hidden" asp-for="Longitude" id="LngInput" />
+                                    <div class="col-12">
+                                        <small class="text-success" id="coordsDisplay" style="display:none;">
+                                            <i class="fas fa-check-circle me-1"></i>Ponto selecionado: <span id="coordsText"></span>
+                                        </small>
+                                        <small class="text-danger" id="noMapWarning" style="display:none;">
+                                            <i class="fas fa-exclamation-circle me-1"></i>Clique no mapa para selecionar um ponto.
+                                        </small>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -72,11 +135,11 @@
                 <div class="row g-3 mt-1">
                     <div class="col-12 col-md-6">
                         <div class="form-check form-switch p-3 bg-white border border-light-subtle rounded-3 shadow-sm d-flex align-items-center">
-                            <input asp-for="RequiresGeofence" class="form-check-input ms-0 me-3" type="checkbox" role="switch" id="GeofenceSwitch" checked>
+                            <input asp-for="RequiresGeofence" class="form-check-input ms-0 me-3" type="checkbox" role="switch" id="GeofenceSwitch">
                             <div>
                                 <label class="form-check-label fw-semibold" for="GeofenceSwitch">Limitar por Raio (100-500m)</label>
-                                <div id="RadiusInputContainer" class="mt-2">
-                                    <input asp-for="AllowedRadiusMeters" id="RadiusInput" class="form-control form-control-sm" type="number" min="100" max="500" value="300" />
+                                <div id="RadiusInputContainer" class="mt-2" style="display:none;">
+                                    <input asp-for="AllowedRadiusMeters" id="RadiusInput" class="form-control form-control-sm" type="number" min="100" max="500" />
                                     <span asp-validation-for="AllowedRadiusMeters" class="text-danger small"></span>
                                 </div>
                             </div>
@@ -84,7 +147,7 @@
                     </div>
                     <div class="col-12 col-md-6">
                         <div class="form-check form-switch p-3 bg-white border border-light-subtle rounded-3 shadow-sm h-100 d-flex align-items-center">
-                            <input asp-for="IsActive" class="form-check-input ms-0 me-3" type="checkbox" role="switch" id="activeSw" checked>
+                            <input asp-for="IsActive" class="form-check-input ms-0 me-3" type="checkbox" role="switch" id="activeSw">
                             <label class="form-check-label fw-semibold" for="activeSw">Local Ativo</label>
                         </div>
                     </div>
@@ -92,7 +155,7 @@
 
                 <div class="d-flex flex-column-reverse flex-sm-row gap-2 justify-content-end border-top pt-4 mt-4">
                     <a asp-action="ListWorkLocations" class="btn btn-light fw-medium border rounded-3 px-4 w-100 w-sm-auto">Cancelar</a>
-                    <button type="submit" class="btn btn-primary fw-semibold rounded-3 px-5 w-100 w-sm-auto">
+                    <button type="submit" id="btnSubmit" class="btn btn-primary fw-semibold rounded-3 px-5 w-100 w-sm-auto">
                         <i class="fas fa-save me-2"></i>Gravar Local
                     </button>
                 </div>
@@ -110,51 +173,163 @@
 
     <script>
         $(document).ready(function () {
+
+        var $summary = $('#validationSummary');
+
+        if ($summary.find('li').length > 0) {
+        $summary.show();
+        }
+
+        // --- MAPA ---
         var map = L.map('map').setView([39.5, -8.0], 7);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(map);
-
         var marker, circle;
-        setTimeout(function() { map.invalidateSize(); }, 200);
+        setTimeout(function () { map.invalidateSize(); }, 200);
 
-        function updateGeofence(latlng) {
-        $('#LatInput').val(latlng.lat.toFixed(6));
-        $('#LngInput').val(latlng.lng.toFixed(6));
-        if (marker) marker.setLatLng(latlng);
-        else marker = L.marker(latlng).addTo(map);
+        function updateCoordsDisplay(lat, lng) {
+        $('#coordsText').text(parseFloat(lat).toFixed(6) + ', ' + parseFloat(lng).toFixed(6));
+        $('#coordsDisplay').show();
+        $('#noMapWarning').hide();
+        }
+
+        function updateGeofence(latlng, zoomLevel) {
+        var lat = latlng.lat.toFixed(6);
+        var lng = latlng.lng.toFixed(6);
+        $('#LatInput').val(lat);
+        $('#LngInput').val(lng);
+        updateCoordsDisplay(lat, lng);
+
+        if (zoomLevel) map.setView(latlng, zoomLevel);
+
+        if (marker) {
+        marker.setLatLng(latlng);
+        } else {
+        marker = L.marker(latlng, { draggable: true }).addTo(map);
+        marker.on('drag', function () {
+        var cur = marker.getLatLng();
+        $('#LatInput').val(cur.lat.toFixed(6));
+        $('#LngInput').val(cur.lng.toFixed(6));
+        updateCoordsDisplay(cur.lat, cur.lng);
+        if (circle) circle.setLatLng(cur);
+        });
+        marker.on('dragend', function () { reverseGeocode(marker.getLatLng()); });
+        }
 
         if ($('#GeofenceSwitch').is(':checked')) {
-        var r = parseFloat($('#RadiusInput').val()) || 300;
-        if (r < 100) r = 100;
-        if (r > 500) r = 500;
-        if (circle) circle.setLatLng(latlng).setRadius(r);
-        else circle = L.circle(latlng, { color: '#dc3545', fillColor: '#dc3545', fillOpacity: 0.15, radius: r }).addTo(map);
+        var r = Math.min(Math.max(parseFloat($('#RadiusInput').val()) || 300, 100), 500);
+        if (circle) { circle.setLatLng(latlng).setRadius(r); }
+        else { circle = L.circle(latlng, { color: '#dc3545', fillColor: '#dc3545', fillOpacity: 0.15, radius: r }).addTo(map); }
         }
         }
 
-        $('#GeofenceSwitch').change(function() {
-        if ($(this).is(':checked')) $('#RadiusInputContainer').fadeIn();
-        else { $('#RadiusInputContainer').fadeOut(); if(circle) { map.removeLayer(circle); circle = null; } }
+        function reverseGeocode(latlng) {
+        $.getJSON('https://nominatim.openstreetmap.org/reverse?format=json&lat=' + latlng.lat + '&lon=' + latlng.lng, function (data) {
+        if (data && data.display_name) {
+        $('#AddressDisplay').val(data.display_name);
+        $('#AddressInput').val(data.display_name);
+        }
         });
+        }
 
-        map.on('click', function(e) {
+        if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(function (pos) {
+        var latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+        updateGeofence(latlng, 16);
+        reverseGeocode(latlng);
+        $('#mapOverlay').fadeOut(300);
+        }, function () {
+        $('#mapOverlay').fadeOut(300);
+        });
+        } else {
+        $('#mapOverlay').hide();
+        }
+
+        map.on('click', function (e) {
         updateGeofence(e.latlng);
-        $.getJSON(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${e.latlng.lat}&lon=${e.latlng.lng}`, function(data) {
-        if (data && data.display_name) $('#AddressInput').val(data.display_name);
+        reverseGeocode(e.latlng);
+        });
+
+        $('#RadiusInput').on('input change', function () {
+        var r = Math.min(Math.max(parseFloat($(this).val()) || 300, 100), 500);
+        if ($('#GeofenceSwitch').is(':checked')) {
+        if (circle) { circle.setRadius(r); }
+        else if (marker) { circle = L.circle(marker.getLatLng(), { color: '#dc3545', fillColor: '#dc3545', fillOpacity: 0.15, radius: r }).addTo(map); }
+        }
+        });
+
+        $('#GeofenceSwitch').change(function () {
+        if ($(this).is(':checked')) {
+        $('#RadiusInputContainer').fadeIn();
+        if (!$('#RadiusInput').val()) $('#RadiusInput').val(300);
+        if (marker) {
+        var r = Math.min(Math.max(parseFloat($('#RadiusInput').val()) || 300, 100), 500);
+        if (circle) { circle.setLatLng(marker.getLatLng()).setRadius(r); }
+        else { circle = L.circle(marker.getLatLng(), { color: '#dc3545', fillColor: '#dc3545', fillOpacity: 0.15, radius: r }).addTo(map); }
+        }
+        } else {
+        $('#RadiusInputContainer').fadeOut();
+        if (circle) { map.removeLayer(circle); circle = null; }
+        }
+        });
+
+        $('#btnMyLocation').click(function () {
+        if (!navigator.geolocation) { alert('Geolocalização não suportada.'); return; }
+        var $btn = $(this);
+        $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
+        navigator.geolocation.getCurrentPosition(function (pos) {
+        var latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+        updateGeofence(latlng, 16);
+        reverseGeocode(latlng);
+        $btn.prop('disabled', false).html('<i class="fas fa-crosshairs"></i>');
+        }, function () {
+        alert('Não foi possível obter a localização.');
+        $btn.prop('disabled', false).html('<i class="fas fa-crosshairs"></i>');
         });
         });
 
-        $('#btnSearchAddress').click(function() {
-        var query = $('#searchAddress').val();
+        $('#searchAddress').on('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); $('#btnSearchAddress').click(); }
+        });
+
+        $('#btnSearchAddress').click(function () {
+        var query = $('#searchAddress').val().trim();
         if (!query) return;
-        $.getJSON("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=pt&q=" + encodeURIComponent(query), function(data) {
+        $.getJSON('https://nominatim.openstreetmap.org/search?format=json&limit=5&countrycodes=pt&q=' + encodeURIComponent(query), function (data) {
+        $('#search-results-list').empty().show();
         if (data && data.length > 0) {
-        var latlng = L.latLng(data[0].lat, data[0].lon);
-        map.setView(latlng, 16);
-        updateGeofence(latlng);
-        $('#AddressInput').val(data[0].display_name);
+        $.each(data, function (i, item) {
+        $('<button type="button" class="list-group-item list-group-item-action small">')
+        .text(item.display_name)
+        .click(function () {
+        updateGeofence(L.latLng(item.lat, item.lon), 16);
+        $('#AddressDisplay').val(item.display_name);
+        $('#AddressInput').val(item.display_name);
+        $('#search-results-list').hide();
+        $('#searchAddress').val('');
+        }).appendTo('#search-results-list');
+        });
+        } else {
+        $('#search-results-list').html('<span class="list-group-item text-muted small">Sem resultados.</span>');
         }
         });
         });
+
+        $('#mainForm').on('submit', function (e) {
+        var lat = $('#LatInput').val();
+        var lng = $('#LngInput').val();
+        if (!lat || !lng) {
+        e.preventDefault();
+        $('#noMapWarning').show();
+        $summary.html('<ul class="mb-0"><li>Por favor, clique no mapa para selecionar a localização do local de trabalho.</li></ul>').show();
+        $('html, body').animate({ scrollTop: $summary.offset().top - 20 }, 300);
+        return false;
+        }
+        });
+
+        if ($('#GeofenceSwitch').is(':checked')) {
+        $('#RadiusInputContainer').show();
+        if (!$('#RadiusInput').val()) $('#RadiusInput').val(300);
+        }
         });
     </script>
 }

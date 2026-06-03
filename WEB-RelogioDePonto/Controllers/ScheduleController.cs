@@ -26,7 +26,7 @@ namespace WEB_RelogioDePonto.Controllers
             _context = context;
             _userManager = userManager;
         }
-
+        // --- OBTER ORGANIZATION ID ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -38,11 +38,11 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
+        // --- GRADE MENSAL DE HORÁRIOS ---
         [Authorize(Roles = "Admin,Manager")]
         [HttpGet("MonthlyGrid")]
         public async Task<IActionResult> MonthlyGrid(int? locationId, bool? active, int? year, int? month, int? organizationId, int? departmentId)
         {
-            // Definições Iniciais
             int selectedYear = year ?? DateTime.Today.Year;
             int selectedMonth = month ?? DateTime.Today.Month;
             bool onlyActive = active ?? true;
@@ -56,7 +56,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Select(l => new SelectListItem { Value = l.Id.ToString(), Text = l.Name })
                 .ToListAsync();
 
-            // Filtros de Manager / Admin
             int? managerOrgId = null;
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
@@ -87,14 +86,12 @@ namespace WEB_RelogioDePonto.Controllers
             for (int i = 1; i <= DateTime.DaysInMonth(selectedYear, selectedMonth); i++)
                 model.DaysInMonth.Add(new DateTime(selectedYear, selectedMonth, i));
 
-            // 2. Dados: Anomalias
             var allAnomalies = await _context.Anomalies
                 .IgnoreQueryFilters()
                 .Where(a => (!activeOrgId.HasValue || a.OrganizationId == activeOrgId.Value)
                          && a.StartDate <= endOfMonth && a.EndDate >= startOfMonth)
                 .ToListAsync();
 
-            // 3. Dados: Empregados (Filtro para EXCLUIR Admins e Managers)
             var rolesToExclude = await _context.Roles
                 .Where(r => r.Name == "Admin" || r.Name == "Manager")
                 .Select(r => r.Id)
@@ -124,14 +121,12 @@ namespace WEB_RelogioDePonto.Controllers
             var employees = await employeesQuery.ToListAsync();
             var empIds = employees.Select(e => e.Id).ToList();
 
-            // 4. Dados: Calendários
             var savedCalendars = await _context.EmployeeCalendars
                 .Include(c => c.BaseShift)
                 .IgnoreQueryFilters()
                 .Where(c => empIds.Contains(c.EmployeeId) && c.Date >= startOfMonth && c.Date <= endOfMonth)
                 .ToListAsync();
 
-            // --- Processamento ---
             var anomaliesLookup = allAnomalies.ToLookup(a => a.EmployeeId);
             var calendarsLookup = savedCalendars.ToLookup(c => c.EmployeeId);
             var portugalCalendar = new PortugalPublicHoliday();
@@ -153,35 +148,30 @@ namespace WEB_RelogioDePonto.Controllers
 
                 foreach (var day in model.DaysInMonth)
                 {
-                    // Processar Anomalias
                     var anomaly = empAnomalies.FirstOrDefault(a => day.Date >= a.StartDate.Date && day.Date <= a.EndDate.Date);
                     if (anomaly != null) row.DailyAnomalies[day] = anomaly.Type;
 
-                    // Processar Turnos / Feriados / Folgas
                     var appointment = empCalendars.FirstOrDefault(c => c.Date.Date == day.Date);
 
                     if (appointment != null)
                     {
-                        // Se existe registo, respeita o que está na base de dados
                         row.DailyShiftIds[day] = appointment.Period == PeriodType.Normal
                             ? (appointment.BaseShiftId ?? 0)
                             : -10 - (int)appointment.Period;
                     }
                     else
                     {
-                        // Se NÃO existe registo, avalia o dia:
                         if (portugalCalendar.IsPublicHoliday(day))
                         {
-                            // Aplica valor de Feriado (Fórmula: -10 - 3 = -13)
                             row.DailyShiftIds[day] = -10 - (int)PeriodType.Feriado;
                         }
                         else if (day.DayOfWeek == DayOfWeek.Saturday || day.DayOfWeek == DayOfWeek.Sunday)
                         {
-                            row.DailyShiftIds[day] = -1; // Folga de fim de semana
+                            row.DailyShiftIds[day] = -1;
                         }
                         else
                         {
-                            row.DailyShiftIds[day] = 0; // Dia útil sem registo
+                            row.DailyShiftIds[day] = 0;
                         }
                     }
                 }
@@ -191,6 +181,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View(model);
         }
 
+        // --- APIS PARA PREENCHIMENTO DE DROPDOWNS ---
         [HttpGet("GetByOrganization")]
         public async Task<IActionResult> GetByOrganization(int organizationId)
         {
@@ -206,9 +197,8 @@ namespace WEB_RelogioDePonto.Controllers
         [HttpGet("GetLocationsByOrganization")]
         public async Task<IActionResult> GetLocationsByOrganization(int organizationId)
         {
-            // Procura os locais associados à organização selecionada
             var locations = await _context.WorkLocations
-                .IgnoreQueryFilters() // Mantemos para garantir que o Admin/Manager acede corretamente
+                .IgnoreQueryFilters()
                 .Where(l => l.OrganizationId == organizationId && l.IsActive)
                 .Select(l => new { id = l.Id, name = l.Name })
                 .ToListAsync();
@@ -260,6 +250,7 @@ namespace WEB_RelogioDePonto.Controllers
             return Json(new { success = true });
         }
 
+        // --- HORÁRIO DO COLABORADOR ---
         [HttpGet("MySchedule")]
         public async Task<IActionResult> MySchedule(int? year, int? month)
         {

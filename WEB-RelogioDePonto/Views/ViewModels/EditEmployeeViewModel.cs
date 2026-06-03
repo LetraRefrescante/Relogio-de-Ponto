@@ -12,7 +12,7 @@ namespace WEB_RelogioDePonto.ViewModels
         public string EmployeeNumber { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "O departamento é obrigatório.")]
-        public int DepartmentId { get; set; } // O ID é o que vem do <select>
+        public int DepartmentId { get; set; }
 
         public int OrganizationId { get; set; }
         public bool IsActive { get; set; }
@@ -20,6 +20,6 @@ namespace WEB_RelogioDePonto.ViewModels
 
         public IEnumerable<SelectListItem>? Organizations { get; set; }
         public IEnumerable<SelectListItem>? Roles { get; set; }
-        public IEnumerable<SelectListItem>? Departments { get; set; } // A lista terá Text=Nome, Value=ID
+        public IEnumerable<SelectListItem>? Departments { get; set; }
     }
 }

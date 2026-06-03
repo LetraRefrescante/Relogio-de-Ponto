@@ -33,7 +33,6 @@ namespace WEB_RelogioDePonto.Controllers
             _calculator = calculator;
         }
 
-        // Fuso Horário de Portugal (Evita bugs ao alojar no Azure/AWS onde o servidor é UTC)
         private static DateTime ConverteParaHoraPortugal(DateTimeOffset dateTimeOffset)
         {
             var tzId = OperatingSystem.IsWindows() ? "Romance Standard Time" : "Europe/Lisbon";
@@ -77,7 +76,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return View("~/Views/Reports/Index.cshtml", model);
             }
 
-            // Normalização das Datas Padrão
             if (model.StartDate == DateTime.MinValue)
                 model.StartDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
 
@@ -89,7 +87,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             int? activeOrgId = isAdmin ? model.SelectedOrganizationId : managerOrgId;
 
-            // --- CASCATA INTELIGENTE: Limpeza de Filtros Fantasma ---
             if (activeOrgId.HasValue)
             {
                 if (model.SelectedDepartmentId.HasValue)
@@ -118,7 +115,6 @@ namespace WEB_RelogioDePonto.Controllers
                 if (!empNoDepto) model.SelectedEmployeeId = null;
             }
 
-            // --- PROCESSAR DADOS DO RELATÓRIO ---
             if (!string.IsNullOrWhiteSpace(reportType))
             {
                 model = await ProcessarDadosRelatorio(
@@ -130,7 +126,6 @@ namespace WEB_RelogioDePonto.Controllers
                 ViewBag.ActiveReport = reportType;
             }
 
-            // --- POPULAR OS DROPDOWNS ---
             await PopulateDropdowns(model, isAdmin, managerOrgId);
 
             return View("~/Views/Reports/Index.cshtml", model);
@@ -259,7 +254,7 @@ namespace WEB_RelogioDePonto.Controllers
             };
         }
 
-        // --- DEFINIÇÃO DA CHAVE COMPOSTA ---
+        // --- DEFINIÇÃO DE UMA CHAVE COMPOSTA ---
         public record EmpDateKey(int EmployeeId, DateTime Date);
 
         // --- PROCESSAMENTO CENTRAL ---
@@ -269,7 +264,6 @@ namespace WEB_RelogioDePonto.Controllers
             bool isAdmin,
             int? managerOrgId)
         {
-            // 1. EXCLUIR ADMINS E MANAGERS DOS RELATÓRIOS DIRETAMENTE VIA BANCO (Otimizado)
             var excludedRoleIdsQuery = _context.Roles
                 .Where(r => r.Name == "Admin" || r.Name == "Manager")
                 .Select(r => r.Id);
@@ -278,7 +272,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .Where(ur => excludedRoleIdsQuery.Contains(ur.RoleId))
                 .Select(ur => ur.UserId);
 
-            // 2. FILTRAGEM BASE DE COLABORADORES
             var empQuery = _context.Employees
                 .Include(e => e.Department)
                 .IgnoreQueryFilters()
@@ -303,7 +296,6 @@ namespace WEB_RelogioDePonto.Controllers
             if (model.SelectedEmployeeId.HasValue)
                 empQuery = empQuery.Where(e => e.Id == model.SelectedEmployeeId.Value);
 
-            // FILTRAGEM INTELIGENTE POR OBRA NA BASE DE DADOS (Subquery SQL)
             if (model.SelectedWorkLocationId.HasValue && model.SelectedWorkLocationId.Value > 0)
             {
                 var empsComPicagemNaObraQuery = _context.TimeClockEntries
@@ -316,10 +308,8 @@ namespace WEB_RelogioDePonto.Controllers
                 empQuery = empQuery.Where(e => empsComPicagemNaObraQuery.Contains(e.Id));
             }
 
-            // Guardamos a query de IDs dos empregados elegíveis para usar como subquery abaixo
             var employeeIdsQuery = empQuery.Select(e => e.Id);
 
-            // 3. BUSCA DE DADOS OTIMIZADA USANDO SUBQUERIES (Evita o limite de 2100 parâmetros do SQL)
             var todosCalendarios = await _context.EmployeeCalendars
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -336,7 +326,6 @@ namespace WEB_RelogioDePonto.Controllers
             var allEntries = await entriesQuery.ToListAsync();
             var employees = await empQuery.ToListAsync();
 
-            // 4. BUSCA DE ANOMALIAS OTIMIZADA
             var allAnomalies = await _context.Anomalies
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -345,24 +334,22 @@ namespace WEB_RelogioDePonto.Controllers
                             a.EmployeeId.HasValue && employeeIdsQuery.Contains(a.EmployeeId.Value))
                 .ToListAsync();
 
-            // 5. RECURSOS DE APOIO
+
             var locations = await _context.WorkLocations.IgnoreQueryFilters().AsNoTracking().ToListAsync();
             var portugalCalendar = new PortugalPublicHoliday();
 
-            // 6. CRIAÇÃO DE LOOKUPS (Mapeamentos ultrarápidos em memória O(1))
+ 
             var entriesByEmpDate = allEntries.ToLookup(e => new EmpDateKey(e.EmployeeId, e.EntryDateTime.Date));
             var entriesByEmp = allEntries.ToLookup(e => e.EmployeeId);
             var anomaliesByEmp = allAnomalies.ToLookup(a => a.EmployeeId);
             var calendarsByEmpDate = todosCalendarios.ToLookup(c => new EmpDateKey(c.EmployeeId, c.Date.Date));
             var calendarsByEmp = todosCalendarios.ToLookup(c => c.EmployeeId);
 
-            // 7. INICIALIZAÇÃO DO MODELO
             model.DailyReportData = new List<DailyReportRow>();
             model.MonthlyReportData = new List<MonthlyReportSummary>();
             model.BreakReportData = new List<BreakReportRow>();
             model.IrregularityReportData = new List<IrregularityReportRow>();
 
-            // 8. ORQUESTRAÇÃO DE PROCESSAMENTO
             switch (reportType.ToLower())
             {
                 case "daily":
@@ -383,8 +370,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             return model;
         }
-
-        // --- MÉTODOS AUXILIARES ---
 
         private void ProcessarDailyReport(
     ReportFilterViewModel model,
@@ -465,7 +450,6 @@ namespace WEB_RelogioDePonto.Controllers
                     EmployeeNumber = emp.EmployeeNumber ?? "N/A",
                     EmployeeName = emp.FullName,
                     DepartmentName = emp.Department?.Name ?? "Sem Departamento",
-                    // Correção fuso horário inteligente para o agrupamento por dia
                     DiasTrabalhados = empEntries.Select(x => ConverteParaHoraPortugal(x.EntryDateTime).Date).Distinct().Count(),
                     DiasAusente = anomaliesByEmp[emp.Id].Count(),
                     TotalHorasTrabalhadas = $"{(int)trabalhado.TotalHours:00}:{trabalhado.Minutes:D2}",
@@ -656,12 +640,9 @@ namespace WEB_RelogioDePonto.Controllers
             return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"{fileName}.xlsx");
         }
 
-        // Nota: O método PopulateDropdowns e GetDateRange devem ser colados logo abaixo, conforme corrigido anteriormente.
         // --- EXPORTAR PARA PDF ---
         private IActionResult ExportToPdf(ReportFilterViewModel data, string type, string fileName)
         {
-            // NOTA: Recomenda-se mover a linha abaixo para o teu Program.cs, 
-            // para que seja executada apenas uma vez no arranque da aplicação.
             QuestPDF.Settings.License = LicenseType.Community;
 
             var pdfBytes = Document.Create(container =>
@@ -763,7 +744,7 @@ namespace WEB_RelogioDePonto.Controllers
         {
             int? activeOrgId = isAdmin ? model.SelectedOrganizationId : managerOrgId;
 
-            // 1. ORGANIZAÇÕES
+            // ORGANIZAÇÕES
             var orgsQuery = _context.Organizations.AsNoTracking();
             if (!isAdmin && managerOrgId.HasValue)
                 orgsQuery = orgsQuery.Where(x => x.Id == managerOrgId.Value);
@@ -777,11 +758,10 @@ namespace WEB_RelogioDePonto.Controllers
                     Selected = model.SelectedOrganizationId == o.Id
                 }).ToList();
 
-            // 2. DEPARTAMENTOS (Corrigido: Vai direto à tabela de Departamentos)
+            // DEPARTAMENTOS
             model.Departments = new List<SelectListItem>();
             if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
-                // NOTA: Se usares Soft Delete / Multi-tenancy, avalia se deves remover o IgnoreQueryFilters() abaixo
                 var departments = await _context.Departments
                     .IgnoreQueryFilters()
                     .AsNoTracking()
@@ -798,7 +778,7 @@ namespace WEB_RelogioDePonto.Controllers
                     }).ToList();
             }
 
-            // 3. OBRAS / LOCAIS
+            // OBRAS / LOCAIS
             model.WorkLocations = new List<SelectListItem>();
             if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
@@ -818,7 +798,7 @@ namespace WEB_RelogioDePonto.Controllers
                     }).ToList();
             }
 
-            // 4. COLABORADORES (Corrigido: Filtro de Role feito diretamente na Base de Dados via LINQ)
+            // COLABORADORES
             model.Employees = new List<SelectListItem>();
             if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
@@ -830,7 +810,6 @@ namespace WEB_RelogioDePonto.Controllers
 
                 if (!string.IsNullOrEmpty(employeeRoleId))
                 {
-                    // Cria uma subquery para obter os UserIds que pertencem à Role (executada na BD)
                     var employeeUserIdsQuery = _context.UserRoles
                         .Where(ur => ur.RoleId == employeeRoleId)
                         .Select(ur => ur.UserId);

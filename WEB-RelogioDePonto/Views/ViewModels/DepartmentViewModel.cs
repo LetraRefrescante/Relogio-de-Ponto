@@ -13,8 +13,6 @@ namespace WEB_RelogioDePonto.ViewModels
 
         [Required(ErrorMessage = "A organização é obrigatória.")]
         public int OrganizationId { get; set; }
-
-        // Listas para os dropdowns
         public List<SelectListItem> Organizations { get; set; } = new();
     }
 }

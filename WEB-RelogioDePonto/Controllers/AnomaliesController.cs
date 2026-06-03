@@ -22,7 +22,6 @@ namespace WEB_RelogioDePonto.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(ApprovalStatus? status, int? employeeId)
         {
-            // Se foi selecionado um funcionário, força a verificação de anomalias do dia atual
             if (employeeId.HasValue)
             {
                 await _scanner.ScanEmployeeDay(employeeId.Value, DateTime.Today);
@@ -38,7 +37,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             var anomalies = await query.OrderByDescending(a => a.StartDate).ToListAsync();
 
-            // Popula o dropdown
             var allEmployees = await _context.Employees.IgnoreQueryFilters().ToListAsync();
             ViewBag.Employees = new SelectList(allEmployees, "Id", "FullName", employeeId);
 

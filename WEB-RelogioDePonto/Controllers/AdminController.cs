@@ -43,7 +43,7 @@ namespace WEB_RelogioDePonto.Controllers
             var orgId = currentEmployee?.OrganizationId;
             var isAdmin = User.IsInRole("Admin");
 
-            // 1. CARREGAMENTO MANUAL DE DADOS
+            // --- CARREGAMENTO MANUAL DE DADOS ---
             var allEmployees = await _context.Employees.IgnoreQueryFilters().ToListAsync();
             var allLocations = await _context.WorkLocations.IgnoreQueryFilters().ToListAsync();
             var allReviews = await _context.AttendanceReviews
@@ -77,42 +77,34 @@ namespace WEB_RelogioDePonto.Controllers
             }
             // --- CÁLCULOS ---
 
-            // Identificar colaboradores ativos
             var colaboradoresAtivos = isAdmin
                 ? allEmployees.Where(e => e.IsActive && !privilegedUserIds.Contains(e.UserId ?? string.Empty)).ToList()
                 : allEmployees.Where(e => e.OrganizationId == orgId && e.IsActive && !privilegedUserIds.Contains(e.UserId ?? string.Empty)).ToList();
 
-            // Total Colaboradores Ativos
             ViewBag.TotalEmployees = colaboradoresAtivos.Count;
 
-            // Em Trabalho Agora
             var entriesHoje = filteredEntries.Where(t => t.EntryDateTime.Date == hoje).ToList();
 
             ViewBag.WorkingNow = entriesHoje
                 .GroupBy(t => t.EmployeeId)
                 .Count(g =>
                 {
-                    // Pega na última picagem deste colaborador
                     var ultimaPicagem = g.OrderByDescending(t => t.EntryDateTime).FirstOrDefault();
 
                     if (ultimaPicagem == null) return false;
 
-                    // Verifica a situação desta picagem
                     var review = allReviews.FirstOrDefault(r => r.TimeClockEntryId == ultimaPicagem.Id);
 
-                    // Está em trabalho se for uma Entrada (ClockIn) E não estiver Rejeitada
                     bool ehEntrada = ultimaPicagem.EntryType == EntryType.ClockIn;
                     bool naoFoiRejeitado = (review == null || review.Status != ApprovalStatus.Rejected);
 
                     return ehEntrada && naoFoiRejeitado;
                 });
 
-            // Total Pendentes
             var totalComReviewPendente = isAdmin
                 ? allReviews.Count(r => r.Status == ApprovalStatus.Pending)
                 : allReviews.Count(r => r.Status == ApprovalStatus.Pending && r.TimeClockEntry?.OrganizationId == orgId);
 
-            // Conta as picagens que NÃO têm nenhuma review na tabela
             var reviewIds = allReviews.Select(r => r.TimeClockEntryId).ToList();
             var totalSemReview = isAdmin
                 ? filteredEntries.Count(e => !reviewIds.Contains(e.Id))
@@ -122,25 +114,21 @@ namespace WEB_RelogioDePonto.Controllers
 
             // --- FALTAS ---
 
-            // Quem não tem nenhuma entrada hoje
             var colaboradoresSemPonto = colaboradoresAtivos
                 .Where(e => !entriesHoje.Any(t => t.EmployeeId == e.Id))
                 .ToList();
 
-            // Quem tem entradas hoje, mas foram todas REJEITADAS
             var picagensHoje = filteredEntries.Where(t => t.EntryDateTime.Date == hoje).ToList();
 
             var colaboradoresComPicagemRejeitada = colaboradoresAtivos
-                .Where(e => picagensHoje.Any(t => t.EmployeeId == e.Id)) // Tem picagens hoje
+                .Where(e => picagensHoje.Any(t => t.EmployeeId == e.Id))
                 .Where(e => {
-                    // Verifica se todas as picagens deste colaborador hoje foram rejeitadas
                     var picagensDoColaborador = picagensHoje.Where(t => t.EmployeeId == e.Id);
                     return picagensDoColaborador.All(t =>
                         allReviews.Any(r => r.TimeClockEntryId == t.Id && r.Status == ApprovalStatus.Rejected));
                 })
                 .ToList();
 
-            // Unir ambos os grupos
             var colaboradoresFaltosos = colaboradoresSemPonto
                 .Union(colaboradoresComPicagemRejeitada)
                 .ToList();
@@ -148,7 +136,6 @@ namespace WEB_RelogioDePonto.Controllers
             ViewBag.TotalFaltas = colaboradoresFaltosos.Count;
             ViewBag.ListaFaltosos = colaboradoresFaltosos;
 
-            // Últimas 10 picagens
             var ultimasPicagens = filteredEntries.Take(10).ToList();
             return View(ultimasPicagens);
         }

@@ -24,7 +24,6 @@ namespace WEB_RelogioDePonto.Services
 
             var orgId = entries.First().OrganizationId;
 
-            // 1. Regra: Falta de Picagem de Saída (Entradas ímpares)
             var clockIns = entries.Count(e => e.EntryType == EntryType.ClockIn);
             var clockOuts = entries.Count(e => e.EntryType == EntryType.ClockOut);
             if (clockIns > clockOuts)
@@ -32,7 +31,6 @@ namespace WEB_RelogioDePonto.Services
                 await CreateOrUpdateAnomaly(employeeId, orgId, date, AnomalyType.FaltaDePicagemSaida, 1, "Número de entradas superior a saídas.");
             }
 
-            // 2. Regra: Pausa não finalizada
             var startBreaks = entries.Count(e => e.EntryType == EntryType.StartBreak);
             var endBreaks = entries.Count(e => e.EntryType == EntryType.EndBreak);
             if (startBreaks > endBreaks)
@@ -40,7 +38,6 @@ namespace WEB_RelogioDePonto.Services
                 await CreateOrUpdateAnomaly(employeeId, orgId, date, AnomalyType.PausaExcessiva, 0, "Pausa iniciada mas não finalizada.");
             }
 
-            // 3. Regra: Pausa Excessiva (> 60 min)
             var limitePausa = TimeSpan.FromMinutes(60);
             for (int i = 0; i < entries.Count - 1; i++)
             {
@@ -57,7 +54,6 @@ namespace WEB_RelogioDePonto.Services
 
         private async Task CreateOrUpdateAnomaly(int employeeId, int orgId, DateTime date, AnomalyType type, decimal quantity, string description)
         {
-            // Verifica se já existe para evitar duplicados
             var existing = await _context.Anomalies
                 .FirstOrDefaultAsync(a => a.EmployeeId == employeeId && a.StartDate.Date == date.Date && a.Type == type);
 

@@ -28,8 +28,6 @@ namespace WEB_RelogioDePonto.ViewModels
 
         [Display(Name = "Ativo")]
         public bool IsActive { get; set; } = true;
-
-        // Listas para as Dropdowns
         public IEnumerable<SelectListItem> Organizations { get; set; } = new List<SelectListItem>();
         public IEnumerable<SelectListItem> Employees { get; set; } = new List<SelectListItem>();
         public IEnumerable<SelectListItem> WorkLocations { get; set; } = new List<SelectListItem>();

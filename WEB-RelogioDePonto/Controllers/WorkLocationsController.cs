@@ -23,7 +23,6 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // --- MÉTODOS AUXILIARES ---
         // --- OBTER ORGANIZATION ID ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
@@ -41,7 +40,9 @@ namespace WEB_RelogioDePonto.Controllers
         // --- OBTER LISTA DE ORGANIZAÇÕES PARA SELECT ---
         private async Task<List<SelectListItem>> GetOrgsList(int? managerOrgId)
         {
-            var query = _context.Organizations.AsNoTracking();
+            var query = _context.Organizations
+                .IgnoreQueryFilters()
+                .AsNoTracking();
 
             if (!User.IsInRole("Admin"))
             {
@@ -53,7 +54,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .ToListAsync();
         }
 
-        // --- AÇÕES ---
         // --- LISTAR LOCAIS DE TRABALHO ---
 
         [HttpGet("ListWorkLocations")]
@@ -94,8 +94,8 @@ namespace WEB_RelogioDePonto.Controllers
             {
                 OrganizationId = orgId ?? 0,
                 IsActive = true,
-                RequiresGeofence = true, // Ativado por default
-                AllowedRadiusMeters = 300, // Valor padrão de 300m
+                RequiresGeofence = true,
+                AllowedRadiusMeters = 300,
                 Organizations = await GetOrgsList(orgId)
             };
 
@@ -120,7 +120,6 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
-            // Validação de intervalo (100 - 500)
             if (model.RequiresGeofence)
             {
                 if (!model.AllowedRadiusMeters.HasValue || model.AllowedRadiusMeters < 100 || model.AllowedRadiusMeters > 500)
@@ -134,8 +133,8 @@ namespace WEB_RelogioDePonto.Controllers
                 var loc = new WorkLocation
                 {
                     Name = model.Name,
-                    Address = model.Address,
-                    LocationType = model.LocationType,
+                    Address = model.Address ?? string.Empty,
+                    LocationType = model.LocationType ?? LocationType.Other,
                     OrganizationId = model.OrganizationId,
                     Latitude = model.Latitude ?? 0,
                     Longitude = model.Longitude ?? 0,
@@ -186,7 +185,7 @@ namespace WEB_RelogioDePonto.Controllers
                 Latitude = loc.Latitude,
                 Longitude = loc.Longitude,
                 RequiresGeofence = loc.AllowedRadiusMeters > 0,
-                AllowedRadiusMeters = loc.AllowedRadiusMeters > 0 ? loc.AllowedRadiusMeters : 300,
+                AllowedRadiusMeters = loc.AllowedRadiusMeters > 0 ? (int)loc.AllowedRadiusMeters : 300,
                 IsActive = loc.IsActive,
                 Organizations = await GetOrgsList(managerOrgId)
             };
@@ -200,7 +199,6 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
 
-            // Validação de intervalo (100 - 500)
             if (model.RequiresGeofence)
             {
                 if (!model.AllowedRadiusMeters.HasValue || model.AllowedRadiusMeters < 100 || model.AllowedRadiusMeters > 500)
@@ -227,8 +225,8 @@ namespace WEB_RelogioDePonto.Controllers
             }
 
             loc.Name = model.Name;
-            loc.Address = model.Address;
-            loc.LocationType = model.LocationType;
+            loc.Address = model.Address ?? string.Empty;
+            loc.LocationType = model.LocationType ?? LocationType.Other;
 
             loc.Latitude = model.Latitude ?? 0;
             loc.Longitude = model.Longitude ?? 0;
@@ -249,7 +247,6 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- APAGAR LOCAL DE TRABALHO ---
-
         [HttpPost("DeleteWorkLocation/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteWorkLocation(int id)

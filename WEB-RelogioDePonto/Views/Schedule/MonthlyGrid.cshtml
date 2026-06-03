@@ -13,8 +13,12 @@
     nomeMes = char.ToUpper(nomeMes[0]) + nomeMes.Substring(1);
 
     var feriadosLista = ViewBag.FeriadosJson as List<string> ?? new List<string>();
-    string orgSelecionadaId = Context.Request.Query["organizationId"].ToString();
+
+    string orgSelecionadaId = Model.SelectedOrganizationId?.ToString() ?? "";
     bool temOrganizacaoSelecionada = !string.IsNullOrEmpty(orgSelecionadaId);
+
+    bool exibirOrganizacao = !User.IsInRole("Manager") || User.IsInRole("Admin");
+    string columnClass = exibirOrganizacao ? "col-12 col-md-3" : "col-12 col-md-4";
 
     var periodos = new[]
     {
@@ -51,58 +55,68 @@
                 <input type="hidden" name="year" value="@Model.Year" />
                 <input type="hidden" name="month" value="@Model.Month" />
 
-                <div class="col-12 col-md-3">
-                    <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Organização</label>
-                    <select id="filterOrganizationId" name="organizationId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
-                        <option value="">-- Todas as Organizações --</option>
-                        @if (ViewBag.Organizations != null)
-                        {
-                            foreach (var org in (IEnumerable<SelectListItem>)ViewBag.Organizations)
+                @if (exibirOrganizacao)
+                {
+                    <div class="@columnClass">
+                        <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Organização</label>
+                        <select id="filterOrganizationId" name="organizationId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
+                            <option value="">-- Todas as Organizações --</option>
+                            @if (ViewBag.Organizations != null)
                             {
-                                <option value="@org.Value" selected="@(org.Selected || orgSelecionadaId == org.Value)">@org.Text</option>
+                                foreach (var org in (IEnumerable<SelectListItem>)ViewBag.Organizations)
+                                {
+                                    <option value="@org.Value" selected="@(org.Selected || orgSelecionadaId == org.Value)">@org.Text</option>
+                                }
                             }
-                        }
-                    </select>
-                </div>
+                        </select>
+                    </div>
+                }
+                else
+                {
+                    <input type="hidden" id="filterOrganizationId" name="organizationId" value="@Model.SelectedOrganizationId" />
+                }
 
-                <div class="col-12 col-md-3">
+                <div class="@columnClass">
                     <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Departamento</label>
-                    <select id="filterDepartmentId" name="departmentId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2" @(temOrganizacaoSelecionada ? "" : "disabled")>
-                        @if (!temOrganizacaoSelecionada)
+                    <select id="filterDepartmentId" name="departmentId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2" @(temOrganizacaoSelecionada || !exibirOrganizacao ? "" : "disabled")>
+                        @if (!temOrganizacaoSelecionada && exibirOrganizacao)
                         {
                             <option value="">-- Selecione uma Organização --</option>
                         }
                         else
                         {
-                            <option value="">-- Todos os Departamentos --</option> @foreach (var dept in Model.Departments) {
-                            <option value="@dept.Value" selected="@dept.Selected">@dept.Text</option>
+                            <option value="">-- Todos os Departamentos --</option>
+                            @foreach (var dept in Model.Departments)
+                            {
+                                <option value="@dept.Value" selected="@dept.Selected">@dept.Text</option>
+                            }
                         }
-                    }
-                </select>
-            </div>
+                    </select>
+                </div>
 
-            <div class="col-12 col-md-3">
-                <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Local de Trabalho</label>
-                <select id="filterLocationId" name="locationId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
-                    <option value="">-- Selecione o Local --</option>
-                    @if (ViewBag.Locations != null)
-                    {
-                        foreach (var loc in (IEnumerable<SelectListItem>)ViewBag.Locations)
+                <div class="@columnClass">
+                    <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Local de Trabalho</label>
+                    <select id="filterLocationId" name="locationId" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
+                        <option value="">-- Selecione o Local --</option>
+                        @if (ViewBag.Locations != null)
                         {
-                            <option value="@loc.Value" selected="@(Model.SelectedLocationId.ToString() == loc.Value)">@loc.Text</option>
+                            foreach (var loc in (IEnumerable<SelectListItem>)ViewBag.Locations)
+                            {
+                                <option value="@loc.Value" selected="@(Model.SelectedLocationId.ToString() == loc.Value)">@loc.Text</option>
+                            }
                         }
-                    }
-                </select>
-            </div>
+                    </select>
+                </div>
 
-            <div class="col-12 col-md-3">
-                <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Mostrar Inativos?</label>
-                <select id="filterActive" name="active" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
-                    <option value="true" selected="@(Model.OnlyActive == true)">Não (Apenas Ativos)</option>
-                    <option value="false" selected="@(Model.OnlyActive == false)">Sim (Todos)</option>
-                </select>
-            </div>
-        </form>
+                <div class="@columnClass">
+                    <label class="form-label fw-semibold text-secondary small text-uppercase tracking-wide">Mostrar Inativos?</label>
+                    <select id="filterActive" name="active" class="form-select form-select-sm border-0 shadow-sm rounded-3 py-2">
+                        <option value="true" selected="@(Model.OnlyActive == true)">Não (Apenas Ativos)</option>
+                        <option value="false" selected="@(Model.OnlyActive == false)">Sim (Todos)</option>
+                    </select>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
 
@@ -172,7 +186,6 @@
     </table>
 </div>
 </div>
-</div>
 
 @Html.AntiForgeryToken()
 
@@ -239,7 +252,6 @@
         init: function() {
             this.modal = new bootstrap.Modal(document.getElementById('eventModal'));
 
-            // Event listeners
             const filterInputs = ['filterOrganizationId', 'filterDepartmentId', 'filterLocationId', 'filterActive'];
             filterInputs.forEach(id => {
                 const el = document.getElementById(id);

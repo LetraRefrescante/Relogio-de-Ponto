@@ -38,7 +38,6 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
-        // --- GRADE MENSAL DE HORÁRIOS ---
         [Authorize(Roles = "Admin,Manager")]
         [HttpGet("MonthlyGrid")]
         public async Task<IActionResult> MonthlyGrid(int? locationId, bool? active, int? year, int? month, int? organizationId, int? departmentId)
@@ -49,11 +48,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             ViewBag.Organizations = await _context.Organizations
                 .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
-                .ToListAsync();
-
-            ViewBag.Locations = await _context.WorkLocations
-                .IgnoreQueryFilters()
-                .Select(l => new SelectListItem { Value = l.Id.ToString(), Text = l.Name })
                 .ToListAsync();
 
             int? managerOrgId = null;
@@ -70,6 +64,15 @@ namespace WEB_RelogioDePonto.Controllers
 
             int? activeOrgId = User.IsInRole("Admin") ? organizationId : managerOrgId;
 
+            var locationsQuery = _context.WorkLocations.IgnoreQueryFilters();
+            if (activeOrgId.HasValue)
+            {
+                locationsQuery = locationsQuery.Where(l => l.OrganizationId == activeOrgId.Value);
+            }
+            ViewBag.Locations = await locationsQuery
+                .Select(l => new SelectListItem { Value = l.Id.ToString(), Text = l.Name })
+                .ToListAsync();
+
             var model = new ScheduleMatrixViewModel
             {
                 SelectedLocationId = locationId,
@@ -79,6 +82,24 @@ namespace WEB_RelogioDePonto.Controllers
                 SelectedOrganizationId = activeOrgId,
                 SelectedDepartmentId = departmentId
             };
+
+            if (activeOrgId.HasValue)
+            {
+                model.Departments = await _context.Departments
+                    .IgnoreQueryFilters()
+                    .Where(d => d.OrganizationId == activeOrgId.Value)
+                    .Select(d => new SelectListItem
+                    {
+                        Value = d.Id.ToString(),
+                        Text = d.Name,
+                        Selected = departmentId.HasValue && d.Id == departmentId.Value
+                    })
+                    .ToListAsync();
+            }
+            else
+            {
+                model.Departments = new List<SelectListItem>();
+            }
 
             var startOfMonth = new DateTime(selectedYear, selectedMonth, 1);
             var endOfMonth = startOfMonth.AddMonths(1).AddDays(-1);

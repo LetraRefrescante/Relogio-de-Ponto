@@ -9,7 +9,6 @@
     var isEmployee = User.IsInRole("Employee");
     var canAccessAdminPanel = isAdmin || isManager;
 }
-
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
@@ -53,13 +52,21 @@
                     transform: translateX(4px);
                 }
 
+                    .sidebar-link:hover .sidebar-icon {
+                        color: #0d6efd;
+                    }
+
                 .sidebar-link.active-menu {
                     background-color: #0d6efd;
                     color: white !important;
                 }
 
+                    .sidebar-link.active-menu .sidebar-icon {
+                        color: white !important;
+                    }
+
             .sidebar-icon {
-                transition: all 0.2s;
+                transition: all 0.2s ease-in-out;
                 color: #6c757d;
             }
 
@@ -121,7 +128,11 @@
                         <partial name="_LoginPartial" />
                     </div>
                 </header>
-                <main class="container-fluid p-3 p-md-4">@RenderBody()</main>
+
+                <main class="container-fluid p-3 p-md-4">
+                    <partial name="_Notifications" />
+                    @RenderBody()
+                </main>
             </div>
         </div>
 
@@ -139,7 +150,12 @@
     }
     else
     {
-        <main class="container min-vh-100 d-flex align-items-center justify-content-center">@RenderBody()</main>
+        <main class="container min-vh-100 d-flex flex-column align-items-center justify-content-center">
+            <div class="w-100 mb-3" style="max-width: 440px;">
+                <partial name="_Notifications" />
+            </div>
+            @RenderBody()
+        </main>
     }
 
     <script src="~/lib/jquery/dist/jquery.min.js"></script>

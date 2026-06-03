@@ -3,6 +3,7 @@
 @{
     ViewData["Title"] = "Lista de Colaboradores";
     var userRolesDict = ViewBag.UserRoles as Dictionary<string, IList<string>> ?? new Dictionary<string, IList<string>>();
+    bool exibirOrganizacao = !User.IsInRole("Manager") || User.IsInRole("Admin");
 }
 
 <div class="container-fluid py-3 py-md-4">
@@ -27,7 +28,10 @@
                         <th class="ps-4">Colaborador</th>
                         <th class="d-none d-md-table-cell">Acesso</th>
                         <th class="d-none d-lg-table-cell">Departamento</th>
-                        <th class="d-none d-lg-table-cell">Organização</th>
+                        @if (exibirOrganizacao)
+                        {
+                            <th class="d-none d-lg-table-cell">Organização</th>
+                        }
                         <th class="d-none d-md-table-cell">Estado</th>
                         <th class="text-center pe-4">Ações</th>
                     </tr>
@@ -36,7 +40,7 @@
                     @if (Model == null || !Model.Any())
                     {
                         <tr>
-                            <td colspan="6" class="text-center py-5 text-muted">
+                            <td colspan="@(exibirOrganizacao ? 6 : 5)" class="text-center py-5 text-muted">
                                 <i class="fas fa-user-slash fs-2 d-block mb-3 opacity-25"></i>
                                 Nenhum colaborador encontrado.
                             </td>
@@ -64,7 +68,10 @@
                                     </div>
                                 </td>
                                 <td class="d-none d-lg-table-cell text-muted">@(emp.Department?.Name ?? "---")</td>
-                                <td class="d-none d-lg-table-cell text-muted">@emp.Organization?.Name</td>
+                                @if (exibirOrganizacao)
+                                {
+                                    <td class="d-none d-lg-table-cell text-muted">@emp.Organization?.Name</td>
+                                }
                                 <td class="d-none d-md-table-cell">
                                     <span class="badge @(emp.IsActive ? "bg-success" : "bg-danger") px-3">@(emp.IsActive ? "Ativo" : "Inativo")</span>
                                 </td>

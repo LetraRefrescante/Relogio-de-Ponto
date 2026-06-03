@@ -31,7 +31,7 @@ namespace WEB_RelogioDePonto.Controllers
             catch { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time"); }
         }
 
-        // --- INDEX DO COLABORADOR: MOSTRA O ESTADO ATUAL DO DIA E OPÇÕES DE REGISTO DE PONTO ---
+        // --- INDEX DO COLABORADOR ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> Index()
         {
@@ -45,16 +45,25 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (employee == null) return NotFound("Colaborador não encontrado ou inativo.");
 
+            // Cálculo preciso do dia em Portugal
             var nowInPt = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _ptZone);
             var startOfDayInPt = nowInPt.Date;
             var startOfDayUtc = TimeZoneInfo.ConvertTimeToUtc(startOfDayInPt, _ptZone);
 
+            // Registos para exibição na tabela lateral (Hoje)
             var todayEntries = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .Include(t => t.WorkLocation)
                 .Where(t => t.EmployeeId == employee.Id && t.EntryDateTime >= startOfDayUtc)
                 .OrderBy(t => t.EntryDateTime)
                 .ToListAsync();
+
+            // CORREÇÃO 2: Estado atual obtido de forma global (evita quebra em turnos noturnos)
+            var lastGlobalEntry = await _context.TimeClockEntries
+                .IgnoreQueryFilters()
+                .Where(t => t.EmployeeId == employee.Id)
+                .OrderByDescending(t => t.EntryDateTime)
+                .FirstOrDefaultAsync();
 
             var assignedLocationIds = await _context.EmployeeWorkLocations
                 .IgnoreQueryFilters()
@@ -71,16 +80,17 @@ namespace WEB_RelogioDePonto.Controllers
                     .ToListAsync();
             }
 
-            ViewBag.CurrentState = todayEntries.LastOrDefault()?.EntryType;
+            ViewBag.CurrentState = lastGlobalEntry?.EntryType; // Alterado para Global
             ViewBag.AvailableLocations = locations;
             ViewBag.TodayEntries = todayEntries;
 
+            // CORREÇÃO 3: Cálculo dinâmico incluindo o tempo corrente
             CalculateMetrics(todayEntries);
+
             return View(employee);
         }
 
-        // --- HISTÓRICO DE PONTOS DO COLABORADOR ---
-
+        // --- HISTÓRICO DE PONTOS ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> MyTimeClock()
         {
@@ -98,13 +108,13 @@ namespace WEB_RelogioDePonto.Controllers
                 .Include(t => t.WorkLocation)
                 .Where(t => t.EmployeeId == employee.Id)
                 .OrderByDescending(t => t.EntryDateTime)
+                .Take(100) // Boa prática: Paginação implícita para performance
                 .ToListAsync();
 
             return View(totalHistory);
         }
 
         // --- REGISTO DE PONTO COM VALIDAÇÃO ---
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Employee")]
@@ -146,9 +156,13 @@ namespace WEB_RelogioDePonto.Controllers
 
                     if (employee == null || !employee.IsActive) return RedirectToAction(nameof(Index));
 
+                    // CORREÇÃO 1: Obter a data correta baseada no fuso horário de Portugal (e não do servidor UTC)
+                    var nowInPt = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _ptZone);
+                    var currentDatePt = nowInPt.Date;
+
                     var calendar = await _context.EmployeeCalendars
                         .Include(c => c.BaseShift)
-                        .FirstOrDefaultAsync(c => c.EmployeeId == employee.Id && c.Date.Date == DateTime.UtcNow.Date);
+                        .FirstOrDefaultAsync(c => c.EmployeeId == employee.Id && c.Date.Date == currentDatePt);
 
                     var location = await _context.WorkLocations
                         .IgnoreQueryFilters()
@@ -161,7 +175,7 @@ namespace WEB_RelogioDePonto.Controllers
                     {
                         if (distance > location.AllowedRadiusMeters)
                         {
-                            TempData["Error"] = $"Fora do raio! Limite: {location.AllowedRadiusMeters}m.";
+                            TempData["Error"] = $"Fora do raio! Limite: {location.AllowedRadiusMeters}m. Distância atual: {Math.Round(distance)}m.";
                             return RedirectToAction(nameof(Index));
                         }
                     }
@@ -205,8 +219,7 @@ namespace WEB_RelogioDePonto.Controllers
             }
         }
 
-        // --- GESTÃO DE PEDIDOS DE FÉRIAS DO COLABORADOR ---
-
+        // --- GESTÃO DE PEDIDOS DE FÉRIAS ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> TimeOffRequests()
         {
@@ -229,7 +242,6 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- CRIAR PEDIDO DE FÉRIAS ---
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Employee")]
@@ -252,7 +264,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             model.EmployeeId = employee.Id;
             model.OrganizationId = employee.OrganizationId;
-            model.Status = ApprovalStatus.Pending;  
+            model.Status = ApprovalStatus.Pending;
             model.ManagerNotes = string.Empty;
 
             ModelState.Remove(nameof(model.EmployeeId));
@@ -280,29 +292,55 @@ namespace WEB_RelogioDePonto.Controllers
         }
 
         // --- MÉTODOS AUXILIARES ---
-        // --- CALCULA O TEMPO TOTAL TRABALHADO E DE INTERVALO PARA O DIA ATUAL ---
-
         private void CalculateMetrics(List<TimeClockEntry> entries)
         {
             TimeSpan totalWorked = TimeSpan.Zero, totalBreak = TimeSpan.Zero;
+
             DateTimeOffset? lastIn = null, lastBreak = null;
+
+            var nowUtc = DateTimeOffset.UtcNow;
 
             foreach (var e in entries)
             {
-                if (e.EntryType == EntryType.ClockIn) lastIn = e.EntryDateTime;
-                else if (e.EntryType == EntryType.StartBreak && lastIn.HasValue) { totalWorked += e.EntryDateTime - lastIn.Value; lastIn = null; lastBreak = e.EntryDateTime; }
-                else if (e.EntryType == EntryType.EndBreak && lastBreak.HasValue) { totalBreak += e.EntryDateTime - lastBreak.Value; lastBreak = null; lastIn = e.EntryDateTime; }
-                else if (e.EntryType == EntryType.ClockOut && lastIn.HasValue) { totalWorked += e.EntryDateTime - lastIn.Value; lastIn = null; }
+                if (e.EntryType == EntryType.ClockIn)
+                {
+                    lastIn = e.EntryDateTime;
+                }
+                else if (e.EntryType == EntryType.StartBreak && lastIn.HasValue)
+                {
+                    totalWorked += e.EntryDateTime - lastIn.Value;
+                    lastIn = null;
+                    lastBreak = e.EntryDateTime;
+                }
+                else if (e.EntryType == EntryType.EndBreak && lastBreak.HasValue)
+                {
+                    totalBreak += e.EntryDateTime - lastBreak.Value;
+                    lastBreak = null;
+                    lastIn = e.EntryDateTime;
+                }
+                else if (e.EntryType == EntryType.ClockOut && lastIn.HasValue)
+                {
+                    totalWorked += e.EntryDateTime - lastIn.Value;
+                    lastIn = null;
+                }
+            }
+
+            if (lastIn.HasValue)
+            {
+                totalWorked += nowUtc - lastIn.Value;
+            }
+            if (lastBreak.HasValue)
+            {
+                totalBreak += nowUtc - lastBreak.Value;
             }
 
             ViewBag.TotalWorkedTime = $"{(int)totalWorked.TotalHours:D2}:{totalWorked.Minutes:D2}";
             ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
         }
 
-        // --- CALCULA A DISTÂNCIA ENTRE AS COORDENADAS DO COLABORADOR E DO LOCAL DE TRABALHO ---
         private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
         {
-            var R = 6371e3;
+            var R = 6371e3; // Raio da Terra em metros
             var phi1 = lat1 * Math.PI / 180;
             var phi2 = lat2 * Math.PI / 180;
             var deltaPhi = (lat2 - lat1) * Math.PI / 180;

@@ -130,13 +130,30 @@ namespace WEB_RelogioDePonto.Controllers
             }
 
             var allEmployees = await query.AsNoTracking().ToListAsync();
+
+            // --- OTIMIZAÇÃO EXTRAORDINÁRIA: Busca as roles em lote (Resolve N+1) ---
+            var userIds = allEmployees.Where(e => !string.IsNullOrEmpty(e.UserId)).Select(e => e.UserId!).ToList();
+
+            var rolesLookup = await (from ur in _context.UserRoles
+                                     join r in _context.Roles on ur.RoleId equals r.Id
+                                     where userIds.Contains(ur.UserId)
+                                     select new { ur.UserId, r.Name })
+                                     .ToListAsync();
+
+            var dbUserRolesDict = rolesLookup
+                .GroupBy(x => x.UserId)
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Name!).ToList());
+            // ----------------------------------------------------------------------
+
             var userRolesDict = new Dictionary<string, IList<string>>();
             var filteredEmployees = new List<Employee>();
 
             foreach (var emp in allEmployees)
             {
-                IList<string> roles = new List<string>();
-                if (emp.User != null && !string.IsNullOrEmpty(emp.UserId)) roles = await _userManager.GetRolesAsync(emp.User);
+                // Procura na memória em vez de ir à Base de Dados a cada iteração
+                IList<string> roles = (emp.UserId != null && dbUserRolesDict.ContainsKey(emp.UserId))
+                    ? dbUserRolesDict[emp.UserId].ToList()
+                    : new List<string>();
 
                 if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
                 {

@@ -802,8 +802,8 @@ namespace WEB_RelogioDePonto.Controllers
             model.Employees = new List<SelectListItem>();
             if (activeOrgId.HasValue && activeOrgId.Value > 0)
             {
-                // Procura o ID da Role "Employee" de forma limpa
                 var employeeRoleId = await _context.Roles
+                    .IgnoreQueryFilters()
                     .Where(r => r.Name == "Employee")
                     .Select(r => r.Id)
                     .FirstOrDefaultAsync();
@@ -811,6 +811,7 @@ namespace WEB_RelogioDePonto.Controllers
                 if (!string.IsNullOrEmpty(employeeRoleId))
                 {
                     var employeeUserIdsQuery = _context.UserRoles
+                        .IgnoreQueryFilters()
                         .Where(ur => ur.RoleId == employeeRoleId)
                         .Select(ur => ur.UserId);
 

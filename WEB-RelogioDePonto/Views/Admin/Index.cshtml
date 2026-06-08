@@ -83,7 +83,7 @@
             <div class="card shadow-sm border-0 h-100">
                 <div class="card-header bg-white fw-bold py-3"><i class="fas fa-calendar-alt text-primary me-2"></i> Calendário</div>
                 <div class="card-body p-2 p-md-3">
-                    <div id="calendar" style="min-height: 400px;"></div>
+                    <div id="calendar"></div>
                 </div>
             </div>
         </div>
@@ -137,28 +137,84 @@
         border-radius: 4px;
         font-size: 0.8rem;
         }
+
+        /* --- CORREÇÕES DE RESPONSIVIDADE DO CALENDÁRIO --- */
+        #calendar {
+        width: 100%;
+        max-width: 100%;
+        }
+
+        /* Ajustes específicos para ecrãs de telemóveis (Abaixo de Tablets) */
+        @@media (max-width: 767.98px) {
+        .fc .fc-toolbar {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        align-items: center;
+        }
+
+        .fc .fc-toolbar-title {
+        font-size: 1.15rem !important;
+        text-align: center;
+        margin: 4px 0;
+        }
+
+        .fc .fc-button {
+        padding: 0.35rem 0.5rem !important;
+        font-size: 0.85rem !important;
+        }
+        /* Diminuir um pouco o tamanho das células dos dias no telemóvel para não esticar o ecrã */
+        .fc .fc-daygrid-day-number {
+        font-size: 0.85rem;
+        padding: 2px !important;
+        }
+        }
     </style>
 
     <script>
         document.addEventListener('DOMContentLoaded', function() {
         var calendarEl = document.getElementById('calendar');
+
         var calendar = new FullCalendar.Calendar(calendarEl, {
         initialView: 'dayGridMonth',
         locale: 'pt',
         dayMaxEvents: 2,
-        height: '100%',
-        headerToolbar: { left: 'prev,next', center: 'title', right: 'today' },
+
+        // Configuração dinâmica de altura baseada no tamanho do ecrã
+        height: window.innerWidth < 768 ? 'auto' : 620,
+        aspectRatio: window.innerWidth < 768 ? 0.85 : 1.35,
+
+        headerToolbar: {
+        left: 'prev,next',
+        center: 'title',
+        right: 'today'
+        },
         events: function(fetchInfo, successCallback, failureCallback) {
         var year = fetchInfo.start.getFullYear();
         fetch(`https://date.nager.at/api/v3/PublicHolidays/${year}/PT`)
         .then(response => response.json())
         .then(data => {
-        successCallback(data.filter(h => h.global === true).map(h => ({ title: h.localName, start: h.date, allDay: true })));
+        successCallback(data.filter(h => h.global === true).map(h => ({
+        title: h.localName,
+        start: h.date,
+        allDay: true
+        })));
         })
         .catch(error => failureCallback(error));
         }
         });
+
         calendar.render();
+
+        // Atualiza o tamanho do calendário caso o utilizador mude a orientação do telemóvel (rodar ecrã)
+        window.addEventListener('resize', function() {
+        if (window.innerWidth < 768) {
+        calendar.setOption('height', 'auto');
+        } else {
+        calendar.setOption('height', 620);
+        }
+        calendar.updateSize();
+        });
         });
     </script>
 }

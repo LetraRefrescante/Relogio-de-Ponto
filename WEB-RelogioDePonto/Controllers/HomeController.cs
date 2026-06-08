@@ -20,5 +20,11 @@ namespace WEB_RelogioDePonto.Controllers
 
             return SignOut("Cookies", "oidc");
         }
+
+        [AllowAnonymous]
+        public IActionResult Privacy()
+        {
+            return View();
+        }
     }
 }

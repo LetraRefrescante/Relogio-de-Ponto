@@ -4,139 +4,291 @@
     ViewData["Title"] = "Logs de Auditoria";
 }
 
-<div class="container-fluid py-3 py-md-4">
+<div class="container-fluid py-4">
 
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-2">
+    @* --- CABEÇALHO --- *@
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-3 gap-3">
         <div>
-            <h3 class="fw-bold text-dark mb-1"><i class="fas fa-history text-secondary me-2"></i>Histórico de Auditoria Geral</h3>
-            <p class="text-muted small mb-0">Monitorização de alterações de dados e acessos de segurança ao sistema.</p>
+            <h3 class="fw-bolder mb-1 text-dark d-flex align-items-center">
+                <span class="icon-square bg-primary-subtle text-primary rounded-3 me-2" style="width: 38px; height: 38px;">
+                    <i class="fas fa-history fs-5"></i>
+                </span>
+                Histórico de Auditoria
+            </h3>
+            <p class="text-secondary mb-0 ms-1 small">Monitorização de alterações e acessos.</p>
         </div>
-        <span class="text-muted small bg-dark text-white shadow-sm px-3 py-2 rounded-pill fw-medium">
-            <i class="fas fa-list-ol me-2 small text-light"></i>Últimos 200 registos
-        </span>
+        <div class="d-flex align-items-center">
+            <span class="badge bg-dark rounded-pill px-3 py-2 fw-medium shadow-sm border border-secondary">
+                <i class="fas fa-list-ol me-2 text-white-50"></i>Últimos 200 registos
+            </span>
+        </div>
     </div>
 
-    <div class="card border-0 shadow-sm mb-4 bg-white rounded-3">
-        <div class="card-body p-3 p-md-4">
-            <form asp-action="Index" method="get" class="row g-3 align-items-end">
-                <div class="col-12 col-md-5">
-                    <label class="form-label fw-semibold text-muted small mb-1">Pesquisar por Utilizador ou Tabela</label>
-                    <input type="text" name="searchString" class="form-select border-light-subtle rounded-3" placeholder="Ex: admin@empresa.com ou Anomalies..." value="@ViewBag.CurrentSearch" />
-                </div>
-                <div class="col-12 col-md-4">
-                    <label class="form-label fw-semibold text-muted small mb-1">Filtrar por Tipo de Evento</label>
-                    <select name="logType" class="form-select border-light-subtle rounded-3">
-                        <option value="">-- Todos os Eventos --</option>
-                        <option value="Create" selected="@(ViewBag.CurrentType == "Create")">Base de Dados: Criar (Create)</option>
-                        <option value="Update" selected="@(ViewBag.CurrentType == "Update")">Base de Dados: Editar (Update)</option>
-                        <option value="Delete" selected="@(ViewBag.CurrentType == "Delete")">Base de Dados: Apagar (Delete)</option>
-                        <option value="Login_Success" selected="@(ViewBag.CurrentType == "Login_Success")">Segurança: Login com Sucesso</option>
-                        <option value="Login_Failed" selected="@(ViewBag.CurrentType == "Login_Failed")">Segurança: Falha de Login</option>
-                        <option value="Login_LockedOut" selected="@(ViewBag.CurrentType == "Login_LockedOut")">Segurança: Conta Bloqueada</option>
-                        <option value="Logout" selected="@(ViewBag.CurrentType == "Logout")">Segurança: Terminar Sessão (Logout)</option>
-                    </select>
-                </div>
-                <div class="col-12 col-md-3">
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary w-100 fw-medium rounded-3 shadow-sm">
-                            <i class="fas fa-search me-2 small"></i>Filtrar
-                        </button>
-                        <a href="@Url.Action("Index")" class="btn btn-light w-100 fw-medium rounded-3 border">
-                            <i class="fas fa-eraser me-2 small"></i>Limpar
-                        </a>
+    @* --- BARRA DE AÇÕES (EXPORTAR) --- *@
+    <div class="d-flex justify-content-end mb-4">
+        <div class="btn-group shadow-sm">
+            <a href="@Url.Action("ExportToExcel")" class="btn btn-outline-success btn-sm bg-white">
+                <i class="fas fa-file-excel me-1"></i> Excel
+            </a>
+            <a href="@Url.Action("ExportToPdf")" class="btn btn-outline-danger btn-sm bg-white">
+                <i class="fas fa-file-pdf me-1"></i> PDF
+            </a>
+        </div>
+    </div>
+
+    @* --- FILTROS --- *@
+    <div class="card border-0 shadow-sm mb-4 rounded-4 overflow-hidden">
+        <div class="card-body p-4 bg-white">
+            <form asp-action="Index" method="get">
+                <div class="row g-3 align-items-end">
+                    <div class="col-12 col-md-5 col-lg-5">
+                        <label class="form-label fw-semibold text-muted small mb-2">Pesquisar por Utilizador ou Tabela</label>
+                        <div class="input-group input-group-sm rounded-3 shadow-none border">
+                            <span class="input-group-text bg-light border-0"><i class="fas fa-search text-muted"></i></span>
+                            <input type="text" name="searchString" class="form-control border-0 shadow-none" placeholder="Ex: admin@empresa.com ou Anomalies..." value="@ViewBag.CurrentSearch" />
+                        </div>
+                    </div>
+                    <div class="col-12 col-md-4 col-lg-4">
+                        <label class="form-label fw-semibold text-muted small mb-2">Filtrar por Tipo de Evento</label>
+                        <select name="logType" class="form-select form-select-sm rounded-3 border">
+                            <option value="">-- Todos os Eventos --</option>
+                            <option value="Create" selected="@(ViewBag.CurrentType == "Create")">Base de Dados: Criar (Create)</option>
+                            <option value="Update" selected="@(ViewBag.CurrentType == "Update")">Base de Dados: Editar (Update)</option>
+                            <option value="Delete" selected="@(ViewBag.CurrentType == "Delete")">Base de Dados: Apagar (Delete)</option>
+                            <option value="Login_Success" selected="@(ViewBag.CurrentType == "Login_Success")">Segurança: Login com Sucesso</option>
+                            <option value="Login_Failed" selected="@(ViewBag.CurrentType == "Login_Failed")">Segurança: Falha de Login</option>
+                            <option value="Login_LockedOut" selected="@(ViewBag.CurrentType == "Login_LockedOut")">Segurança: Conta Bloqueada</option>
+                            <option value="Logout" selected="@(ViewBag.CurrentType == "Logout")">Segurança: Terminar Sessão (Logout)</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3 col-lg-3">
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 rounded-3 fw-medium">
+                                Filtrar
+                            </button>
+                            <a href="@Url.Action("Index")" class="btn btn-light btn-sm w-100 rounded-3 border fw-medium">
+                                Limpar
+                            </a>
+                        </div>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 text-nowrap" style="font-size: 0.85rem;">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-4" style="width: 15%;">Data / Hora</th>
-                        <th style="width: 20%;">Utilizador</th>
-                        <th style="width: 12%;">Operação</th>
-                        <th style="width: 18%;">Âmbito / Tabela</th>
-                        <th class="pe-4">Detalhes dos Dados</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model == null || !Model.Any())
-                    {
+    @if (Model == null || !Model.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-4 bg-white">
+            <div class="app-empty-state">
+                <div class="bg-light rounded-circle d-inline-flex align-items-center justify-content-center mb-3" style="width: 80px; height: 80px;">
+                    <i class="fas fa-folder-open fs-1 text-secondary opacity-50"></i>
+                </div>
+                <h5 class="fw-bold text-dark">Nenhum registo encontrado</h5>
+                <p class="text-muted small mb-0">Não existem logs de auditoria para os filtros aplicados neste momento.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        @* ================= CARDS MOBILE ================= *@
+        <div class="d-lg-none">
+            @foreach (var log in Model)
+            {
+                <div class="app-list-card">
+                    @* Linha 1: Utilizador e Tipo de Evento *@
+                    <div class="card-header-row">
+                        <div class="d-flex align-items-center gap-2 overflow-hidden">
+                            <div class="avatar-circle bg-light text-secondary rounded-circle flex-shrink-0" style="width: 32px; height: 32px;">
+                                <i class="fas @(log.UserId == "Sistema" ? "fa-robot" : "fa-user") small"></i>
+                            </div>
+                            <div class="text-truncate">
+                                @if (log.UserId == "Sistema")
+                                {
+                                    <span class="card-title-text">Sistema</span>
+                                }
+                                else
+                                {
+                                    <span class="card-title-text d-block text-truncate">@log.UserId</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="flex-shrink-0">
+                            @switch (log.Type)
+                            {
+                                case "Create":
+                                    <span class="badge badge-subtle bg-success-subtle text-success border border-success border-opacity-25">Criar</span>
+                                    break;
+                                case "Update":
+                                    <span class="badge badge-subtle bg-primary-subtle text-primary border border-primary border-opacity-25">Editar</span>
+                                    break;
+                                case "Delete":
+                                    <span class="badge badge-subtle bg-danger-subtle text-danger border border-danger border-opacity-25">Apagar</span>
+                                    break;
+                                case "Login_Success":
+                                    <span class="badge badge-subtle bg-info-subtle text-info border border-info border-opacity-25">Login OK</span>
+                                    break;
+                                case "Login_Failed":
+                                    <span class="badge badge-subtle bg-warning-subtle text-warning border border-warning border-opacity-25">Falha Login</span>
+                                    break;
+                                case "Login_LockedOut":
+                                    <span class="badge badge-subtle bg-dark text-white">Bloqueado</span>
+                                    break;
+                                case "Logout":
+                                    <span class="badge badge-subtle bg-light text-muted border">Logout</span>
+                                    break;
+                                default:
+                                    <span class="badge badge-subtle bg-light text-dark border">@log.Type</span>
+                                    break;
+                            }
+                        </div>
+                    </div>
+
+                    @* Linha 2: Data e Tabela *@
+                    <div class="card-meta-row border-bottom pb-2 mb-2 text-secondary">
+                        <div class="d-flex align-items-center gap-1 me-3">
+                            <i class="far fa-clock"></i>
+                            <span class="font-monospace">@log.DateTime.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-1">
+                            @if (log.TableName == "Security")
+                            {
+                                <span class="text-info fw-semibold"><i class="fas fa-shield-alt"></i> Segurança</span>
+                            }
+                            else
+                            {
+                                <i class="fas fa-table text-muted opacity-50"></i>
+                                <span class="fw-semibold text-dark">@log.TableName</span>
+                            }
+                        </div>
+                    </div>
+
+                    @* Linha 3: Detalhes dos Dados *@
+                    <div class="d-flex flex-column gap-2 mt-2">
+                        @if (!string.IsNullOrEmpty(log.AffectedColumns) && log.Type == "Update")
+                        {
+                            <div class="d-flex flex-wrap gap-1 align-items-center mb-1">
+                                <span class="text-muted small fw-semibold me-1">Alterado:</span>
+                                @try
+                                {
+                                    var columns = System.Text.Json.JsonSerializer.Deserialize<List<string>>(log.AffectedColumns);
+                                    if (columns != null)
+                                    {
+                                        foreach (var col in columns)
+                                        {
+                                            <span class="badge bg-light text-secondary border rounded-2 px-2 py-1 font-monospace" style="font-size: 0.7rem;">@col</span>
+                                        }
+                                    }
+                                }
+                                catch
+                                {
+                                    <span class="text-muted small">@log.AffectedColumns</span>
+                                }
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(log.OldValues))
+                        {
+                            <div class="data-block">
+                                <span class="badge bg-secondary text-white mb-1" style="font-size: 0.65rem;">Antes</span>
+                                <pre class="custom-scrollbar bg-light text-muted p-2 rounded-3 border mb-0 font-monospace small"><code>@log.OldValues</code></pre>
+                            </div>
+                        }
+
+                        @if (!string.IsNullOrEmpty(log.NewValues))
+                        {
+                            <div class="data-block mt-1">
+                                <span class="badge bg-primary text-white mb-1" style="font-size: 0.65rem;">Depois</span>
+                                <pre class="custom-scrollbar bg-primary-subtle bg-opacity-10 text-dark p-2 rounded-3 border border-primary border-opacity-10 mb-0 font-monospace small"><code>@log.NewValues</code></pre>
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* ================= TABELA DESKTOP ================= *@
+        <div class="d-none d-lg-block card border-0 shadow-sm rounded-4 bg-white overflow-hidden">
+            <div class="table-responsive custom-scrollbar">
+                <table class="table align-middle mb-0 app-table">
+                    <thead class="table-light">
                         <tr>
-                            <td colspan="5" class="text-center text-muted py-5 small">
-                                <i class="fas fa-folder-open fa-2xl d-block mb-3 text-black-50 opacity-25"></i>
-                                Nenhum registo de auditoria encontrado para os filtros aplicados.
-                            </td>
+                            <th class="ps-4" style="width: 15%;">Data / Hora</th>
+                            <th style="width: 20%;">Utilizador</th>
+                            <th style="width: 12%;">Operação</th>
+                            <th style="width: 15%;">Tabela</th>
+                            <th class="pe-4">Detalhes da Alteração</th>
                         </tr>
-                    }
-                    else
-                    {
+                    </thead>
+                    <tbody>
                         @foreach (var log in Model)
                         {
                             <tr>
-                                <td class="ps-4 text-muted font-monospace">
-                                    <strong>@log.DateTime.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")</strong>
+                                <td class="ps-4 text-muted font-monospace small">
+                                    @log.DateTime.ToLocalTime().ToString("dd/MM/yyyy HH:mm:ss")
                                 </td>
                                 <td>
-                                    @if (log.UserId == "Sistema")
-                                    {
-                                        <span class="badge rounded-pill bg-secondary-subtle text-secondary border border-secondary border-opacity-10 px-2 py-1">
-                                            <i class="fas fa-cogs me-1 small"></i> Sistema
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="text-dark fw-semibold" style="word-break: break-all;">@log.UserId</span>
-                                    }
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (log.UserId == "Sistema")
+                                        {
+                                            <div class="avatar-circle bg-secondary-subtle text-secondary rounded-circle" style="width: 28px; height: 28px;">
+                                                <i class="fas fa-cogs small"></i>
+                                            </div>
+                                            <span class="fw-semibold text-secondary">Sistema</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="avatar-circle bg-light text-secondary rounded-circle" style="width: 28px; height: 28px;">
+                                                <i class="fas fa-user small"></i>
+                                            </div>
+                                            <span class="text-dark fw-semibold text-truncate" style="max-width: 150px;" title="@log.UserId">@log.UserId</span>
+                                        }
+                                    </div>
                                 </td>
                                 <td>
                                     @switch (log.Type)
                                     {
                                         case "Create":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-success-subtle text-success border border-success border-opacity-10 d-block text-center">Criar</span>
+                                            <span class="badge badge-subtle bg-success-subtle text-success border border-success border-opacity-25">Criar</span>
                                             break;
                                         case "Update":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-primary-subtle text-primary border border-primary border-opacity-10 d-block text-center">Editar</span>
+                                            <span class="badge badge-subtle bg-primary-subtle text-primary border border-primary border-opacity-25">Editar</span>
                                             break;
                                         case "Delete":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-danger-subtle text-danger border border-danger border-opacity-10 d-block text-center">Apagar</span>
+                                            <span class="badge badge-subtle bg-danger-subtle text-danger border border-danger border-opacity-25">Apagar</span>
                                             break;
                                         case "Login_Success":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-info-subtle text-info border border-info border-opacity-10 d-block text-center">Login OK</span>
+                                            <span class="badge badge-subtle bg-info-subtle text-info border border-info border-opacity-25">Login OK</span>
                                             break;
                                         case "Login_Failed":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-warning-subtle text-warning border border-warning border-opacity-10 d-block text-center">Falha Login</span>
+                                            <span class="badge badge-subtle bg-warning-subtle text-warning border border-warning border-opacity-25">Falha Login</span>
                                             break;
                                         case "Login_LockedOut":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-dark text-white d-block text-center">Bloqueado</span>
+                                            <span class="badge badge-subtle bg-dark text-white">Bloqueado</span>
                                             break;
                                         case "Logout":
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-light text-muted border d-block text-center">Logout</span>
+                                            <span class="badge badge-subtle bg-light text-muted border">Logout</span>
                                             break;
                                         default:
-                                            <span class="badge rounded-pill px-2.5 py-1 bg-light text-dark border d-block text-center">@log.Type</span>
+                                            <span class="badge badge-subtle bg-light text-dark border">@log.Type</span>
                                             break;
                                     }
                                 </td>
                                 <td>
                                     @if (log.TableName == "Security")
                                     {
-                                        <span class="text-info fw-semibold"><i class="fas fa-shield-alt me-1"></i> Segurança</span>
+                                        <span class="text-info fw-semibold small"><i class="fas fa-shield-alt me-1"></i> Segurança</span>
                                     }
                                     else
                                     {
-                                        <code class="text-dark font-monospace fw-bold bg-light px-2 py-1 rounded">@log.TableName</code>
+                                        <span class="badge bg-light text-dark border px-2 py-1 font-monospace rounded-2">@log.TableName</span>
                                     }
                                 </td>
-                                <td class="pe-4">
-                                    <div class="d-flex flex-column gap-1">
+                                <td class="pe-4 py-3">
+                                    <div class="d-flex flex-column gap-2 w-100">
                                         @if (!string.IsNullOrEmpty(log.AffectedColumns) && log.Type == "Update")
                                         {
-                                            <div class="mb-1 d-flex flex-wrap align-items-center gap-1">
-                                                <span class="small text-muted fw-semibold me-1">Alterado:</span>
+                                            <div class="d-flex flex-wrap gap-1 align-items-center">
+                                                <i class="fas fa-pen-nib text-muted small me-1"></i>
                                                 @try
                                                 {
                                                     var columns = System.Text.Json.JsonSerializer.Deserialize<List<string>>(log.AffectedColumns);
@@ -144,7 +296,7 @@
                                                     {
                                                         foreach (var col in columns)
                                                         {
-                                                            <span class="badge bg-light text-dark border rounded-2 px-1.5 py-0.5 font-monospace" style="font-size: 0.7rem;">@col</span>
+                                                            <span class="badge bg-light text-secondary border rounded-2 px-2 py-0 font-monospace" style="font-size: 0.7rem;">@col</span>
                                                         }
                                                     }
                                                 }
@@ -155,28 +307,36 @@
                                             </div>
                                         }
 
-                                        @if (!string.IsNullOrEmpty(log.OldValues))
+                                        @if (!string.IsNullOrEmpty(log.OldValues) || !string.IsNullOrEmpty(log.NewValues))
                                         {
-                                            <div class="d-flex align-items-center gap-1">
-                                                <span class="badge bg-light text-muted border text-center rounded-2" style="font-size: 0.7rem; width: 50px; padding: 3px 0;">Antes</span>
-                                                <pre class="bg-light p-1 rounded-2 mb-0 text-truncate font-monospace text-muted" style="max-width: 450px; font-size: 0.72rem; border: 1px solid rgba(0,0,0,0.03);" title="@log.OldValues"><code>@log.OldValues</code></pre>
-                                            </div>
-                                        }
-
-                                        @if (!string.IsNullOrEmpty(log.NewValues))
-                                        {
-                                            <div class="d-flex align-items-center gap-1">
-                                                <span class="badge bg-light text-muted border text-center rounded-2" style="font-size: 0.7rem; width: 50px; padding: 3px 0;">Depois</span>
-                                                <pre class="bg-light p-1 rounded-2 mb-0 text-truncate font-monospace text-dark" style="max-width: 450px; font-size: 0.72rem; border: 1px solid rgba(0,0,0,0.03);" title="@log.NewValues"><code>@log.NewValues</code></pre>
+                                            <div class="row g-2">
+                                                @if (!string.IsNullOrEmpty(log.OldValues))
+                                                {
+                                                    <div class="col-12 col-xl-6">
+                                                        <div class="position-relative">
+                                                            <span class="position-absolute top-0 end-0 badge bg-secondary-subtle text-secondary border border-secondary border-opacity-10 rounded-bottom-3 rounded-top-0 me-2" style="font-size: 0.6rem;">ANTES</span>
+                                                            <pre class="custom-scrollbar bg-light p-2 pt-3 rounded-3 border mb-0 font-monospace text-muted" style="max-height: 100px; font-size: 0.75rem; white-space: pre-wrap; word-break: break-word;"><code>@log.OldValues</code></pre>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                @if (!string.IsNullOrEmpty(log.NewValues))
+                                                {
+                                                    <div class="col-12 col-xl-6">
+                                                        <div class="position-relative">
+                                                            <span class="position-absolute top-0 end-0 badge bg-primary-subtle text-primary border border-primary border-opacity-10 rounded-bottom-3 rounded-top-0 me-2" style="font-size: 0.6rem;">DEPOIS</span>
+                                                            <pre class="custom-scrollbar bg-primary-subtle bg-opacity-10 p-2 pt-3 rounded-3 border border-primary border-opacity-10 mb-0 font-monospace text-dark" style="max-height: 100px; font-size: 0.75rem; white-space: pre-wrap; word-break: break-word;"><code>@log.NewValues</code></pre>
+                                                        </div>
+                                                    </div>
+                                                }
                                             </div>
                                         }
                                     </div>
                                 </td>
                             </tr>
                         }
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
 </div>

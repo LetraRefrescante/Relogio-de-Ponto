@@ -6,104 +6,241 @@
 
 <div class="container-fluid py-3 py-md-4">
 
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-2">
+    @* CABEÇALHO *@
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-start align-items-sm-center mb-4 gap-2">
         <div>
-            <h3 class="fw-bold text-dark mb-1"><i class="fas fa-exclamation-triangle text-warning me-2"></i>Gestão de Anomalias</h3>
+            <h4 class="fw-bold mb-1">
+                <i class="fas fa-exclamation-triangle text-warning me-2"></i>Gestão de Anomalias
+            </h4>
             <p class="text-muted small mb-0">Administração, validação e aprovação de justificações de assiduidade.</p>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <button class="btn btn-outline-secondary btn-sm rounded-3" type="button" data-bs-toggle="collapse" data-bs-target="#collapseHistoricalScan" aria-expanded="false" aria-controls="collapseHistoricalScan">
+                <i class="fas fa-history me-1"></i>Sincronização Histórica
+            </button>
+            @if (Model != null && Model.Any())
+            {
+                <span class="badge bg-secondary-subtle text-secondary border border-secondary border-opacity-10 rounded-pill px-3 py-2 small fw-semibold">
+                    @Model.Count() @(Model.Count() == 1 ? "anomalia" : "anomalias")
+                </span>
+            }
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm mb-4 bg-white rounded-3">
-        <div class="card-body p-3 p-md-4">
-            <form method="get" asp-action="Index" class="row g-3 align-items-end">
-                <div class="col-12 col-md-4">
-                    <label class="form-label fw-semibold text-muted small mb-1">Filtrar por Colaborador</label>
-                    <select name="employeeId" class="form-select border-light-subtle rounded-3" asp-items="@(ViewBag.Employees as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>()))">
-                        <option value="">-- Todos os Colaboradores --</option>
-                    </select>
-                </div>
-                <div class="col-12 col-md-4">
-                    <label class="form-label fw-semibold text-muted small mb-1">Filtrar por Estado</label>
-                    <select name="status" class="form-select border-light-subtle rounded-3" asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.ApprovalStatus>()">
-                        <option value="">-- Todos os Estados --</option>
-                    </select>
-                </div>
-                <div class="col-12 col-md-4">
-                    <div class="d-flex gap-2">
-                        <button type="submit" class="btn btn-primary w-100 fw-medium rounded-3 shadow-sm">
-                            <i class="fas fa-filter me-2 small"></i>Filtrar
-                        </button>
-                        <a asp-action="Index" class="btn btn-light w-100 fw-medium rounded-3 border">
-                            <i class="fas fa-eraser me-2 small"></i>Limpar
-                        </a>
+    @* SECÇÃO OCULTA: FORÇAR SINCRONIZAÇÃO HISTÓRICA *@
+    <div class="collapse mb-4" id="collapseHistoricalScan">
+        <div class="card border-0 shadow-sm bg-light-subtle">
+            <div class="card-body p-3">
+                <h6 class="fw-bold mb-2 small text-dark">
+                    <i class="fas fa-sync text-primary me-2"></i>Forçar Sincronização de Período Antigo
+                </h6>
+                <p class="text-muted small mb-3">Selecione o intervalo de datas para reavaliar as marcações de ponto e gerar anomalias em massa para os colaboradores sob a sua alçada.</p>
+
+                <form asp-action="ForceHistoricalScan" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="row g-2 align-items-end">
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label fw-semibold text-muted small mb-1">Data de Início</label>
+                            <input type="date" name="startDate" required class="form-control form-control-sm rounded-3" value="@DateTime.Today.AddDays(-7).ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <label class="form-label fw-semibold text-muted small mb-1">Data de Fim</label>
+                            <input type="date" name="endDate" required class="form-control form-control-sm rounded-3" value="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <button type="submit" class="btn btn-dark btn-sm w-100 rounded-3" onclick="return confirm('Esta operação irá processar múltiplos dias para todos os colaboradores permitidos. Continuar?')">
+                                <i class="fas fa-play me-1 small"></i>Iniciar Processamento
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    @* FILTROS *@
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body p-3">
+            <form method="get" asp-action="Index">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label class="form-label fw-semibold text-muted small mb-1">Colaborador</label>
+                        <select name="employeeId" class="form-select form-select-sm rounded-3"
+                                asp-items="@(ViewBag.Employees as SelectList ?? new SelectList(Enumerable.Empty<SelectListItem>()))">
+                            <option value="">-- Todos --</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-sm-6 col-lg-4">
+                        <label class="form-label fw-semibold text-muted small mb-1">Estado</label>
+                        <select name="status" class="form-select form-select-sm rounded-3"
+                                asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.ApprovalStatus>()">
+                            <option value="">-- Todos --</option>
+                        </select>
+                    </div>
+                    <div class="col-12 col-lg-4">
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 rounded-3">
+                                <i class="fas fa-filter me-1"></i>Filtrar
+                            </button>
+                            <a asp-action="Index" class="btn btn-light btn-sm w-100 rounded-3 border">
+                                <i class="fas fa-eraser me-1"></i>Limpar
+                            </a>
+                        </div>
                     </div>
                 </div>
             </form>
         </div>
     </div>
 
-    <div class="card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0 text-nowrap">
-                <thead class="table-light">
-                    <tr>
-                        <th class="ps-4">Colaborador</th>
-                        <th>Data Início</th>
-                        <th>Data Fim</th>
-                        <th>Qtd (Horas)</th>
-                        <th class="d-none d-sm-table-cell">Tipo / Motivo</th>
-                        <th class="d-none d-lg-table-cell" style="max-width: 250px;">Justificação</th>
-                        <th>Estado</th>
-                        <th class="text-end pe-4">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model == null || !Model.Any())
+    @if (Model == null || !Model.Any())
+    {
+        <div class="card border-0 shadow-sm rounded-3 bg-white">
+            <div class="app-empty-state">
+                <i class="fas fa-inbox"></i>
+                <p class="text-muted small mb-0">Nenhuma anomalia encontrada com os filtros selecionados.</p>
+            </div>
+        </div>
+    }
+    else
+    {
+        @* CARDS mobile *@
+        <div class="d-lg-none">
+            @foreach (var item in Model)
+            {
+                <div class="app-list-card">
+                    <div class="card-header-row">
+                        <div>
+                            <div class="card-title-text">@(item.Employee?.FullName ?? "N/A")</div>
+                            <div class="text-muted small mt-1" style="font-variant-numeric: tabular-nums;">
+                                <i class="fas fa-calendar-alt me-1 opacity-50"></i>
+                                @item.StartDate.ToString("dd/MM/yyyy")
+                                @if (item.StartDate.Date != item.EndDate.Date)
+                                {
+                                    <span> → @item.EndDate.ToString("dd/MM/yyyy")</span>
+                                }
+                            </div>
+                        </div>
+                        @switch (item.Status)
+                        {
+                            case WEB_RelogioDePonto.Models.ApprovalStatus.Pending:
+                                <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning border-opacity-25 px-2 py-1 small">
+                                    <i class="fas fa-hourglass-half me-1"></i>Pendente
+                                </span>
+                                break;
+                            case WEB_RelogioDePonto.Models.ApprovalStatus.Approved:
+                                <span class="badge rounded-pill bg-success-subtle text-success border border-success border-opacity-25 px-2 py-1 small">
+                                    <i class="fas fa-check-circle me-1"></i>Aprovado
+                                </span>
+                                break;
+                            case WEB_RelogioDePonto.Models.ApprovalStatus.Rejected:
+                                <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger border-opacity-25 px-2 py-1 small">
+                                    <i class="fas fa-times-circle me-1"></i>Rejeitado
+                                </span>
+                                break;
+                        }
+                    </div>
+
+                    <div class="card-meta-row">
+                        <span class="pill-info"><i class="fas fa-clock me-1 opacity-50"></i>@item.Quantity.ToString("N2")h</span>
+                        <span class="badge badge-subtle @GetTypeBadgeClass(item.Type)">@item.Type.ToString()</span>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(item.Description))
                     {
-                        <tr>
-                            <td colspan="8" class="text-center text-muted py-5 small">
-                                <i class="fas fa-inbox fa-2xl d-block mb-3 text-black-50 opacity-25"></i>
-                                Nenhuma anomalia encontrada com os filtros selecionados.
-                            </td>
-                        </tr>
+                        <div class="text-muted small bg-light rounded-3 p-2 mb-3 border-start border-3 border-secondary-subtle">
+                            <i class="fas fa-comment-alt me-1 opacity-50"></i>@item.Description
+                        </div>
                     }
-                    else
-                    {
+
+                    <div class="d-flex gap-2 flex-wrap">
+                        @if (item.Status != WEB_RelogioDePonto.Models.ApprovalStatus.Approved)
+                        {
+                            <a asp-action="Justify" asp-route-id="@item.Id"
+                               class="btn btn-sm btn-outline-primary rounded-3 flex-grow-1">
+                                <i class="fas fa-edit me-1"></i>Justificar
+                            </a>
+                            @if (item.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Pending)
+                            {
+                                <form asp-action="Approve" asp-route-id="@item.Id" method="post" class="d-inline flex-grow-1">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-success rounded-3 w-100"
+                                            onclick="return confirm('Aprovar esta anomalia?')">
+                                        <i class="fas fa-check me-1"></i>Aprovar
+                                    </button>
+                                </form>
+                                <form asp-action="Reject" asp-route-id="@item.Id" method="post" class="d-inline flex-grow-1">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-sm btn-danger rounded-3 w-100"
+                                            onclick="return confirm('Rejeitar esta justificação?')">
+                                        <i class="fas fa-times me-1"></i>Rejeitar
+                                    </button>
+                                </form>
+                            }
+                        }
+                        else
+                        {
+                            <span class="text-muted small fw-medium bg-light px-3 py-1 rounded-3 border w-100 text-center">
+                                <i class="fas fa-check-double text-success me-1"></i>Processado
+                            </span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+
+        @* TABELA desktop *@
+        <div class="d-none d-lg-block card border-0 shadow-sm rounded-3 bg-white overflow-hidden">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 app-table">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-4">Colaborador</th>
+                            <th>Período</th>
+                            <th>Duração</th>
+                            <th>Tipo</th>
+                            <th style="max-width:220px;">Justificação</th>
+                            <th>Estado</th>
+                            <th class="text-end pe-4">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody>
                         @foreach (var item in Model)
                         {
                             <tr>
-                                <td class="ps-4 fw-semibold text-dark">
-                                    @(item.Employee?.FullName ?? "N/A")
+                                <td class="ps-4 fw-semibold text-dark">@(item.Employee?.FullName ?? "N/A")</td>
+                                <td class="text-muted font-monospace small">
+                                    @item.StartDate.ToString("dd/MM/yy")
+                                    @if (item.StartDate.Date != item.EndDate.Date)
+                                    {
+                                        <span class="text-muted opacity-50 mx-1">→</span>
+                                        @item.EndDate.ToString("dd/MM/yy")
+                                    }
                                 </td>
-
-                                <td class="text-muted font-monospace">@item.StartDate.ToString("dd/MM/yyyy")</td>
-                                <td class="text-muted font-monospace">@item.EndDate.ToString("dd/MM/yyyy")</td>
-                                <td class="fw-medium">@item.Quantity.ToString("N2")h</td>
-
-                                <td class="d-none d-sm-table-cell">
-                                    <span class="badge bg-secondary-subtle text-secondary rounded-pill px-2.5 py-1.5 border border-secondary border-opacity-10">
+                                <td class="fw-medium small">@item.Quantity.ToString("N2")h</td>
+                                <td>
+                                    <span class="badge badge-subtle @GetTypeBadgeClass(item.Type)">
                                         @item.Type.ToString()
                                     </span>
                                 </td>
-                                <td class="d-none d-lg-table-cell text-truncate text-muted small" style="max-width: 250px;">
+                                <td class="text-truncate text-muted small" style="max-width:220px;">
                                     @(string.IsNullOrEmpty(item.Description) ? "-" : item.Description)
                                 </td>
                                 <td>
                                     @switch (item.Status)
                                     {
                                         case WEB_RelogioDePonto.Models.ApprovalStatus.Pending:
-                                            <span class="badge rounded-pill px-2.5 py-1.5 bg-warning-subtle text-warning border border-warning border-opacity-10">
-                                                <i class="fas fa-hourglass-half me-1 small"></i> Pendente
+                                            <span class="badge rounded-pill bg-warning-subtle text-warning border border-warning border-opacity-25 px-2 py-1 small">
+                                                <i class="fas fa-hourglass-half me-1"></i>Pendente
                                             </span>
                                             break;
                                         case WEB_RelogioDePonto.Models.ApprovalStatus.Approved:
-                                            <span class="badge rounded-pill px-2.5 py-1.5 bg-success-subtle text-success border border-success border-opacity-10">
-                                                <i class="fas fa-check-circle me-1 small"></i> Aprovado
+                                            <span class="badge rounded-pill bg-success-subtle text-success border border-success border-opacity-25 px-2 py-1 small">
+                                                <i class="fas fa-check-circle me-1"></i>Aprovado
                                             </span>
                                             break;
                                         case WEB_RelogioDePonto.Models.ApprovalStatus.Rejected:
-                                            <span class="badge rounded-pill px-2.5 py-1.5 bg-danger-subtle text-danger border border-danger border-opacity-10">
-                                                <i class="fas fa-times-circle me-1 small"></i> Rejeitado
+                                            <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger border-opacity-25 px-2 py-1 small">
+                                                <i class="fas fa-times-circle me-1"></i>Rejeitado
                                             </span>
                                             break;
                                     }
@@ -112,21 +249,23 @@
                                     <div class="d-flex justify-content-end align-items-center gap-1">
                                         @if (item.Status != WEB_RelogioDePonto.Models.ApprovalStatus.Approved)
                                         {
-                                            <a asp-action="Justify" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary rounded-3 px-2.5">
-                                                <i class="fas fa-edit me-1 small"></i> Justificar
+                                            <a asp-action="Justify" asp-route-id="@item.Id"
+                                               class="btn btn-sm btn-outline-primary rounded-3 px-2">
+                                                <i class="fas fa-edit me-1 small"></i>Justificar
                                             </a>
-
                                             @if (item.Status == WEB_RelogioDePonto.Models.ApprovalStatus.Pending)
                                             {
                                                 <form asp-action="Approve" asp-route-id="@item.Id" method="post" class="d-inline">
                                                     @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn btn-sm btn-success rounded-3 px-2.5" title="Aprovar" onclick="return confirm('Aprovar esta anomalia?')">
+                                                    <button type="submit" class="btn btn-sm btn-success rounded-3 px-2"
+                                                            title="Aprovar" onclick="return confirm('Aprovar esta anomalia?')">
                                                         <i class="fas fa-check"></i>
                                                     </button>
                                                 </form>
                                                 <form asp-action="Reject" asp-route-id="@item.Id" method="post" class="d-inline">
                                                     @Html.AntiForgeryToken()
-                                                    <button type="submit" class="btn btn-sm btn-danger rounded-3 px-2.5" title="Rejeitar" onclick="return confirm('Rejeitar esta justificação?')">
+                                                    <button type="submit" class="btn btn-sm btn-danger rounded-3 px-2"
+                                                            title="Rejeitar" onclick="return confirm('Rejeitar esta justificação?')">
                                                         <i class="fas fa-times"></i>
                                                     </button>
                                                 </form>
@@ -134,17 +273,48 @@
                                         }
                                         else
                                         {
-                                            <span class="text-muted small fw-medium bg-light px-2.5 py-1.5 rounded-3 border border-dashed">
-                                                <i class="bi bi-check-all text-success me-1"></i> Processado
+                                            <span class="text-muted small bg-light px-2 py-1 rounded-3 border">
+                                                <i class="fas fa-check-double text-success me-1"></i>Processado
                                             </span>
                                         }
                                     </div>
                                 </td>
                             </tr>
                         }
-                    }
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </div>
-    </div>
+    }
 </div>
+
+@functions {
+    string GetTypeBadgeClass(WEB_RelogioDePonto.Models.AnomalyType type) => type switch
+    {
+        WEB_RelogioDePonto.Models.AnomalyType.FaltaDePicagemSaida or
+        WEB_RelogioDePonto.Models.AnomalyType.PausaExcessiva or
+        WEB_RelogioDePonto.Models.AnomalyType.EntradaTardia or
+        WEB_RelogioDePonto.Models.AnomalyType.SaidaAntecipada or
+        WEB_RelogioDePonto.Models.AnomalyType.Ficticia
+            => "badge-system",
+
+        WEB_RelogioDePonto.Models.AnomalyType.FaltaInjustificada or
+        WEB_RelogioDePonto.Models.AnomalyType.FaltasDeGreve or
+        WEB_RelogioDePonto.Models.AnomalyType.SuspensaoPorCastigo
+            => "badge-absence",
+
+        WEB_RelogioDePonto.Models.AnomalyType.GozoDeFerias or
+        WEB_RelogioDePonto.Models.AnomalyType.Casamento or
+        WEB_RelogioDePonto.Models.AnomalyType.Luto or
+        WEB_RelogioDePonto.Models.AnomalyType.Nascimento or
+        WEB_RelogioDePonto.Models.AnomalyType.Gravidez or
+        WEB_RelogioDePonto.Models.AnomalyType.BaixaMedica or
+        WEB_RelogioDePonto.Models.AnomalyType.BaixaDeSeguro or
+        WEB_RelogioDePonto.Models.AnomalyType.Sindical or
+        WEB_RelogioDePonto.Models.AnomalyType.FaltaJustificada or
+        WEB_RelogioDePonto.Models.AnomalyType.GozoHoraExtra
+            => "badge-justified",
+
+        _ => "badge-extra"
+    };
+}

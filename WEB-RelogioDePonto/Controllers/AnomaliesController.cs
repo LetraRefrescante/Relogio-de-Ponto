@@ -60,7 +60,6 @@ namespace WEB_RelogioDePonto.Controllers
             return false;
         }
 
-        // --- AÇÕES ---
         // --- INDEX ---
 
         [HttpGet]
@@ -68,11 +67,34 @@ namespace WEB_RelogioDePonto.Controllers
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
 
+            // Obter IDs de gestores/admins para excluir do scan e da listagem
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+            var managers = await _userManager.GetUsersInRoleAsync("Manager");
+            var managementUserIds = admins.Select(u => u.Id)
+                                          .Concat(managers.Select(u => u.Id))
+                                          .ToList();
+
+            // --- Scan do dia atual ---
             if (employeeId.HasValue)
             {
                 await _scanner.ScanEmployeeDay(employeeId.Value, DateTime.Today);
             }
+            else
+            {
+                // Scan para todos os colaboradores visíveis (exclui gestores/admins)
+                var employeesToScan = await _context.Employees
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Where(e => string.IsNullOrEmpty(e.UserId) || !managementUserIds.Contains(e.UserId))
+                    .Where(e => !User.IsInRole("Manager") || User.IsInRole("Admin") || e.OrganizationId == managerOrgId)
+                    .Select(e => e.Id)
+                    .ToListAsync();
 
+                foreach (var id in employeesToScan)
+                    await _scanner.ScanAllDaysForEmployee(id);
+            }
+
+            // --- Query de anomalias ---
             var query = _context.Anomalies
                 .IgnoreQueryFilters()
                 .Include(a => a.Employee)
@@ -85,7 +107,6 @@ namespace WEB_RelogioDePonto.Controllers
                     TempData["Error"] = "A sua conta de gestor não está vinculada a nenhuma organização.";
                     return View("~/Views/Admin/Anomalies/Index.cshtml", new List<Anomalies>());
                 }
-
                 query = query.Where(a => a.Employee!.OrganizationId == managerOrgId);
             }
 
@@ -94,23 +115,69 @@ namespace WEB_RelogioDePonto.Controllers
 
             var anomalies = await query.OrderByDescending(a => a.StartDate).ToListAsync();
 
-            var employeeQuery = _context.Employees.IgnoreQueryFilters().AsQueryable();
+            // --- Dropdown de colaboradores (exclui gestores/admins) ---
+            var employeeQuery = _context.Employees
+                .IgnoreQueryFilters()
+                .Where(e => string.IsNullOrEmpty(e.UserId) || !managementUserIds.Contains(e.UserId))
+                .AsQueryable();
 
             if (User.IsInRole("Manager") && !User.IsInRole("Admin") && managerOrgId != null)
-            {
                 employeeQuery = employeeQuery.Where(e => e.OrganizationId == managerOrgId);
-            }
-
-            var admins = await _userManager.GetUsersInRoleAsync("Admin");
-            var managers = await _userManager.GetUsersInRoleAsync("Manager");
-            var managementUserIds = admins.Select(u => u.Id).Concat(managers.Select(u => u.Id)).ToList();
-
-            employeeQuery = employeeQuery.Where(e => string.IsNullOrEmpty(e.UserId) || !managementUserIds.Contains(e.UserId));
 
             var allEmployees = await employeeQuery.OrderBy(e => e.FullName).ToListAsync();
             ViewBag.Employees = new SelectList(allEmployees, "Id", "FullName", employeeId);
 
             return View("~/Views/Admin/Anomalies/Index.cshtml", anomalies);
+        }
+
+        // --- SINCRONIZAÇÃO HISTÓRICA POR INTERVALO DE DATAS ---
+
+        [HttpPost("ForceHistoricalScan")]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ForceHistoricalScan(DateTime startDate, DateTime endDate)
+        {
+            if (startDate > endDate)
+            {
+                TempData["Error"] = "A data de início não pode ser superior à data de fim.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            var managerOrgId = await GetLoggedUserOrganizationId();
+
+            if (User.IsInRole("Manager") && !User.IsInRole("Admin") && managerOrgId == null)
+            {
+                TempData["Error"] = "A sua conta de gestor não está vinculada a nenhuma organização.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Filtrar utilizadores de gestão para não gerar falsas anomalias para eles
+            var admins = await _userManager.GetUsersInRoleAsync("Admin");
+            var managers = await _userManager.GetUsersInRoleAsync("Manager");
+            var managementUserIds = admins.Select(u => u.Id).Concat(managers.Select(u => u.Id)).ToList();
+
+            // Seleciona os colaboradores baseando-se no papel (Admin vê todos, Manager apenas os da sua Organização)
+            var employeesToScan = await _context.Employees
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(e => string.IsNullOrEmpty(e.UserId) || !managementUserIds.Contains(e.UserId))
+                .Where(e => !User.IsInRole("Manager") || User.IsInRole("Admin") || e.OrganizationId == managerOrgId)
+                .Select(e => e.Id)
+                .ToListAsync();
+
+            if (!employeesToScan.Any())
+            {
+                TempData["Error"] = "Nenhum colaborador elegível encontrado para processamento.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            // Executa a varredura no intervalo de datas no teu serviço
+            foreach (var id in employeesToScan)
+            {
+                await _scanner.ScanDateRangeForEmployee(id, startDate, endDate);
+            }
+
+            TempData["Success"] = $"Sincronização histórica concluída com sucesso de {startDate:dd/MM/yyyy} a {endDate:dd/MM/yyyy}!";
+            return RedirectToAction(nameof(Index));
         }
 
         // --- JUSTIFICAR ---
@@ -186,6 +253,7 @@ namespace WEB_RelogioDePonto.Controllers
             TempData["Success"] = "Justificação rejeitada.";
             return RedirectToAction(nameof(Index));
         }
+
         // --- ATUALIZAR STATUS ---
         private async Task UpdateStatus(int id, ApprovalStatus status)
         {

@@ -24,13 +24,13 @@ Agradeço pela leitura!
 - Implementar entrada e saída
 - Implementar pausas (Início de Pausa e Fim de Pausa)
 - Validar sequência lógica dos eventos
-## 📋 FASE 5 - GESTÃO E RELATÓRIOS (25/05-Atualmente)
+## 📋 FASE 5 - GESTÃO E RELATÓRIOS (25/05-2/06)
 - Criar painel do gestor
 - Criar filtros por colaborador, obra e data
 - Calcular horas trabalhadas
 - Calcular pausas
 - Exportar relatórios
-## 🔍 FASE 6 - AUDITORIA E MELHORIAS (???)
+## 🔍 FASE 6 - AUDITORIA E MELHORIAS (28/05-Atualmente)
 - Implementar auditoria
 - Melhorar mensagens de erro
 - Adicionar validações adicionais

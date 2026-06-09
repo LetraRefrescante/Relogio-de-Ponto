@@ -30,7 +30,7 @@ Agradeço pela leitura!
 - Calcular horas trabalhadas
 - Calcular pausas
 - Exportar relatórios
-## 🔍 FASE 6 - AUDITORIA E MELHORIAS (28/05-Atualmente)
+## 🔍 FASE 6 - AUDITORIA E MELHORIAS (28/05-08/06)
 - Implementar auditoria
 - Melhorar mensagens de erro
 - Adicionar validações adicionais

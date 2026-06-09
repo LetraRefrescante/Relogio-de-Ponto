@@ -12,7 +12,7 @@
 <!DOCTYPE html>
 <html lang="pt-PT">
 <head>
-    <meta charset="utf-8"/>
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Relógio de Ponto</title>
 
@@ -22,6 +22,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
 
     @await RenderSectionAsync("Styles", required: false)
+
+    <link rel="manifest" href="~/manifest.json" />
+    <meta name="theme-color" content="#007bff" />
 
     <style>
             body {
@@ -165,6 +168,7 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+        // Fecha o menu mobile ao clicar num link
         document.querySelectorAll('.sidebar-link').forEach(el => {
         el.addEventListener('click', () => {
         const sidebar = document.getElementById('mobileSidebar');
@@ -173,6 +177,7 @@
         });
         });
 
+        // Ativa visualmente o menu da página atual
         const currentPath = window.location.pathname;
         document.querySelectorAll('.sidebar-link').forEach(link => {
         link.classList.remove('active-menu');
@@ -182,5 +187,77 @@
         });
         });
     </script>
-    @await RenderSectionAsync("Scripts", required: false)</body>
+    @await RenderSectionAsync("Scripts", required: false)
+
+    <script>
+        const userIsSignedIn = @(isSignedIn ? "true" : "false");
+
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+        window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js')
+        .then(reg => {
+        console.log('PWA: Service Worker registado com sucesso!');
+
+        // Só ativa se o utilizador estiver logado
+        if (userIsSignedIn) {
+        ConfigurePushNotifications(reg);
+        }
+        })
+        .catch(err => console.error('PWA: Erro ao registar o Service Worker:', err));
+        });
+        }
+
+        function ConfigurePushNotifications(reg) {
+        Notification.requestPermission().then(permission => {
+        if (permission !== 'granted') {
+        console.warn('PWA: O utilizador recusou as notificações.');
+        return;
+        }
+
+        const publicKey = "BKhgO3E-1m8Gg_6_M-R3_6O6mO8u8B_1h2_H2N4vB_L_O3_H4u2B_M8hJ3K_wL1vXyN8mC4uXzI8vB6n-m5vX8o=";
+        const convertedKey = urlBase64ToUint8Array(publicKey);
+
+        reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertedKey
+        })
+        .then(sub => {
+        // Extração de chaves adaptada para evitar conflitos com o Razor
+        const rawP256dh = sub.getKey('p256dh');
+        const rawAuth = sub.getKey('auth');
+
+        const p256dh = btoa(String.fromCharCode(...new Uint8Array(rawP256dh)));
+        const auth = btoa(String.fromCharCode(...new Uint8Array(rawAuth)));
+
+        fetch('/Notifications/SaveSubscription', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+        endpoint: sub.endpoint,
+        p256dh: p256dh,
+        auth: auth
+        })
+        })
+        .then(res => {
+        if (res.ok) {
+        console.log('PWA: Dispositivo mapeado com sucesso no servidor!');
+        }
+        })
+        .catch(err => console.error('PWA: Erro ao registar dispositivo no servidor:', err));
+        });
+        });
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+        const padding = '='.repeat((4 - base64String.length % 4) % 4);
+        const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        const outputArray = new Uint8Array(rawData.length);
+        for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+        }
+        return outputArray;
+        }
+    </script>
+</body>
 </html>

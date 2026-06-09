@@ -33,17 +33,27 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
         {
             var userEmail = User.Identity?.Name ?? "Anónimo";
 
-            _context.AuditLogs.Add(new AuditLog
+            try
             {
-                UserId = userEmail,
-                Type = "Logout",
-                TableName = "Security",
-                DateTime = DateTime.UtcNow,
-                NewValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Utilizador encerrou a sessão voluntariamente." })
-            });
-            await _context.SaveChangesAsync();
+                // Grava a auditoria de segurança
+                _context.AuditLogs.Add(new AuditLog
+                {
+                    UserId = userEmail,
+                    Type = "Logout",
+                    TableName = "Security",
+                    DateTime = DateTime.UtcNow,
+                    NewValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Utilizador encerrou a sessão voluntariamente." })
+                });
+                await _context.SaveChangesAsync();
+            }
+            catch (Exception ex)
+            {
+                // Se falhar a auditoria (ex: problemas com filtros globais no logoff), 
+                // regista o erro no log do servidor mas não bloqueia a saída do utilizador
+                _logger.LogError(ex, "Erro ao gravar log de auditoria de logout.");
+            }
 
-            // 3. Efetua o logout real no sistema
+            // Efetua o logout real no sistema de cookies/sessão
             await _signInManager.SignOutAsync();
             _logger.LogInformation("User logged out.");
 
@@ -53,7 +63,7 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
             }
             else
             {
-                return RedirectToPage();
+                return RedirectToPage("/Account/Login", new { area = "Identity" });
             }
         }
     }

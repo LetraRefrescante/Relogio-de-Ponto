@@ -1,17 +1,21 @@
-﻿using System.Collections.Generic;
+﻿// Licensed to the .NET Foundation under one or more agreements.
+// The .NET Foundation licenses this file to you under the MIT license.
+#nullable disable
+
+using System;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Logging;
-using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
-using Microsoft.EntityFrameworkCore;
-using System;
 
 namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
 {
@@ -80,15 +84,23 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
                 {
                     _logger.LogInformation("User logged in.");
 
-                    _context.AuditLogs.Add(new AuditLog
+                    try
                     {
-                        UserId = Input.Email,
-                        Type = "Login_Success",
-                        TableName = "Security",
-                        DateTime = DateTime.UtcNow,
-                        NewValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Utilizador iniciou sessão com sucesso." })
-                    });
-                    await _context.SaveChangesAsync();
+                        // PROTEÇÃO: Auditoria isolada para não travar o login do utilizador
+                        _context.AuditLogs.Add(new AuditLog
+                        {
+                            UserId = Input.Email,
+                            Type = "Login_Success",
+                            TableName = "Security",
+                            DateTime = DateTime.UtcNow,
+                            NewValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Utilizador iniciou sessão com sucesso." })
+                        });
+                        await _context.SaveChangesAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Erro ao gravar log de auditoria de login com sucesso.");
+                    }
 
                     var user = await _userManager.FindByEmailAsync(Input.Email);
                     if (user != null)
@@ -112,28 +124,43 @@ namespace WEB_RelogioDePonto.Areas.Identity.Pages.Account
                 // --- CONTA BLOQUEADA ---
                 if (result.IsLockedOut)
                 {
-                    _context.AuditLogs.Add(new AuditLog
+                    try
                     {
-                        UserId = Input.Email,
-                        Type = "Login_LockedOut",
-                        TableName = "Security",
-                        DateTime = DateTime.UtcNow,
-                        OldValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Conta temporariamente bloqueada por excesso de tentativas." })
-                    });
-                    await _context.SaveChangesAsync();
+                        _context.AuditLogs.Add(new AuditLog
+                        {
+                            UserId = Input.Email,
+                            Type = "Login_LockedOut",
+                            TableName = "Security",
+                            DateTime = DateTime.UtcNow,
+                            OldValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Conta temporariamente bloqueada por excesso de tentativas." })
+                        });
+                        await _context.SaveChangesAsync();
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Erro ao gravar log de auditoria de lockout.");
+                    }
 
                     return RedirectToPage("./Lockout");
                 }
 
-                _context.AuditLogs.Add(new AuditLog
+                // --- FALHA NAS CREDENCIAIS ---
+                try
                 {
-                    UserId = Input.Email,
-                    Type = "Login_Failed",
-                    TableName = "Security",
-                    DateTime = DateTime.UtcNow,
-                    OldValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Tentativa de login falhada (Credenciais incorretas)." })
-                });
-                await _context.SaveChangesAsync();
+                    _context.AuditLogs.Add(new AuditLog
+                    {
+                        UserId = Input.Email,
+                        Type = "Login_Failed",
+                        TableName = "Security",
+                        DateTime = DateTime.UtcNow,
+                        OldValues = System.Text.Json.JsonSerializer.Serialize(new { Nota = "Tentativa de login falhada (Credenciais incorretas)." })
+                    });
+                    await _context.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Erro ao gravar log de auditoria de login falhado.");
+                }
 
                 ModelState.AddModelError(string.Empty, "Invalid login attempt.");
                 return Page();

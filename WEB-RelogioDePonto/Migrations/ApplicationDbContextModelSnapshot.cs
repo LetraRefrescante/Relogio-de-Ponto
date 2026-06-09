@@ -263,7 +263,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("EmployeeId");
 
-                    b.ToTable("Anomalies");
+                    b.ToTable("Anomalies", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.AttendanceReview", b =>
@@ -297,7 +297,7 @@ namespace WEB_RelogioDePonto.Migrations
                     b.HasIndex("TimeClockEntryId")
                         .IsUnique();
 
-                    b.ToTable("AttendanceReviews");
+                    b.ToTable("AttendanceReviews", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.AuditLog", b =>
@@ -333,7 +333,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("AuditLogs");
+                    b.ToTable("AuditLogs", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.BaseShift", b =>
@@ -367,7 +367,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("OrganizationId");
 
-                    b.ToTable("BaseShifts");
+                    b.ToTable("BaseShifts", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.Department", b =>
@@ -389,7 +389,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("OrganizationId");
 
-                    b.ToTable("Departments");
+                    b.ToTable("Departments", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.Employee", b =>
@@ -431,7 +431,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("Employees");
+                    b.ToTable("Employees", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.EmployeeCalendar", b =>
@@ -473,7 +473,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("WorkLocationId");
 
-                    b.ToTable("EmployeeCalendars");
+                    b.ToTable("EmployeeCalendars", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.EmployeeWorkLocation", b =>
@@ -508,7 +508,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("WorkLocationId");
 
-                    b.ToTable("EmployeeWorkLocations");
+                    b.ToTable("EmployeeWorkLocations", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.Organization", b =>
@@ -539,7 +539,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasKey("Id");
 
-                    b.ToTable("Organizations");
+                    b.ToTable("Organizations", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.TimeClockEntry", b =>
@@ -619,7 +619,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("WorkLocationId");
 
-                    b.ToTable("TimeClockEntries");
+                    b.ToTable("TimeClockEntries", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.TimeOff", b =>
@@ -655,7 +655,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("EmployeeId");
 
-                    b.ToTable("TimeOffs");
+                    b.ToTable("TimeOffs", (string)null);
                 });
 
             modelBuilder.Entity("WEB_RelogioDePonto.Models.WorkLocation", b =>
@@ -699,7 +699,7 @@ namespace WEB_RelogioDePonto.Migrations
 
                     b.HasIndex("OrganizationId");
 
-                    b.ToTable("WorkLocations");
+                    b.ToTable("WorkLocations", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

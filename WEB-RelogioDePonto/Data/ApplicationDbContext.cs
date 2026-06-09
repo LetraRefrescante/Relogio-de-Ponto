@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
 using System.Text.Json;
@@ -26,10 +27,28 @@ namespace WEB_RelogioDePonto.Data
             if (user?.Identity?.IsAuthenticated == true)
             {
                 _isAdmin = user.IsInRole("Admin");
+
+                // 1. Tenta recuperar o ID da Organização através das Claims normais
                 var orgClaim = user.FindFirst("OrganizationId")?.Value;
                 if (int.TryParse(orgClaim, out int orgId))
                 {
                     _userOrganizationId = orgId;
+                }
+                // 2. CORREÇÃO: Se não for Admin e a Claim falhou, procura diretamente na BD pelo UserId da Claim
+                else if (!_isAdmin)
+                {
+                    // Busca o ID do utilizador autenticado (geralmente gerado pelo Identity)
+                    var currentUserId = user.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+
+                    if (!string.IsNullOrEmpty(currentUserId) && Employees != null)
+                    {
+                        // Buscamos o funcionário cujo UserId coincide com o utilizador logado
+                        var emp = Employees.IgnoreQueryFilters().FirstOrDefault(e => e.UserId == currentUserId);
+                        if (emp != null)
+                        {
+                            _userOrganizationId = emp.OrganizationId;
+                        }
+                    }
                 }
             }
         }
@@ -47,6 +66,7 @@ namespace WEB_RelogioDePonto.Data
         public DbSet<BaseShift> BaseShifts { get; set; }
         public DbSet<EmployeeCalendar> EmployeeCalendars { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
+        public DbSet<WebPushSubscription> WebPushSubscriptions { get; set; }
 
         // --- AUDITORIA ---
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
@@ -208,6 +228,13 @@ namespace WEB_RelogioDePonto.Data
                 entity.HasOne(ec => ec.Employee).WithMany().HasForeignKey(ec => ec.EmployeeId).OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(ec => ec.BaseShift).WithMany().HasForeignKey(ec => ec.BaseShiftId).OnDelete(DeleteBehavior.NoAction);
                 entity.HasOne(ec => ec.WorkLocation).WithMany().HasForeignKey(ec => ec.WorkLocationId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
+            });
+
+            modelBuilder.Entity<WebPushSubscription>(entity => {
+                entity.HasOne<IdentityUser>()
+                      .WithMany()
+                      .HasForeignKey(s => s.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
         }
     }

@@ -1,9 +1,16 @@
 ﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Security.Claims;
+using System.Threading.Tasks;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
 using WEB_RelogioDePonto.ViewModels;
@@ -17,21 +24,29 @@ namespace WEB_RelogioDePonto.Controllers
         private readonly ApplicationDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly RoleManager<IdentityRole> _roleManager;
+        private readonly IWebHostEnvironment _webHostEnvironment;
 
         private const string ViewPath = "~/Views/Admin/Employees/";
+
+        private static readonly string[] _allowedImageExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+
+        private bool IsValidImageExtension(IFormFile file)
+        {
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            return _allowedImageExtensions.Contains(ext);
+        }
 
         public EmployeeController(
             ApplicationDbContext context,
             UserManager<IdentityUser> userManager,
-            RoleManager<IdentityRole> roleManager)
+            RoleManager<IdentityRole> roleManager,
+            IWebHostEnvironment webHostEnvironment)
         {
             _context = context;
             _userManager = userManager;
             _roleManager = roleManager;
+            _webHostEnvironment = webHostEnvironment;
         }
-
-        // --- MÉTODOS AUXILIARES ---
-
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -53,9 +68,7 @@ namespace WEB_RelogioDePonto.Controllers
                 .AsNoTracking();
 
             if (organizationId.HasValue)
-            {
                 query = query.Where(d => d.OrganizationId == organizationId);
-            }
 
             return await query
                 .OrderBy(d => d.Organization != null ? d.Organization.Name : "ZZZ")
@@ -84,7 +97,11 @@ namespace WEB_RelogioDePonto.Controllers
 
             model.Roles = await _roleManager.Roles
                 .Where(r => r.Name != "Admin")
-                .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
+                .Select(r => new SelectListItem
+                {
+                    Value = r.Name!,
+                    Text = r.Name == "Manager" ? "Gestor" : "Colaborador"
+                })
                 .ToListAsync();
 
             model.Departments = await GetDepartmentsAsync(targetOrganizationId);
@@ -93,10 +110,9 @@ namespace WEB_RelogioDePonto.Controllers
         private async Task PopulateCreateLists(CreateEmployeeViewModel model, int? managerOrgId)
         {
             var orgsQuery = _context.Organizations.IgnoreQueryFilters().AsNoTracking();
+
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
-            {
                 orgsQuery = orgsQuery.Where(o => o.Id == managerOrgId);
-            }
 
             model.Organizations = await orgsQuery
                 .Select(o => new SelectListItem { Value = o.Id.ToString(), Text = o.Name })
@@ -104,13 +120,47 @@ namespace WEB_RelogioDePonto.Controllers
 
             model.Roles = await _roleManager.Roles
                 .Where(r => r.Name != "Admin")
-                .Select(r => new SelectListItem { Value = r.Name!, Text = r.Name == "Manager" ? "Gestor" : "Colaborador" })
+                .Select(r => new SelectListItem
+                {
+                    Value = r.Name!,
+                    Text = r.Name == "Manager" ? "Gestor" : "Colaborador"
+                })
                 .ToListAsync();
 
             model.Departments = await GetDepartmentsAsync(managerOrgId);
         }
 
-        // --- AÇÕES CONTROLLER ---
+        private async Task<string?> UploadProfilePictureAsync(IFormFile? file)
+        {
+            if (file == null || file.Length == 0) return null;
+
+            string uploadsFolder = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "profiles");
+
+            if (!Directory.Exists(uploadsFolder))
+                Directory.CreateDirectory(uploadsFolder);
+
+            string uniqueFileName = Guid.NewGuid().ToString() + "_" + Path.GetFileName(file.FileName);
+            string filePath = Path.Combine(uploadsFolder, uniqueFileName);
+
+            using (var fileStream = new FileStream(filePath, FileMode.Create))
+            {
+                await file.CopyToAsync(fileStream);
+            }
+
+            return uniqueFileName;
+        }
+
+        private void DeleteProfilePicture(string? fileName)
+        {
+            if (string.IsNullOrEmpty(fileName) || fileName == "default-profile.png") return;
+
+            string fullPath = Path.Combine(_webHostEnvironment.WebRootPath, "uploads", "profiles", fileName);
+
+            if (System.IO.File.Exists(fullPath))
+                System.IO.File.Delete(fullPath);
+        }
+
+        // AÇÕES DO CONTROLLER
 
         [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
@@ -125,32 +175,34 @@ namespace WEB_RelogioDePonto.Controllers
             if (User.IsInRole("Manager") && !User.IsInRole("Admin"))
             {
                 var managerOrgId = await GetLoggedUserOrganizationId();
-                if (managerOrgId != null) query = query.Where(e => e.OrganizationId == managerOrgId);
-                else query = query.Where(e => false);
+                query = managerOrgId != null
+                    ? query.Where(e => e.OrganizationId == managerOrgId)
+                    : query.Where(e => false);
             }
 
             var allEmployees = await query.AsNoTracking().ToListAsync();
 
-            // --- OTIMIZAÇÃO EXTRAORDINÁRIA: Busca as roles em lote (Resolve N+1) ---
-            var userIds = allEmployees.Where(e => !string.IsNullOrEmpty(e.UserId)).Select(e => e.UserId!).ToList();
+            var userIds = allEmployees
+                .Where(e => !string.IsNullOrEmpty(e.UserId))
+                .Select(e => e.UserId!)
+                .ToList();
 
-            var rolesLookup = await (from ur in _context.UserRoles
-                                     join r in _context.Roles on ur.RoleId equals r.Id
-                                     where userIds.Contains(ur.UserId)
-                                     select new { ur.UserId, r.Name })
-                                     .ToListAsync();
+            var rolesLookup = await (
+                from ur in _context.UserRoles
+                join r in _context.Roles on ur.RoleId equals r.Id
+                where userIds.Contains(ur.UserId)
+                select new { ur.UserId, r.Name }
+            ).ToListAsync();
 
             var dbUserRolesDict = rolesLookup
                 .GroupBy(x => x.UserId)
                 .ToDictionary(g => g.Key, g => g.Select(x => x.Name!).ToList());
-            // ----------------------------------------------------------------------
 
             var userRolesDict = new Dictionary<string, IList<string>>();
             var filteredEmployees = new List<Employee>();
 
             foreach (var emp in allEmployees)
             {
-                // Procura na memória em vez de ir à Base de Dados a cada iteração
                 IList<string> roles = (emp.UserId != null && dbUserRolesDict.ContainsKey(emp.UserId))
                     ? dbUserRolesDict[emp.UserId].ToList()
                     : new List<string>();
@@ -183,6 +235,7 @@ namespace WEB_RelogioDePonto.Controllers
         public async Task<IActionResult> CreateEmployee(CreateEmployeeViewModel model)
         {
             var managerOrgId = await GetLoggedUserOrganizationId();
+
             if (!ModelState.IsValid)
             {
                 await PopulateCreateLists(model, managerOrgId);
@@ -200,34 +253,68 @@ namespace WEB_RelogioDePonto.Controllers
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                var user = new IdentityUser { UserName = model.Email, Email = model.Email, EmailConfirmed = true };
+                var user = new IdentityUser
+                {
+                    UserName = model.Email,
+                    Email = model.Email,
+                    EmailConfirmed = true
+                };
+
                 var result = await _userManager.CreateAsync(user, model.Password);
 
-                if (result.Succeeded)
+                if (!result.Succeeded)
                 {
-                    var roleToAssign = User.IsInRole("Admin") && !string.IsNullOrEmpty(model.SelectedRole) ? model.SelectedRole : "Employee";
-                    await _userManager.AddToRoleAsync(user, roleToAssign);
+                    foreach (var error in result.Errors)
+                        ModelState.AddModelError(string.Empty, error.Description);
 
-                    var newEmployee = new Employee
-                    {
-                        FullName = model.FullName,
-                        EmployeeNumber = model.EmployeeNumber,
-                        DepartmentId = model.DepartmentId == 0 ? null : model.DepartmentId,
-                        IsActive = true,
-                        UserId = user.Id,
-                        OrganizationId = User.IsInRole("Admin") ? model.OrganizationId : (managerOrgId ?? 0),
-                        CreatedAt = DateTime.UtcNow
-                    };
-
-                    _context.Employees.Add(newEmployee);
-                    await _context.SaveChangesAsync();
-                    await transaction.CommitAsync();
-                    TempData["Success"] = "Colaborador criado com sucesso!";
-                    return RedirectToAction(nameof(ListEmployees));
+                    await PopulateCreateLists(model, managerOrgId);
+                    return View($"{ViewPath}CreateEmployee.cshtml", model);
                 }
-                foreach (var error in result.Errors) ModelState.AddModelError(string.Empty, error.Description);
+
+                var roleToAssign = User.IsInRole("Admin") && !string.IsNullOrEmpty(model.SelectedRole)
+                    ? model.SelectedRole
+                    : "Employee";
+
+                await _userManager.AddToRoleAsync(user, roleToAssign);
+
+                if (model.ProfilePictureFile != null && !IsValidImageExtension(model.ProfilePictureFile))
+                {
+                    ModelState.AddModelError("ProfilePictureFile", "Formato não suportado. Use: .jpg, .jpeg, .png, .gif, .webp");
+                    await _userManager.DeleteAsync(user); // reverte a criação do utilizador
+                    await transaction.RollbackAsync();
+                    await PopulateCreateLists(model, managerOrgId);
+                    return View($"{ViewPath}CreateEmployee.cshtml", model);
+                }
+
+                string? uploadedFileName = await UploadProfilePictureAsync(model.ProfilePictureFile);
+
+                var newEmployee = new Employee
+                {
+                    FullName = model.FullName,
+                    EmployeeNumber = model.EmployeeNumber,
+                    DepartmentId = model.DepartmentId == 0 ? null : model.DepartmentId,
+                    IsActive = true,
+                    UserId = user.Id,
+                    OrganizationId = User.IsInRole("Admin") ? model.OrganizationId : (managerOrgId ?? 0),
+                    CreatedAt = DateTime.UtcNow
+                };
+
+                if (!string.IsNullOrEmpty(uploadedFileName))
+                    newEmployee.ProfilePicture = uploadedFileName;
+
+                _context.Employees.Add(newEmployee);
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+
+                TempData["Success"] = "Colaborador criado com sucesso!";
+                return RedirectToAction(nameof(ListEmployees));
             }
-            catch (Exception) { await transaction.RollbackAsync(); ModelState.AddModelError(string.Empty, "Erro crítico."); }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                var msg = ex.InnerException?.Message ?? ex.Message;
+                ModelState.AddModelError(string.Empty, $"Erro crítico ao criar colaborador: {msg}");
+            }
 
             await PopulateCreateLists(model, managerOrgId);
             return View($"{ViewPath}CreateEmployee.cshtml", model);
@@ -257,7 +344,10 @@ namespace WEB_RelogioDePonto.Controllers
                 DepartmentId = emp.DepartmentId ?? 0,
                 OrganizationId = emp.OrganizationId,
                 IsActive = emp.IsActive,
-                SelectedRole = (emp.User != null) ? (await _userManager.GetRolesAsync(emp.User)).FirstOrDefault() ?? "Employee" : "Employee"
+                ExistingProfilePicture = emp.ProfilePicture,
+                SelectedRole = emp.User != null
+                    ? (await _userManager.GetRolesAsync(emp.User)).FirstOrDefault() ?? "Employee"
+                    : "Employee"
             };
 
             await PopulateLists(model, emp.OrganizationId, isManager);
@@ -288,8 +378,27 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (!ModelState.IsValid)
             {
+                model.ExistingProfilePicture = emp.ProfilePicture;
                 await PopulateLists(model, emp.OrganizationId, isManager);
                 return View($"{ViewPath}EditEmployee.cshtml", model);
+            }
+
+            if (model.ProfilePictureFile != null && model.ProfilePictureFile.Length > 0)
+            {
+                if (!IsValidImageExtension(model.ProfilePictureFile))
+                {
+                    ModelState.AddModelError("ProfilePictureFile", "Formato não suportado. Use: .jpg, .jpeg, .png, .gif, .webp");
+                    model.ExistingProfilePicture = emp.ProfilePicture;
+                    await PopulateLists(model, emp.OrganizationId, isManager);
+                    return View($"{ViewPath}EditEmployee.cshtml", model);
+                }
+                string? newFileName = await UploadProfilePictureAsync(model.ProfilePictureFile);
+
+                if (!string.IsNullOrEmpty(newFileName))
+                {
+                    DeleteProfilePicture(emp.ProfilePicture);
+                    emp.ProfilePicture = newFileName;
+                }
             }
 
             emp.FullName = model.FullName;
@@ -298,9 +407,7 @@ namespace WEB_RelogioDePonto.Controllers
             emp.IsActive = model.IsActive;
 
             if (User.IsInRole("Admin"))
-            {
                 emp.OrganizationId = model.OrganizationId;
-            }
 
             if (emp.User != null)
             {
@@ -341,9 +448,7 @@ namespace WEB_RelogioDePonto.Controllers
 
             var managerOrgId = await GetLoggedUserOrganizationId();
             if (User.IsInRole("Manager") && !User.IsInRole("Admin") && emp.OrganizationId != managerOrgId)
-            {
                 return Forbid();
-            }
 
             var targetRoles = await _userManager.GetRolesAsync(emp.User);
             if (targetRoles.Contains("Admin"))
@@ -355,14 +460,9 @@ namespace WEB_RelogioDePonto.Controllers
             var token = await _userManager.GeneratePasswordResetTokenAsync(emp.User);
             var result = await _userManager.ResetPasswordAsync(emp.User, token, newPassword);
 
-            if (result.Succeeded)
-            {
-                TempData["Success"] = "Password redefinida com sucesso!";
-            }
-            else
-            {
-                TempData["Error"] = "Erro ao redefinir password: " + string.Join(", ", result.Errors.Select(e => e.Description));
-            }
+            TempData[result.Succeeded ? "Success" : "Error"] = result.Succeeded
+                ? "Password redefinida com sucesso!"
+                : "Erro ao redefinir password: " + string.Join(", ", result.Errors.Select(e => e.Description));
 
             return RedirectToAction(nameof(EditEmployee), new { id });
         }
@@ -398,11 +498,22 @@ namespace WEB_RelogioDePonto.Controllers
                     }
                 }
 
-                var linkedLocations = await _context.Set<EmployeeWorkLocation>().Where(wl => wl.EmployeeId == id).ToListAsync();
-                if (linkedLocations.Any()) _context.RemoveRange(linkedLocations);
+                var linkedLocations = await _context.Set<EmployeeWorkLocation>()
+                    .Where(wl => wl.EmployeeId == id)
+                    .ToListAsync();
 
-                var linkedEntries = await _context.TimeClockEntries.IgnoreQueryFilters().Where(t => t.EmployeeId == id).ToListAsync();
-                if (linkedEntries.Any()) _context.TimeClockEntries.RemoveRange(linkedEntries);
+                if (linkedLocations.Any())
+                    _context.RemoveRange(linkedLocations);
+
+                var linkedEntries = await _context.TimeClockEntries
+                    .IgnoreQueryFilters()
+                    .Where(t => t.EmployeeId == id)
+                    .ToListAsync();
+
+                if (linkedEntries.Any())
+                    _context.TimeClockEntries.RemoveRange(linkedEntries);
+
+                DeleteProfilePicture(emp.ProfilePicture);
 
                 _context.Employees.Remove(emp);
                 await _context.SaveChangesAsync();
@@ -430,7 +541,7 @@ namespace WEB_RelogioDePonto.Controllers
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
-                var realMessage = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                var realMessage = ex.InnerException?.Message ?? ex.Message;
                 TempData["Error"] = $"Erro ao eliminar: {realMessage}";
             }
 

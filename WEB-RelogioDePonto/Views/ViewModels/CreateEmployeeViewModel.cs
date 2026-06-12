@@ -1,4 +1,6 @@
-﻿using Microsoft.AspNetCore.Mvc.Rendering;
+﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations;
 
 namespace WEB_RelogioDePonto.ViewModels
@@ -33,5 +35,9 @@ namespace WEB_RelogioDePonto.ViewModels
         public string SelectedRole { get; set; } = "Employee";
         public List<SelectListItem>? Roles { get; set; }
         public List<SelectListItem>? Departments { get; set; }
+
+        // --- ADICIONADO PARA O UPLOAD DA FOTO ---
+        [Display(Name = "Foto de Perfil")]
+        public IFormFile? ProfilePictureFile { get; set; }
     }
 }

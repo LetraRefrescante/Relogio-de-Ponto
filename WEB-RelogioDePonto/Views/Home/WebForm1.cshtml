@@ -1,0 +1,152 @@
+﻿@page "/WebForm1"
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Teste de Notificações</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0d6efd" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+<body style="font-family: sans-serif; padding: 20px;">
+
+    <h2>Teste de Notificações</h2>
+    <button type="button" onclick="diagnosticoNotificacoes()">Diagnóstico</button>
+    <button type="button" onclick="pedirPermissao()">Permitir notificações</button>
+    <button type="button" onclick="subscreverPush()">Subscrever Push Real</button>
+    <button type="button" onclick="mostrarNotificacaoTeste()">Mostrar notificação local</button>
+
+    <br>
+    <br />
+    <textarea id="txtSubscription" style="width:100%;height:220px;" placeholder="O JSON da subscrição vai aparecer aqui..."></textarea>
+
+    <script>
+            const VAPID_PUBLIC_KEY = 'BB11vA_p-wzDwqng7tFgzNbBNpoLDH5Uz1W31hVb3AT_pURnpQ72VvB3rM2cKfu5JdQBm3zizAZgoVoViOOB-vU';
+
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', async function () {
+                    try {
+                        const registration = await navigator.serviceWorker.register('/service-worker.js');
+                        console.log('Service Worker registado: ', registration);
+                    } catch(erro) {
+                        console.error('Erro ao registrar o Service Worker: ', erro);
+                    }
+                });
+            }
+
+            function isIOS() {
+                return /iphone|ipad|ipod/i.test(navigator.userAgent);
+            }
+
+            function isStandalone() {
+                return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            }
+
+            async function diagnosticoNotificacoes() {
+                let texto = "";
+                texto += "iOS: " + isIOS() + "\n";
+                texto += "Standalone/PWA: " + isStandalone() + "\n";
+                texto += "Notification API: " + ('Notification' in window) + "\n";
+                texto += "Service Worker: " + ('serviceWorker' in navigator) + "\n";
+
+                if ('Notification' in window) {
+                    texto += "Permissão atual: " + Notification.permission + "\n";
+                }
+
+                try {
+                    if ('serviceWorker' in navigator) {
+                        const registration = await navigator.serviceWorker.ready;
+                        texto += "SW ativo: " + (registration.active !== null) + "\n";
+                        texto += "SW scope: " + registration.scope + "\n";
+                    }
+                } catch (erro) {
+                    alert("Erro SW ready: " + erro.message + "\n");
+                }
+
+                alert(texto);
+            }
+
+            async function pedirPermissao() {
+                try {
+                    if (isIOS() && !isStandalone()) {
+                        alert("No iPhone, tens de abrir pelo ícone instalado no ecrã principal, não diretamente pelo Safari.");
+                        return;
+                    }
+
+                    if (!('Notification' in window)) {
+                        alert("Notification API não disponível neste modo/browser.");
+                        return;
+                    }
+
+                    const permissao = await Notification.requestPermission();
+                    alert("Resultado da permissão: " + permissao);
+                } catch(erro) {
+                    alert("Erro ao pedir permissão: " + erro.message);
+                }
+            }
+
+            async function subscreverPush() {
+                try {
+                    if (Notification.permission !== 'granted') {
+                        alert("Primeiro, permita as notificações.");
+                        return;
+                    }
+
+                    const registration = await navigator.serviceWorker.ready;
+
+                    const subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+                    });
+
+                    document.getElementById('txtSubscription').value = JSON.stringify(subscription);
+                    alert("Subscrição realizada com sucesso.");
+
+                } catch(erro) {
+                    alert("Erro ao subscrever Push: " + erro.message);
+                }
+            }
+
+            async function mostrarNotificacaoTeste() {
+                try {
+                    if (!('Notification' in window)) {
+                        alert("Notification API não disponível.");
+                        return;
+                    }
+
+                    if (Notification.permission !== 'granted') {
+                        alert("Permissão ainda não concedida. Estado: " + Notification.permission);
+                        return;
+                    }
+
+                    const registration = await navigator.serviceWorker.ready;
+
+                    await registration.showNotification("Relógio de Ponto", {
+                        body: "Ainda não picou o ponto. Por favor, pique o ponto.",
+                        icon: 'https://placehold.co/192x192/007bff/ffffff?text=Ponto',
+                        badge: 'https://placehold.co/96x96/007bff/ffffff?text=P',
+                        tag: 'teste-ponto',
+                    });
+                } catch(erro) {
+                    alert("Erro ao mostrar notificação: " + erro.message);
+                }
+            }
+
+            function urlBase64ToUint8Array(base64String) {
+                const padding = '='.repeat((4 - base64String.length % 4) % 4);
+                const base64 = (base64String + padding)
+                    .replace(/-/g, '+')
+                    .replace(/_/g, '/');
+                const rawData = window.atob(base64);
+                const outputArray = new Uint8Array(rawData.length);
+
+                for (let i = 0; i < rawData.length; ++i) {
+                    outputArray[i] = rawData.charCodeAt(i);
+                }
+                return outputArray;
+            }
+    </script>
+</body>
+</html>

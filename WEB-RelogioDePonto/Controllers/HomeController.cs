@@ -26,5 +26,24 @@ namespace WEB_RelogioDePonto.Controllers
         {
             return View();
         }
+
+        // ◄ REMOVIDO/COMENTADO DAQUI PARA EVITAR CONFLITOS DE ROTA
+        /*
+        [AllowAnonymous]
+        [HttpGet("/EnviarPushTeste")]
+        public IActionResult EnviarPushTeste()
+        {
+            return View();
+        }
+        */
+
+        /*
+        [AllowAnonymous]
+        [HttpGet("/WebForm1")]
+        public IActionResult WebForm1()
+        {
+            return View();
+        }
+        */
     }
 }

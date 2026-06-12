@@ -52,6 +52,8 @@ builder.Services.AddScoped<TimeBankCalculator>();
 builder.Services.AddScoped<AttendanceComplianceService>();
 builder.Services.AddScoped<TimeOffService>();
 builder.Services.AddScoped<AnomalyScannerService>();
+builder.Services.AddScoped<PushService>();
+
 License = QuestPDF.Infrastructure.LicenseType.Community;
 
 var supportedCultures = new[] { "pt-PT" };

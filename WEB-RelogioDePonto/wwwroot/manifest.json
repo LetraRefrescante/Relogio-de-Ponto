@@ -1,6 +1,10 @@
 {
-  "short_name": "Relógio de Ponto",
-  "name": "Sistema de Relógio de Ponto",
+  "name": "Relógio de Ponto",
+  "short-name": "Ponto",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0d6efd",
   "description": "Aplicação para registo e consulta de ponto e faltas.",
   "icons": [
     {
@@ -16,9 +20,5 @@
       "purpose": "any maskable"
     }
   ],
-  "start_url": "/",
-  "background_color": "#ffffff",
-  "theme_color": "#007bff",
-  "display": "standalone",
   "orientation": "portrait"
 }

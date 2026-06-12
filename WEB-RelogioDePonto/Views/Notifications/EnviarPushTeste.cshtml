@@ -1,0 +1,26 @@
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Enviar Push Teste</title>
+</head>
+<body>
+    <form id="form1" action="/EnviarPushTeste" method="post">
+        <h2>Enviar Push Manual</h2>
+        <p>Colar aqui o JSON da subscription:</p>
+
+        <textarea name="txtSubscription" style="width: 800px; height: 220px;">@ViewBag.Subscription</textarea>
+
+        <br /><br />
+        <button type="submit">Enviar Push</button>
+        <br /><br />
+
+        @if (ViewBag.Resultado != null)
+        {
+            <span>@ViewBag.Resultado</span>
+        }
+    </form>
+</body>
+</html>

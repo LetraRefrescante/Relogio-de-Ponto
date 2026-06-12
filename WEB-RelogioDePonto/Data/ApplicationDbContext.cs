@@ -66,9 +66,9 @@ namespace WEB_RelogioDePonto.Data
         public DbSet<BaseShift> BaseShifts { get; set; }
         public DbSet<EmployeeCalendar> EmployeeCalendars { get; set; }
         public DbSet<AuditLog> AuditLogs { get; set; }
-        public DbSet<WebPushSubscription> WebPushSubscriptions { get; set; }
+        public DbSet<PushSubscription> PushSubscriptions { get; set; }
+        public DbSet<NotificacaoPonto> NotificacoesPonto { get; set; }
 
-        // --- AUDITORIA ---
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             var auditEntries = OnBeforeSaveChanges();
@@ -184,6 +184,10 @@ namespace WEB_RelogioDePonto.Data
             modelBuilder.Entity<EmployeeCalendar>().HasQueryFilter(ec => _isAdmin || (_userOrganizationId != null && ec.OrganizationId == _userOrganizationId));
             modelBuilder.Entity<TimeOff>().HasQueryFilter(t => _isAdmin || (_userOrganizationId != null && t.OrganizationId == _userOrganizationId));
             modelBuilder.Entity<Anomalies>().HasQueryFilter(a => _isAdmin || (_userOrganizationId != null && a.OrganizationId == _userOrganizationId));
+            modelBuilder.Entity<PushSubscription>().HasQueryFilter(s => _isAdmin || (_userOrganizationId != null && s.OrganizationId == _userOrganizationId));
+
+            // ADICIONADO: Filtro Global Multi-Tenant para a tabela de logs de Push através do relacionamento com Employee
+            modelBuilder.Entity<NotificacaoPonto>().HasQueryFilter(n => _isAdmin || (_userOrganizationId != null && n.Employee != null && n.Employee.OrganizationId == _userOrganizationId));
 
             // --- RELACIONAMENTOS ---
             modelBuilder.Entity<Employee>(entity => {
@@ -230,10 +234,30 @@ namespace WEB_RelogioDePonto.Data
                 entity.HasOne(ec => ec.WorkLocation).WithMany().HasForeignKey(ec => ec.WorkLocationId).IsRequired(false).OnDelete(DeleteBehavior.SetNull);
             });
 
-            modelBuilder.Entity<WebPushSubscription>(entity => {
-                entity.HasOne<IdentityUser>()
+            modelBuilder.Entity<PushSubscription>(entity => {
+                entity.HasOne(s => s.User)
                       .WithMany()
                       .HasForeignKey(s => s.UserId)
+                      .OnDelete(DeleteBehavior.Cascade);
+
+                entity.HasOne(s => s.Organization)
+                      .WithMany()
+                      .HasForeignKey(s => s.OrganizationId)
+                      .OnDelete(DeleteBehavior.NoAction);
+
+                entity.HasIndex(s => s.Endpoint)
+                      .IsUnique();
+            });
+
+            // ADICIONADO: Configuração do Índice Único Composto (UX_NotificacoesPonto)
+            modelBuilder.Entity<NotificacaoPonto>(entity => {
+                entity.HasIndex(n => new { n.EmployeeId, n.Data, n.Tipo })
+                      .IsUnique()
+                      .HasDatabaseName("UX_NotificacoesPonto");
+
+                entity.HasOne(n => n.Employee)
+                      .WithMany()
+                      .HasForeignKey(n => n.EmployeeId)
                       .OnDelete(DeleteBehavior.Cascade);
             });
         }

@@ -7,6 +7,8 @@
 
 @{
     string userDisplayName = "Utilizador";
+    // ADICIONADO: Variável para guardar o nome do ficheiro da foto
+    string userProfilePicture = "default-profile.png";
 
     if (SignInManager.IsSignedIn(User))
     {
@@ -20,6 +22,12 @@
                 .FirstOrDefaultAsync(e => e.UserId == user.Id);
 
             userDisplayName = currentEmployee?.FullName ?? user.UserName ?? "Utilizador";
+
+            // ADICIONADO: Se o colaborador tiver uma foto gravada, usamos essa
+            if (currentEmployee != null && !string.IsNullOrEmpty(currentEmployee.ProfilePicture))
+            {
+                userProfilePicture = currentEmployee.ProfilePicture;
+            }
         }
     }
 }
@@ -28,9 +36,15 @@
     @if (SignInManager.IsSignedIn(User))
     {
         <li class="nav-item dropdown">
-            <a class="nav-link dropdown-toggle text-dark fw-semibold d-flex align-items-center gap-2 px-3 py-2 bg-light rounded-pill"
+            <a class="nav-link dropdown-toggle text-dark fw-semibold d-flex align-items-center gap-2 px-2 pe-3 py-1 bg-light rounded-pill"
                href="#" id="userDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                <i class="fas fa-user-circle fs-5 text-primary"></i>
+
+                <img src="/uploads/profiles/@userProfilePicture"
+                     onerror="this.src='https://cdn-icons-png.flaticon.com/512/149/149071.png'"
+                     class="rounded-circle border object-fit-cover shadow-sm"
+                     style="width: 32px; height: 32px;"
+                     alt="Foto de @userDisplayName" />
+
                 <span>Olá, @userDisplayName!</span>
             </a>
 

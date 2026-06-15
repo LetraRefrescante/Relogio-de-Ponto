@@ -29,13 +29,6 @@ namespace WEB_RelogioDePonto.Controllers
         private const string ViewPath = "~/Views/Admin/Employees/";
 
         private static readonly string[] _allowedImageExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
-
-        private bool IsValidImageExtension(IFormFile file)
-        {
-            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
-            return _allowedImageExtensions.Contains(ext);
-        }
-
         public EmployeeController(
             ApplicationDbContext context,
             UserManager<IdentityUser> userManager,
@@ -47,6 +40,14 @@ namespace WEB_RelogioDePonto.Controllers
             _roleManager = roleManager;
             _webHostEnvironment = webHostEnvironment;
         }
+
+        // --- MÉTODOS AUXILIARES ---
+        private bool IsValidImageExtension(IFormFile file)
+        {
+            var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+            return _allowedImageExtensions.Contains(ext);
+        }
+
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -160,7 +161,7 @@ namespace WEB_RelogioDePonto.Controllers
                 System.IO.File.Delete(fullPath);
         }
 
-        // AÇÕES DO CONTROLLER
+        // --- LISTAGEM ---
 
         [HttpGet("ListEmployees")]
         public async Task<IActionResult> ListEmployees()
@@ -221,6 +222,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}ListEmployees.cshtml", filteredEmployees);
         }
 
+        // --- CRIAÇÃO ---
         [HttpGet("CreateEmployee")]
         public async Task<IActionResult> CreateEmployee()
         {
@@ -320,6 +322,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View($"{ViewPath}CreateEmployee.cshtml", model);
         }
 
+        // --- EDIÇÃO ---
         [HttpGet("EditEmployee/{id:int}")]
         public async Task<IActionResult> EditEmployee(int id)
         {
@@ -429,6 +432,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(ListEmployees));
         }
 
+        // --- REDEFINIÇÃO DE PASSWORD ---
         [HttpPost("ResetPassword")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> ResetPassword(int id, string newPassword)
@@ -467,6 +471,7 @@ namespace WEB_RelogioDePonto.Controllers
             return RedirectToAction(nameof(EditEmployee), new { id });
         }
 
+        // --- ELIMINAÇÃO ---
         [HttpPost("DeleteEmployee/{id:int}")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteEmployee(int id)

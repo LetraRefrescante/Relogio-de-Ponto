@@ -7,7 +7,6 @@
 
 @{
     string userDisplayName = "Utilizador";
-    // ADICIONADO: Variável para guardar o nome do ficheiro da foto
     string userProfilePicture = "default-profile.png";
 
     if (SignInManager.IsSignedIn(User))
@@ -23,7 +22,6 @@
 
             userDisplayName = currentEmployee?.FullName ?? user.UserName ?? "Utilizador";
 
-            // ADICIONADO: Se o colaborador tiver uma foto gravada, usamos essa
             if (currentEmployee != null && !string.IsNullOrEmpty(currentEmployee.ProfilePicture))
             {
                 userProfilePicture = currentEmployee.ProfilePicture;

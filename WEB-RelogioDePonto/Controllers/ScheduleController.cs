@@ -26,7 +26,7 @@ namespace WEB_RelogioDePonto.Controllers
             _context = context;
             _userManager = userManager;
         }
-        // --- OBTER ORGANIZATION ID ---
+        // --- MÉTODOS AUXILIARES ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -38,6 +38,7 @@ namespace WEB_RelogioDePonto.Controllers
             return emp?.OrganizationId;
         }
 
+        // --- GRADE MENSAL ---
         [Authorize(Roles = "Admin,Manager")]
         [HttpGet("MonthlyGrid")]
         public async Task<IActionResult> MonthlyGrid(int? locationId, bool? active, int? year, int? month, int? organizationId, int? departmentId)
@@ -202,7 +203,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View(model);
         }
 
-        // --- APIS PARA PREENCHIMENTO DE DROPDOWNS ---
+        // --- PREENCHIMENTO DE DROPDOWNS ---
         [HttpGet("GetByOrganization")]
         public async Task<IActionResult> GetByOrganization(int organizationId)
         {

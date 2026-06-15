@@ -27,8 +27,8 @@ namespace WEB_RelogioDePonto.Controllers
             return View();
         }
 
-        // ◄ REMOVIDO/COMENTADO DAQUI PARA EVITAR CONFLITOS DE ROTA
         /*
+         * código de teste, não relacionado com o sistema
         [AllowAnonymous]
         [HttpGet("/EnviarPushTeste")]
         public IActionResult EnviarPushTeste()

@@ -16,7 +16,6 @@ namespace WEB_RelogioDePonto.Controllers
             _context = context;
         }
 
-        // GET: Admin/AuditLogs
         [HttpGet]
         [Route("")]
         [Route("Index")]

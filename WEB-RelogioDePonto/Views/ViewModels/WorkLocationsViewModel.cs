@@ -8,7 +8,7 @@ namespace WEB_RelogioDePonto.ViewModels
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "O nome do local de trabalho é obrigatório.")]
+        [Required]
         [Display(Name = "Nome do Local")]
         public string Name { get; set; } = string.Empty;
 
@@ -18,7 +18,7 @@ namespace WEB_RelogioDePonto.ViewModels
         [Display(Name = "Tipo de Localização")]
         public LocationType? LocationType { get; set; }
 
-        [Required(ErrorMessage = "A organização é obrigatória.")]
+        [Required]
         [Display(Name = "Organização / Empresa")]
         public int OrganizationId { get; set; }
 

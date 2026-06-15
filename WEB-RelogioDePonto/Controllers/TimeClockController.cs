@@ -20,7 +20,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // --- VERIFICAR PERMISSÕES ---
+        // --- MÉTODOS AUXILIARES ---
         private async Task<bool> CanManageEntry(TimeClockEntry entry)
         {
             if (User.IsInRole("Admin")) return true;

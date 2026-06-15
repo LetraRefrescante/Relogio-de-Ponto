@@ -9,31 +9,37 @@ namespace WEB_RelogioDePonto.ViewModels
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "O nome é obrigatório")]
+        [Required]
+        [Display(Name = "Nome Completo")]
         public string FullName { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "O Email é obrigatório")]
-        [EmailAddress]
+        [Required]
+        [EmailAddress(ErrorMessage = "O endereço de e-mail introduzido não é válido.")]
+        [Display(Name = "E-mail")]
         public string Email { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "O número mecanográfico é obrigatório")]
+        [Required]
+        [Display(Name = "Número de Funcionário")]
         public string EmployeeNumber { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "O departamento é obrigatório.")]
+        [Required]
+        [Display(Name = "Departamento")]
         public int DepartmentId { get; set; }
 
         public int OrganizationId { get; set; }
-        public bool IsActive { get; set; }
-        public string SelectedRole { get; set; } = string.Empty;
 
+        [Display(Name = "Estado (Ativo)")]
+        public bool IsActive { get; set; }
+
+        [Display(Name = "Função / Cargo")]
+        public string SelectedRole { get; set; } = string.Empty;
         public IEnumerable<SelectListItem>? Organizations { get; set; }
         public IEnumerable<SelectListItem>? Roles { get; set; }
         public IEnumerable<SelectListItem>? Departments { get; set; }
 
-        // --- ADICIONADOS PARA O UPLOAD DA FOTO ---
-        public string? ExistingProfilePicture { get; set; } // Guarda o nome do ficheiro atual para mostrar no ecrã
+        public string? ExistingProfilePicture { get; set; }
 
         [Display(Name = "Alterar Foto de Perfil")]
-        public IFormFile? ProfilePictureFile { get; set; } // Recebe o novo ficheiro se houver upload
+        public IFormFile? ProfilePictureFile { get; set; }
     }
 }

@@ -43,7 +43,6 @@ namespace WEB_RelogioDePonto.Controllers
             var orgId = currentEmployee?.OrganizationId;
             var isAdmin = User.IsInRole("Admin");
 
-            // --- CARREGAMENTO MANUAL DE DADOS ---
             var allEmployees = await _context.Employees.IgnoreQueryFilters().ToListAsync();
             var allLocations = await _context.WorkLocations.IgnoreQueryFilters().ToListAsync();
             var allReviews = await _context.AttendanceReviews
@@ -75,7 +74,6 @@ namespace WEB_RelogioDePonto.Controllers
                 entry.Employee = allEmployees.FirstOrDefault(e => e.Id == entry.EmployeeId);
                 entry.WorkLocation = allLocations.FirstOrDefault(l => l.Id == entry.WorkLocationId);
             }
-            // --- CÁLCULOS ---
 
             var colaboradoresAtivos = isAdmin
                 ? allEmployees.Where(e => e.IsActive && !privilegedUserIds.Contains(e.UserId ?? string.Empty)).ToList()
@@ -111,8 +109,6 @@ namespace WEB_RelogioDePonto.Controllers
                 : filteredEntries.Count(e => !reviewIds.Contains(e.Id) && e.OrganizationId == orgId);
 
             ViewBag.TotalPendentes = totalComReviewPendente + totalSemReview;
-
-            // --- FALTAS ---
 
             var colaboradoresSemPonto = colaboradoresAtivos
                 .Where(e => !entriesHoje.Any(t => t.EmployeeId == e.Id))

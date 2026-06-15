@@ -30,6 +30,66 @@ namespace WEB_RelogioDePonto.Controllers
             try { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Lisbon"); }
             catch { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time"); }
         }
+        // --- MÉTODOS AUXILIARES ---
+        private void CalculateMetrics(List<TimeClockEntry> entries)
+        {
+            TimeSpan totalWorked = TimeSpan.Zero, totalBreak = TimeSpan.Zero;
+
+            DateTimeOffset? lastIn = null, lastBreak = null;
+
+            var nowUtc = DateTimeOffset.UtcNow;
+
+            foreach (var e in entries)
+            {
+                if (e.EntryType == EntryType.ClockIn)
+                {
+                    lastIn = e.EntryDateTime;
+                }
+                else if (e.EntryType == EntryType.StartBreak && lastIn.HasValue)
+                {
+                    totalWorked += e.EntryDateTime - lastIn.Value;
+                    lastIn = null;
+                    lastBreak = e.EntryDateTime;
+                }
+                else if (e.EntryType == EntryType.EndBreak && lastBreak.HasValue)
+                {
+                    totalBreak += e.EntryDateTime - lastBreak.Value;
+                    lastBreak = null;
+                    lastIn = e.EntryDateTime;
+                }
+                else if (e.EntryType == EntryType.ClockOut && lastIn.HasValue)
+                {
+                    totalWorked += e.EntryDateTime - lastIn.Value;
+                    lastIn = null;
+                }
+            }
+
+            if (lastIn.HasValue)
+            {
+                totalWorked += nowUtc - lastIn.Value;
+            }
+            if (lastBreak.HasValue)
+            {
+                totalBreak += nowUtc - lastBreak.Value;
+            }
+
+            ViewBag.TotalWorkedTime = $"{(int)totalWorked.TotalHours:D2}:{totalWorked.Minutes:D2}";
+            ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
+        }
+
+        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2) // Usei a fórmula de Haversine para calcular a distância
+        {
+            var R = 6371e3; 
+            var phi1 = lat1 * Math.PI / 180;
+            var phi2 = lat2 * Math.PI / 180;
+            var deltaPhi = (lat2 - lat1) * Math.PI / 180;
+            var deltaLambda = (lon2 - lon1) * Math.PI / 180;
+
+            var a = Math.Sin(deltaPhi / 2) * Math.Sin(deltaPhi / 2) +
+                    Math.Cos(phi1) * Math.Cos(phi2) * Math.Sin(deltaLambda / 2) * Math.Sin(deltaLambda / 2);
+
+            return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
+        }
 
         // --- INDEX DO COLABORADOR ---
         [Authorize(Roles = "Employee")]
@@ -45,12 +105,10 @@ namespace WEB_RelogioDePonto.Controllers
 
             if (employee == null) return NotFound("Colaborador não encontrado ou inativo.");
 
-            // Cálculo preciso do dia em Portugal
             var nowInPt = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _ptZone);
             var startOfDayInPt = nowInPt.Date;
             var startOfDayUtc = TimeZoneInfo.ConvertTimeToUtc(startOfDayInPt, _ptZone);
 
-            // Registos para exibição na tabela lateral (Hoje)
             var todayEntries = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .Include(t => t.WorkLocation)
@@ -58,7 +116,6 @@ namespace WEB_RelogioDePonto.Controllers
                 .OrderBy(t => t.EntryDateTime)
                 .ToListAsync();
 
-            // CORREÇÃO 2: Estado atual obtido de forma global (evita quebra em turnos noturnos)
             var lastGlobalEntry = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .Where(t => t.EmployeeId == employee.Id)
@@ -80,11 +137,10 @@ namespace WEB_RelogioDePonto.Controllers
                     .ToListAsync();
             }
 
-            ViewBag.CurrentState = lastGlobalEntry?.EntryType; // Alterado para Global
+            ViewBag.CurrentState = lastGlobalEntry?.EntryType;
             ViewBag.AvailableLocations = locations;
             ViewBag.TodayEntries = todayEntries;
 
-            // CORREÇÃO 3: Cálculo dinâmico incluindo o tempo corrente
             CalculateMetrics(todayEntries);
 
             return View(employee);
@@ -108,7 +164,7 @@ namespace WEB_RelogioDePonto.Controllers
                 .Include(t => t.WorkLocation)
                 .Where(t => t.EmployeeId == employee.Id)
                 .OrderByDescending(t => t.EntryDateTime)
-                .Take(100) // Boa prática: Paginação implícita para performance
+                .Take(100)
                 .ToListAsync();
 
             return View(totalHistory);
@@ -156,7 +212,6 @@ namespace WEB_RelogioDePonto.Controllers
 
                     if (employee == null || !employee.IsActive) return RedirectToAction(nameof(Index));
 
-                    // CORREÇÃO 1: Obter a data correta baseada no fuso horário de Portugal (e não do servidor UTC)
                     var nowInPt = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _ptZone);
                     var currentDatePt = nowInPt.Date;
 
@@ -289,67 +344,6 @@ namespace WEB_RelogioDePonto.Controllers
             }
 
             return RedirectToAction(nameof(TimeOffRequests));
-        }
-
-        // --- MÉTODOS AUXILIARES ---
-        private void CalculateMetrics(List<TimeClockEntry> entries)
-        {
-            TimeSpan totalWorked = TimeSpan.Zero, totalBreak = TimeSpan.Zero;
-
-            DateTimeOffset? lastIn = null, lastBreak = null;
-
-            var nowUtc = DateTimeOffset.UtcNow;
-
-            foreach (var e in entries)
-            {
-                if (e.EntryType == EntryType.ClockIn)
-                {
-                    lastIn = e.EntryDateTime;
-                }
-                else if (e.EntryType == EntryType.StartBreak && lastIn.HasValue)
-                {
-                    totalWorked += e.EntryDateTime - lastIn.Value;
-                    lastIn = null;
-                    lastBreak = e.EntryDateTime;
-                }
-                else if (e.EntryType == EntryType.EndBreak && lastBreak.HasValue)
-                {
-                    totalBreak += e.EntryDateTime - lastBreak.Value;
-                    lastBreak = null;
-                    lastIn = e.EntryDateTime;
-                }
-                else if (e.EntryType == EntryType.ClockOut && lastIn.HasValue)
-                {
-                    totalWorked += e.EntryDateTime - lastIn.Value;
-                    lastIn = null;
-                }
-            }
-
-            if (lastIn.HasValue)
-            {
-                totalWorked += nowUtc - lastIn.Value;
-            }
-            if (lastBreak.HasValue)
-            {
-                totalBreak += nowUtc - lastBreak.Value;
-            }
-
-            ViewBag.TotalWorkedTime = $"{(int)totalWorked.TotalHours:D2}:{totalWorked.Minutes:D2}";
-            ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
-        }
-
-        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
-        {
-            var R = 6371e3; // Raio da Terra em metros
-            var phi1 = lat1 * Math.PI / 180;
-            var phi2 = lat2 * Math.PI / 180;
-            var deltaPhi = (lat2 - lat1) * Math.PI / 180;
-            var deltaLambda = (lon2 - lon1) * Math.PI / 180;
-
-            var a = Math.Sin(deltaPhi / 2) * Math.Sin(deltaPhi / 2) +
-                    Math.Cos(phi1) * Math.Cos(phi2) * Math.Sin(deltaLambda / 2) * Math.Sin(deltaLambda / 2);
-
-            return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
         }
     }
 }

@@ -36,7 +36,6 @@ namespace WEB_RelogioDePonto.ViewModels
         public List<SelectListItem>? Roles { get; set; }
         public List<SelectListItem>? Departments { get; set; }
 
-        // --- ADICIONADO PARA O UPLOAD DA FOTO ---
         [Display(Name = "Foto de Perfil")]
         public IFormFile? ProfilePictureFile { get; set; }
     }

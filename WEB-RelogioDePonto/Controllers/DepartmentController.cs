@@ -22,6 +22,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
+        // --- MÉTODOS AUXILIARES ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);

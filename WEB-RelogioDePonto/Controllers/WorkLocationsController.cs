@@ -23,7 +23,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // --- OBTER ORGANIZATION ID ---
+        // --- MÉTODOS AUXILIARES ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -36,8 +36,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             return emp?.OrganizationId;
         }
-
-        // --- OBTER LISTA DE ORGANIZAÇÕES PARA SELECT ---
         private async Task<List<SelectListItem>> GetOrgsList(int? managerOrgId)
         {
             var query = _context.Organizations

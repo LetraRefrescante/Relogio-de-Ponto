@@ -107,7 +107,7 @@ namespace WEB_RelogioDePonto.Controllers
             return Json(new { employees, locations });
         }
 
-        // --- LISTAR VINCULAÇÕES ---
+        // --- LISTAR ---
         [HttpGet]
         [Route("List")]
         public async Task<IActionResult> ListEmployeeWorkLocations(int? organizationId, int? locationId, bool active = true)
@@ -221,7 +221,6 @@ namespace WEB_RelogioDePonto.Controllers
                     return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
                 }
 
-                // --- VALIDAÇÃO (CREATE) ---
                 var dataInicioNova = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
                 var dataFimNova = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : (DateTimeOffset?)null;
 
@@ -239,7 +238,6 @@ namespace WEB_RelogioDePonto.Controllers
                     await PrepareViewModelLists(vm, vm.OrganizationId, isManager);
                     return View($"{ViewPath}CreateEmployeeWorkLocations.cshtml", vm);
                 }
-                // --- FIM DA VALIDAÇÃO ---
 
                 var assignment = new EmployeeWorkLocation
                 {
@@ -321,7 +319,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
             }
 
-            // --- VALIDAÇÃO (EDIT) ---
             var dataInicioNova = new DateTimeOffset(DateTime.SpecifyKind(vm.StartDate.Date, DateTimeKind.Utc));
             var dataFimNova = vm.EndDate.HasValue ? new DateTimeOffset(DateTime.SpecifyKind(vm.EndDate.Value.Date, DateTimeKind.Utc)) : (DateTimeOffset?)null;
 
@@ -343,7 +340,6 @@ namespace WEB_RelogioDePonto.Controllers
                     return View($"{ViewPath}EditEmployeeWorkLocations.cshtml", vm);
                 }
             }
-            // --- FIM DA VALIDAÇÃO ---
 
             assignment.EmployeeId = vm.EmployeeId;
             assignment.WorkLocationId = vm.WorkLocationId;

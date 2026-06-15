@@ -126,7 +126,7 @@ namespace WEB_RelogioDePonto.Controllers
             if (hasEmployees)
             {
                 TempData["Error"] = $"Não é possível remover '{org.Name}' porque existem colaboradores associados.";
-                return RedirectToAction(nameof(ListOrganizations)); // Ajustado para voltar à lista, que é mais intuitivo
+                return RedirectToAction(nameof(ListOrganizations)); 
             }
 
             _context.Organizations.Remove(org);

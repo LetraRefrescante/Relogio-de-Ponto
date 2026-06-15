@@ -33,16 +33,15 @@ namespace WEB_RelogioDePonto.Controllers
             _calculator = calculator;
         }
 
+        // --- MÉTODOS AUXILIARES ---
         private static DateTime ConverteParaHoraPortugal(DateTimeOffset dateTimeOffset)
         {
             var tzId = OperatingSystem.IsWindows() ? "Romance Standard Time" : "Europe/Lisbon";
             var portugalTz = TimeZoneInfo.FindSystemTimeZoneById(tzId);
 
-            // Converte o momento exato do DateTimeOffset para o fuso horário de Portugal
             return TimeZoneInfo.ConvertTime(dateTimeOffset, portugalTz).DateTime;
         }
 
-        // --- OBTER ORGANIZATION ID ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);

@@ -20,7 +20,7 @@ namespace WEB_RelogioDePonto.Controllers
             _userManager = userManager;
         }
 
-        // --- GESTÃO DE PERMISSÕES ---
+        // --- MÉTODOS AUXILIARES ---
         private async Task<bool> CanManageEntry(TimeClockEntry entry)
         {
             if (User.IsInRole("Admin")) return true;
@@ -50,8 +50,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             return employeeOrgId != null && employeeOrgId == emp.OrganizationId;
         }
-
-        // --- OBTER ID DE ORGANIZAÇÃO DO USUÁRIO LOGADO ---
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);

@@ -7,19 +7,19 @@ namespace WEB_RelogioDePonto.ViewModels
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "O colaborador é obrigatório.")]
+        [Required]
         [Display(Name = "Colaborador")]
         public int EmployeeId { get; set; }
 
-        [Required(ErrorMessage = "O local de trabalho é obrigatório.")]
+        [Required]
         [Display(Name = "Local de Trabalho")]
         public int WorkLocationId { get; set; }
 
-        [Required(ErrorMessage = "A organização é obrigatória.")]
+        [Required]
         [Display(Name = "Organização")]
         public int OrganizationId { get; set; }
 
-        [Required(ErrorMessage = "A data de início é obrigatória.")]
+        [Required]
         [Display(Name = "Data de Início")]
         public DateTime StartDate { get; set; } = DateTime.Today;
 

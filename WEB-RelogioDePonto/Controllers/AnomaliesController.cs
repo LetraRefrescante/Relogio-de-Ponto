@@ -74,14 +74,12 @@ namespace WEB_RelogioDePonto.Controllers
                                           .Concat(managers.Select(u => u.Id))
                                           .ToList();
 
-            // --- Scan do dia atual ---
             if (employeeId.HasValue)
             {
                 await _scanner.ScanEmployeeDay(employeeId.Value, DateTime.Today);
             }
             else
             {
-                // Scan para todos os colaboradores visíveis (exclui gestores/admins)
                 var employeesToScan = await _context.Employees
                     .IgnoreQueryFilters()
                     .AsNoTracking()
@@ -94,7 +92,6 @@ namespace WEB_RelogioDePonto.Controllers
                     await _scanner.ScanAllDaysForEmployee(id);
             }
 
-            // --- Query de anomalias ---
             var query = _context.Anomalies
                 .IgnoreQueryFilters()
                 .Include(a => a.Employee)
@@ -115,7 +112,6 @@ namespace WEB_RelogioDePonto.Controllers
 
             var anomalies = await query.OrderByDescending(a => a.StartDate).ToListAsync();
 
-            // --- Dropdown de colaboradores (exclui gestores/admins) ---
             var employeeQuery = _context.Employees
                 .IgnoreQueryFilters()
                 .Where(e => string.IsNullOrEmpty(e.UserId) || !managementUserIds.Contains(e.UserId))
@@ -150,12 +146,10 @@ namespace WEB_RelogioDePonto.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Filtrar utilizadores de gestão para não gerar falsas anomalias para eles
             var admins = await _userManager.GetUsersInRoleAsync("Admin");
             var managers = await _userManager.GetUsersInRoleAsync("Manager");
             var managementUserIds = admins.Select(u => u.Id).Concat(managers.Select(u => u.Id)).ToList();
 
-            // Seleciona os colaboradores baseando-se no papel (Admin vê todos, Manager apenas os da sua Organização)
             var employeesToScan = await _context.Employees
                 .IgnoreQueryFilters()
                 .AsNoTracking()
@@ -170,7 +164,6 @@ namespace WEB_RelogioDePonto.Controllers
                 return RedirectToAction(nameof(Index));
             }
 
-            // Executa a varredura no intervalo de datas no teu serviço
             foreach (var id in employeesToScan)
             {
                 await _scanner.ScanDateRangeForEmployee(id, startDate, endDate);

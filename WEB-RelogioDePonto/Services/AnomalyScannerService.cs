@@ -8,7 +8,6 @@ namespace WEB_RelogioDePonto.Services
     {
         private readonly ApplicationDbContext _context;
 
-        // Lista estática das anomalias geradas automaticamente pelo sistema
         private static readonly AnomalyType[] SystemAnomalies = {
             AnomalyType.FaltaDePicagemSaida,
             AnomalyType.PausaExcessiva,
@@ -22,7 +21,6 @@ namespace WEB_RelogioDePonto.Services
             _context = context;
         }
 
-        // Scan de um dia específico — chamado pelo controller com filtro de colaborador
         public async Task ScanEmployeeDay(int employeeId, DateTime date)
         {
             var dateUnspecified = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
@@ -42,12 +40,10 @@ namespace WEB_RelogioDePonto.Services
             await AnalyseDay(employeeId, orgId, date.Date, entries);
         }
 
-        // Scan de todos os dias com picagens de um colaborador — chamado no Index sem filtro
         public async Task ScanAllDaysForEmployee(int employeeId)
         {
             var orgId = await GetOrganizationId(employeeId);
 
-            // Obter todos os dias distintos com picagens
             var daysWithEntries = await _context.TimeClockEntries
                 .IgnoreQueryFilters()
                 .Where(e => e.EmployeeId == employeeId)
@@ -73,7 +69,6 @@ namespace WEB_RelogioDePonto.Services
             }
         }
 
-        // Scan de um intervalo de datas (Ex: Sincronização Histórica)
         public async Task ScanDateRangeForEmployee(int employeeId, DateTime startDate, DateTime endDate)
         {
             var orgId = await GetOrganizationId(employeeId);
@@ -99,8 +94,6 @@ namespace WEB_RelogioDePonto.Services
         // --- LÓGICA DE ANÁLISE ---
         private async Task AnalyseDay(int employeeId, int orgId, DateTime date, List<TimeClockEntry> entries)
         {
-            // 1. Verifica se já existe uma justificação manual (ex: Férias, Baixa) neste dia
-            // Se o Type não estiver na lista de SystemAnomalies, assumimos que é justificação.
             bool hasManualJustification = await _context.Anomalies
                 .IgnoreQueryFilters()
                 .AnyAsync(a => a.EmployeeId == employeeId
@@ -108,14 +101,12 @@ namespace WEB_RelogioDePonto.Services
                             && a.EndDate.Date >= date.Date
                             && !SystemAnomalies.Contains(a.Type));
 
-            // 2. Abortar criação de anomalias de sistema se não houver picagens OU se o dia já estiver justificado
             if (!entries.Any() || hasManualJustification)
             {
                 await ClearPendingSystemAnomalies(employeeId, date);
                 return;
             }
 
-            // --- Turno do dia ---
             BaseShift? shift = null;
             var baseShiftId = entries.FirstOrDefault(e => e.BaseShiftId.HasValue)?.BaseShiftId;
             if (baseShiftId.HasValue)
@@ -126,7 +117,6 @@ namespace WEB_RelogioDePonto.Services
                     .FirstOrDefaultAsync(s => s.Id == baseShiftId.Value);
             }
 
-            // --- FaltaDePicagemSaida: verificar par a par, não só contagens ---
             bool faltaPicagemSaida = HasUnpairedClockIn(entries);
 
             if (faltaPicagemSaida)
@@ -134,7 +124,6 @@ namespace WEB_RelogioDePonto.Services
             else
                 await ResolveAnomaly(employeeId, date, AnomalyType.FaltaDePicagemSaida);
 
-            // --- PausaExcessiva: pausa não fechada, superior a 60 min ou ausência de pausa obrigatória ---
             bool pausaAberta = HasUnclosedBreak(entries);
             decimal duracaoPausaMax = GetLongestBreakMinutes(entries);
             bool fezAlgumaPausa = entries.Any(e => e.EntryType == EntryType.StartBreak);
@@ -147,7 +136,6 @@ namespace WEB_RelogioDePonto.Services
             {
                 await CreateOrUpdateAnomaly(employeeId, orgId, date, AnomalyType.PausaExcessiva, duracaoPausaMax, $"Pausa excessiva: {duracaoPausaMax:F0} min.");
             }
-            // NOVO: Deteta se o turno exige pausa (> 6 horas esperadas) e o colaborador trabalhou direto sem picar descanso
             else if (shift != null && !shift.IsDayOff && (shift.EndTime - shift.StartTime).TotalHours > 6 && !fezAlgumaPausa)
             {
                 await CreateOrUpdateAnomaly(employeeId, orgId, date, AnomalyType.PausaExcessiva, 0, "O colaborador não registou nenhuma pausa num turno superior a 6 horas.");
@@ -157,7 +145,6 @@ namespace WEB_RelogioDePonto.Services
                 await ResolveAnomaly(employeeId, date, AnomalyType.PausaExcessiva);
             }
 
-            // --- EntradaTardia e SaidaAntecipada (só com turno definido e não folga) ---
             if (shift != null && !shift.IsDayOff)
             {
                 var firstClockIn = entries.FirstOrDefault(e => e.EntryType == EntryType.ClockIn);
@@ -197,7 +184,6 @@ namespace WEB_RelogioDePonto.Services
         }
 
         // --- LÓGICA DE PARIDADE ---
-
         private static bool HasUnpairedClockIn(List<TimeClockEntry> entries)
         {
             int openIns = 0;
@@ -235,7 +221,6 @@ namespace WEB_RelogioDePonto.Services
         }
 
         // --- PERSISTÊNCIA & HELPERS ---
-
         private async Task<int> GetOrganizationId(int employeeId)
         {
             return await _context.Employees
@@ -292,7 +277,6 @@ namespace WEB_RelogioDePonto.Services
             }
         }
 
-        // Remove todas as anomalias de sistema pendentes de uma vez (muito mais eficiente do que chamar ResolveAnomaly 4x)
         private async Task ClearPendingSystemAnomalies(int employeeId, DateTime date)
         {
             var pendingSystem = await _context.Anomalies

@@ -7,16 +7,16 @@ namespace WEB_RelogioDePonto.ViewModels
     {
         public int Id { get; set; }
 
-        [Required(ErrorMessage = "O nome da organização é obrigatório.")]
+        [Required]
         [Display(Name = "Nome da Empresa")]
         public string Name { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "O NIF é obrigatório.")]
+        [Required]
         [Nif] // NifAttribute personalizado para validação do NIF
         [Display(Name = "NIF / Tax Number")]
         public string TaxNumber { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "O endereço é obrigatório.")]
+        [Required]
         [Display(Name = "Endereço Sede")]
         public string Address { get; set; } = string.Empty;
 

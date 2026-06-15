@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Newtonsoft.Json;
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
 using WEB_RelogioDePonto.Data;
@@ -18,9 +19,8 @@ namespace WEB_RelogioDePonto.Controllers
     {
         private readonly ApplicationDbContext _context;
         private readonly IHttpContextAccessor _httpContextAccessor;
-        private readonly PushService _pushService; // Injeção do serviço moderno
+        private readonly PushService _pushService;
 
-        // O .NET Core injeta automaticamente as dependências configuradas no teu Program.cs
         public NotificationsController(
             ApplicationDbContext context,
             IHttpContextAccessor httpContextAccessor,
@@ -31,6 +31,7 @@ namespace WEB_RelogioDePonto.Controllers
             _pushService = pushService;
         }
 
+        // --- ROTA DE TESTE PARA ENVIO DE PUSH ---
         [HttpGet("/EnviarPushTeste")]
         public IActionResult EnviarPushTeste()
         {
@@ -50,16 +51,13 @@ namespace WEB_RelogioDePonto.Controllers
 
                 ViewBag.Subscription = txtSubscription;
 
-                // 1. Descodifica o JSON temporário inserido na View de testes
                 dynamic? sub = JsonConvert.DeserializeObject(txtSubscription);
                 string endpoint = sub!.endpoint;
                 string p256dh = sub!.keys.p256dh;
                 string auth = sub!.keys.auth;
 
-                // 2. Cria uma subscrição temporária em memória com o modelo do pacote WebPush
                 var subscription = new WebPush.PushSubscription(endpoint, p256dh, auth);
 
-                // 3. Reutiliza as chaves centralizadas que configurámos dentro do teu PushService
                 var vapidDetails = _pushService.ObterVapidDetails();
 
                 var payload = JsonConvert.SerializeObject(new
@@ -68,7 +66,6 @@ namespace WEB_RelogioDePonto.Controllers
                     body = "Teste real: Ainda não picou o ponto.",
                 });
 
-                // 4. Dispara o push usando o método assíncrono nativo do pacote original
                 var webPushClient = new WebPush.WebPushClient();
                 await webPushClient.SendNotificationAsync(subscription, payload, vapidDetails);
 
@@ -82,6 +79,7 @@ namespace WEB_RelogioDePonto.Controllers
             return View();
         }
 
+        // --- ROTA PARA GUARDAR SUBSCRIÇÃO DE PUSH ---
         [HttpPost("/GuardarSubscricaoPush")]
         public async Task<IActionResult> GuardarSubscricao()
         {

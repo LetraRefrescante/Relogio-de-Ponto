@@ -1,6 +1,7 @@
-﻿using System;
+﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using System;
 using System.Collections.Generic;
-using Microsoft.AspNetCore.Mvc.Rendering;
+using System.ComponentModel.DataAnnotations;
 
 namespace WEB_RelogioDePonto.Models
 {
@@ -18,11 +19,22 @@ namespace WEB_RelogioDePonto.Models
     }
     public enum PeriodType
     {
+        [Display(Name = "Normal")]
         Normal = 0,
+
+        [Display(Name = "Folga")]
         Folga = 1,
+
+        [Display(Name = "Férias")]
         Ferias = 2,
+
+        [Display(Name = "Feriado")]
         Feriado = 3,
+
+        [Display(Name = "Ponte")]
         Pontes = 4,
+
+        [Display(Name = "½ Dia")]
         MeioDiaFerias = 5
     }
 

@@ -1,5 +1,7 @@
 ﻿@model IEnumerable<WEB_RelogioDePonto.Models.EmployeeCalendar>
 @using WEB_RelogioDePonto.Models
+@using System.Reflection
+@using System.ComponentModel.DataAnnotations
 
 @functions {
     public class PeriodInfo
@@ -7,6 +9,17 @@
         public string Name { get; set; } = string.Empty;
         public string Css { get; set; } = string.Empty;
         public string DefaultTime { get; set; } = string.Empty;
+    }
+
+    private string GetEnumDisplayName(Enum value)
+    {
+        if (value == null) return string.Empty;
+        var field = value.GetType().GetField(value.ToString());
+        if (field == null) return value.ToString();
+        var attr = field.GetCustomAttributes(typeof(DisplayAttribute), false)
+                        .Cast<DisplayAttribute>()
+                        .FirstOrDefault();
+        return attr?.GetName() ?? value.ToString();
     }
 }
 
@@ -19,13 +32,17 @@
 
     var periodConfig = new Dictionary<PeriodType, PeriodInfo>
     {
-        { PeriodType.Normal, new PeriodInfo { Name = "Normal", Css = "cell-period-0", DefaultTime = "08:00 - 17:00" } },
-        { PeriodType.Folga, new PeriodInfo { Name = "Folga", Css = "cell-period-1", DefaultTime = "09:00 - 18:30" } },
-        { PeriodType.Ferias, new PeriodInfo { Name = "Férias", Css = "cell-period-2", DefaultTime = "08:00 - 17:00" } },
-        { PeriodType.Feriado, new PeriodInfo { Name = "Feriado", Css = "cell-period-3", DefaultTime = "09:00 - 18:30" } },
-        { PeriodType.Pontes, new PeriodInfo { Name = "Ponte", Css = "cell-period-4", DefaultTime = "08:00 - 17:00" } },
-        { PeriodType.MeioDiaFerias, new PeriodInfo { Name = "½ Dia", Css = "cell-period-5", DefaultTime = "08:00 - 12:30" } }
+        { PeriodType.Normal,        new PeriodInfo { Name = GetEnumDisplayName(PeriodType.Normal),        Css = "cell-period-0", DefaultTime = "08:00 - 17:00" } },
+        { PeriodType.Folga,         new PeriodInfo { Name = GetEnumDisplayName(PeriodType.Folga),         Css = "cell-period-1", DefaultTime = "09:00 - 18:30" } },
+        { PeriodType.Ferias,        new PeriodInfo { Name = GetEnumDisplayName(PeriodType.Ferias),        Css = "cell-period-2", DefaultTime = "08:00 - 17:00" } },
+        { PeriodType.Feriado,       new PeriodInfo { Name = GetEnumDisplayName(PeriodType.Feriado),       Css = "cell-period-3", DefaultTime = "09:00 - 18:30" } },
+        { PeriodType.Pontes,        new PeriodInfo { Name = GetEnumDisplayName(PeriodType.Pontes),        Css = "cell-period-4", DefaultTime = "08:00 - 17:00" } },
+        { PeriodType.MeioDiaFerias, new PeriodInfo { Name = GetEnumDisplayName(PeriodType.MeioDiaFerias), Css = "cell-period-5", DefaultTime = "08:00 - 12:30" } }
     };
+
+    // Anomalias passadas pelo controller — lookup por data na view
+    var anomalias = ViewBag.Anomalias as List<WEB_RelogioDePonto.Models.Anomalies>
+                    ?? new List<WEB_RelogioDePonto.Models.Anomalies>();
 
     string nomeMes = new System.Globalization.CultureInfo("pt-PT").DateTimeFormat.GetMonthName(currentMonth);
     nomeMes = char.ToUpper(nomeMes[0]) + nomeMes.Substring(1);
@@ -37,90 +54,132 @@
     string GetHorario(EmployeeCalendar item)
     {
         if (item.Period == PeriodType.Normal) return "08:00 - 17:00";
-
         var config = periodConfig.GetValueOrDefault(item.Period, new PeriodInfo { DefaultTime = "00:00 - 00:00" });
-
         if (string.IsNullOrEmpty(item.Description)) return config.DefaultTime;
-
         if (item.Description.Contains("Horário:"))
-        {
             return item.Description.Split(':', 2).LastOrDefault()?.Split('.').FirstOrDefault()?.Trim() ?? config.DefaultTime;
-        }
         return config.DefaultTime;
     }
 }
 
 <div class="container-fluid mt-4">
+
     <div class="card shadow-sm border-0 rounded-4 mb-4">
-        <div class="card-body p-4">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+        <div class="card-body bg-white p-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                 <div>
                     <h4 class="mb-1 text-dark fw-bold d-flex align-items-center gap-2">
-                        <span class="bg-primary bg-opacity-10 text-primary p-2 rounded-3"><i class="bi bi-calendar-check fs-5"></i></span>
+                        <span class="bg-primary bg-opacity-10 text-primary p-2 rounded-3">
+                            <i class="bi bi-calendar-check fs-5"></i>
+                        </span>
                         O Meu Horário
                     </h4>
-                    <span class="text-muted small fw-semibold ms-1"><i class="bi bi-person me-1"></i> @ViewBag.EmployeeName</span>
+                    <span class="text-muted small fw-semibold ms-1">
+                        <i class="bi bi-person me-1"></i> @ViewBag.EmployeeName
+                    </span>
                 </div>
 
                 <div class="btn-group shadow-sm bg-white rounded-3">
-                    <a class="btn btn-outline-light border-secondary-subtle text-dark" asp-action="MySchedule" asp-route-year="@dataAtual.AddMonths(-1).Year" asp-route-month="@dataAtual.AddMonths(-1).Month"><i class="bi bi-chevron-left me-1"></i> Anterior</a>
-                    <span class="btn btn-light border-secondary-subtle fw-bold px-4 text-primary">@nomeMes @currentYear</span>
-                    <a class="btn btn-outline-light border-secondary-subtle text-dark" asp-action="MySchedule" asp-route-year="@dataAtual.AddMonths(1).Year" asp-route-month="@dataAtual.AddMonths(1).Month">Seguinte <i class="bi bi-chevron-right ms-1"></i></a>
+                    <a class="btn btn-outline-light border-secondary-subtle text-dark"
+                       asp-action="MySchedule"
+                       asp-route-year="@dataAtual.AddMonths(-1).Year"
+                       asp-route-month="@dataAtual.AddMonths(-1).Month">
+                        <i class="bi bi-chevron-left me-1"></i> Anterior
+                    </a>
+                    <span class="btn btn-light border-secondary-subtle fw-bold px-4 text-primary" style="cursor: default;">
+                        @nomeMes @currentYear
+                    </span>
+                    <a class="btn btn-outline-light border-secondary-subtle text-dark"
+                       asp-action="MySchedule"
+                       asp-route-year="@dataAtual.AddMonths(1).Year"
+                       asp-route-month="@dataAtual.AddMonths(1).Month">
+                        Seguinte <i class="bi bi-chevron-right ms-1"></i>
+                    </a>
                 </div>
             </div>
         </div>
     </div>
 
-    <div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-4">
-        <div class="table-responsive custom-scrollbar" style="max-height: 650px;">
+    <div class="card shadow-sm border-0 rounded-4 mb-4">
+        <div class="card-body bg-white px-4 py-3">
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="text-muted small fw-semibold text-uppercase me-2">Legenda:</span>
+                @foreach (var kv in periodConfig)
+                {
+                    <span class="badge rounded-pill px-3 py-2 legend-badge @kv.Value.Css">@kv.Value.Name</span>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 rounded-4 overflow-hidden mb-5">
+        <div class="table-responsive custom-scrollbar" style="max-height: 70vh;">
             <table class="table table-bordered table-schedule align-middle mb-0 text-center">
-                <thead class="sticky-top" style="z-index: 4; background: #1a1d20;">
+                <thead class="sticky-top shadow-sm" style="z-index: 4;">
                     <tr>
                         @foreach (var item in modelList)
                         {
                             var isFeriadoNacional = feriadosLista.Contains(item.Date.ToString("yyyy-MM-dd"));
                             var isFimSem = item.Date.DayOfWeek == DayOfWeek.Saturday || item.Date.DayOfWeek == DayOfWeek.Sunday;
-                            <th class="p-2" style="background-color: @((isFeriadoNacional || isFimSem) ? "#2c3034" : "#1a1d20"); color: #adb5bd;">
-                                <div class="small fw-semibold text-uppercase" style="font-size: 0.65rem;">@diasSemana[(int)item.Date.DayOfWeek]</div>
-                                <div class="fs-5 fw-bold @((isFeriadoNacional || isFimSem) ? "text-warning" : "text-white")">
-                                    @item.Date.Day @if (isFeriadoNacional) {
-                                    <i class="bi bi-star-fill" style="font-size: 0.65rem;"></i>
-                                }
-                            </div>
-                        </th>
-                    }
-                </tr>
-            </thead>
-            <tbody>
-                <tr>
-                    @foreach (var item in modelList)
-                    {
-                        var cfg = periodConfig.GetValueOrDefault(item.Period, new PeriodInfo { Name = "Indefinido", Css = "", DefaultTime = "00:00 - 00:00" });
+                            var bg = (isFeriadoNacional || isFimSem) ? "#2c3034" : "#1a1d20";
+                            <th class="p-2" style="min-width: 95px; background-color: @bg; border-bottom: 2px solid #000; border-right: 1px solid #343a40;">
+                                <div class="small fw-semibold text-uppercase"
+                                     style="font-size: 0.65rem; color: @((isFeriadoNacional || isFimSem) ? "#ffc107" : "#adb5bd")">
+                                    @diasSemana[(int)item.Date.DayOfWeek]
+                                </div>
+                                <div class="fs-5 fw-bold d-flex justify-content-center align-items-center gap-1 @((isFeriadoNacional || isFimSem) ? "text-warning" : "text-white")">
+                                    @item.Date.Day
+                                    @if (isFeriadoNacional)
+                                    {
+                                        <i class="bi bi-star-fill" style="font-size: 0.65rem; color: #ffc107;"></i>
+                                    }
+                                </div>
+                            </th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr class="bg-white">
+                        @foreach (var item in modelList)
+                        {
+                            var cfg = periodConfig.GetValueOrDefault(item.Period,
+                                new PeriodInfo { Name = "Indefinido", Css = "", DefaultTime = "00:00 - 00:00" });
 
-                        <td class="p-2 cell-view @cfg.Css">
-                            <div class="d-flex flex-column justify-content-center h-100 px-1">
-                                <div class="fw-bold" style="font-size: 0.85rem;">@cfg.Name</div>
-                                <div class="opacity-75 fw-semibold" style="font-size: 0.7rem;">@GetHorario(item)</div>
-                                @if (item.WorkLocation != null)
-                                {
-                                    <div style="font-size: 0.65rem;" class="text-truncate mt-1 bg-black bg-opacity-10 rounded px-1" title="@item.WorkLocation.Name">
-                                        <i class="bi bi-geo-alt-fill text-danger"></i> @item.WorkLocation.Name
-                                    </div>
-                                }
-                            </div>
-                        </td>
-                    }
-                </tr>
-            </tbody>
-        </table>
+                            // Lookup da anomalia por data — fonte de verdade é a tabela Anomalies,
+                            // não a Description do calendário (que continha o nome raw do enum)
+                            var anomaliaDoDia = anomalias.FirstOrDefault(a =>
+                                item.Date.Date >= a.StartDate.Date &&
+                                item.Date.Date <= a.EndDate.Date);
+
+                            string nomeExibicao = anomaliaDoDia != null
+                                ? GetEnumDisplayName(anomaliaDoDia.Type)
+                                : cfg.Name;
+
+                            <td class="p-1 cell-view @cfg.Css">
+                                <div class="d-flex flex-column justify-content-center h-100 px-1">
+                                    <div class="fw-bold" style="font-size: 0.85rem;">@nomeExibicao</div>
+                                    <div class="opacity-75 fw-semibold" style="font-size: 0.7rem;">@GetHorario(item)</div>
+                                    @if (item.WorkLocation != null)
+                                    {
+                                        <div style="font-size: 0.65rem;" class="text-truncate mt-1 bg-black bg-opacity-10 rounded px-1" title="@item.WorkLocation.Name">
+                                            <i class="bi bi-geo-alt-fill text-danger"></i> @item.WorkLocation.Name
+                                        </div>
+                                    }
+                                </div>
+                            </td>
+                        }
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </div>
-</div>
+
 </div>
 
 <style>
     .cell-view {
-        height: 80px;
-        transition: background 0.2s;
+        height: 85px;
+        transition: background 0.15s;
     }
 
     .cell-period-0 {
@@ -154,12 +213,24 @@
         border: 1px dashed #6f42c1 !important;
     }
 
+    .legend-badge {
+        font-size: 0.75rem;
+        font-weight: 600;
+        border: 1px solid rgba(0,0,0,0.08);
+    }
+
     .custom-scrollbar::-webkit-scrollbar {
-        height: 8px;
+        height: 10px;
+        width: 10px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-track {
+        background: #f1f5f9;
+        border-radius: 8px;
     }
 
     .custom-scrollbar::-webkit-scrollbar-thumb {
         background: #cbd5e1;
-        border-radius: 4px;
+        border-radius: 8px;
     }
 </style>

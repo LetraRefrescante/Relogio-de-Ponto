@@ -14,7 +14,7 @@ namespace WEB_RelogioDePonto.Services
 
         private const string VapidPublicKey = "BB11vA_p-wzDwqng7tFgzNbBNpoLDH5Uz1W31hVb3AT_pURnpQ72VvB3rM2cKfu5JdQBm3zizAZgoVoViOOB-vU";
         private const string VapidPrivateKey = "o6IqsuQq3aMu8f_I0pUwQ1Rrs0nszJ5f9AQysBC6N94";
-        private const string VapidSubject = "mailto: <themasterishee@gmail.com>";
+        private const string VapidSubject = "mailto:themasterishee@gmail.com";
 
         public PushService(ApplicationDbContext context)
         {
@@ -54,7 +54,7 @@ namespace WEB_RelogioDePonto.Services
 
             if (!subscricoes.Any()) return;
 
-            var vapidDetails = new VapidDetails(VapidSubject, VapidPublicKey, VapidPrivateKey);
+            var vapidDetails = ObterVapidDetails();
             var webPushClient = new WebPushClient();
 
             var payload = JsonConvert.SerializeObject(new
@@ -81,6 +81,7 @@ namespace WEB_RelogioDePonto.Services
                     Console.WriteLine($"[PushService] Erro ao enviar para a subscrição {sub.Id}: {ex.Message}");
                 }
             }
+
             await _context.SaveChangesAsync();
         }
     }

@@ -63,6 +63,8 @@
         <div class="card-body p-3">
             <form method="get" asp-action="Index">
                 <div class="row g-2 align-items-end">
+
+                    @* FILTRO: COLABORADOR *@
                     <div class="col-12 col-sm-6 col-lg-4">
                         <label class="form-label fw-semibold text-muted small mb-1">Colaborador</label>
                         <select name="employeeId" class="form-select form-select-sm rounded-3"
@@ -70,13 +72,22 @@
                             <option value="">-- Todos --</option>
                         </select>
                     </div>
+
+                    @* FILTRO: ESTADO (Corrigido para manter a seleção ativa) *@
                     <div class="col-12 col-sm-6 col-lg-4">
                         <label class="form-label fw-semibold text-muted small mb-1">Estado</label>
-                        <select name="status" class="form-select form-select-sm rounded-3"
-                                asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.ApprovalStatus>()">
+                        <select name="status" class="form-select form-select-sm rounded-3">
                             <option value="">-- Todos --</option>
+                            @foreach (var item in Html.GetEnumSelectList<WEB_RelogioDePonto.Models.ApprovalStatus>())
+                            {
+                                bool isSelected = Context.Request.Query["status"].ToString() == item.Value;
+
+                                <!option value="@item.Value" selected="@isSelected">@item.Text</!option>
+                            }
                         </select>
                     </div>
+
+                    @* BOTÕES DE ACÇÃO *@
                     <div class="col-12 col-lg-4">
                         <div class="d-flex gap-2">
                             <button type="submit" class="btn btn-primary btn-sm w-100 rounded-3">
@@ -87,6 +98,7 @@
                             </a>
                         </div>
                     </div>
+
                 </div>
             </form>
         </div>
@@ -142,7 +154,7 @@
 
                     <div class="card-meta-row">
                         <span class="pill-info"><i class="fas fa-clock me-1 opacity-50"></i>@item.Quantity.ToString("N2")h</span>
-                        <span class="badge badge-subtle @GetTypeBadgeClass(item.Type)">@item.Type.ToString()</span>
+                        <span class="badge badge-subtle @GetTypeBadgeClass(item.Type)">@Html.DisplayFor(modelItem => item.Type)</span>
                     </div>
 
                     @if (!string.IsNullOrWhiteSpace(item.Description))
@@ -219,7 +231,7 @@
                                 <td class="fw-medium small">@item.Quantity.ToString("N2")h</td>
                                 <td>
                                     <span class="badge badge-subtle @GetTypeBadgeClass(item.Type)">
-                                        @item.Type.ToString()
+                                        @Html.DisplayFor(modelItem => item.Type)
                                     </span>
                                 </td>
                                 <td class="text-truncate text-muted small" style="max-width:220px;">

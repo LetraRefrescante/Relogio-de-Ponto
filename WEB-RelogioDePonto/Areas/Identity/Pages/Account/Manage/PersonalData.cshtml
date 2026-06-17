@@ -34,50 +34,15 @@
                     </h4>
 
                     <p class="text-muted mb-4">A sua conta de colaborador contém dados pessoais que nos forneceu para fins contratuais e de registo de assiduidade. Esta página permite descarregar ou solicitar a eliminação desses registos.</p>
-
-                    <div class="alert alert-danger d-flex align-items-center shadow-sm border-0" role="alert">
-                        <i class="bi bi-exclamation-triangle-fill fs-3 me-3"></i>
-                        <div>
-                            <strong>Aviso de Segurança:</strong> Eliminar estes dados removerá permanentemente a sua conta de acesso ao Relógio de Ponto. Esta ação é irreversível e as suas marcações históricas deixarão de estar associadas ao seu utilizador.
-                        </div>
-                    </div>
-
                     <div class="d-flex gap-3 align-items-center mt-4">
                         <form id="download-data" asp-page="DownloadPersonalData" method="post">
                             <button class="btn btn-outline-primary px-4 py-2" type="submit">
                                 <i class="bi bi-cloud-download me-2"></i>Descarregar Dados
                             </button>
                         </form>
-
-                        <button type="button" class="btn btn-danger px-4 py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#deleteModal">
-                            <i class="bi bi-trash3 me-2"></i>Eliminar Conta
-                        </button>
-                    </div>
+                     </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content shadow">
-                <div class="modal-header border-0 bg-danger text-white">
-                    <h5 class="modal-title" id="deleteModalLabel">
-                        <i class="bi bi-exclamation-triangle-fill me-2"></i> Confirmar Eliminação
-                    </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Fechar"></button>
-                </div>
-                <div class="modal-body py-4">
-                    <p>Tem a certeza que pretende eliminar a sua conta? <strong>Esta ação é irreversível</strong>. Ao confirmar, todos os seus dados pessoais, configurações e histórico de atividade serão permanentemente removidos do sistema.</p>
-                </div>
-                <div class="modal-footer border-0">
-                    <button type="button" class="btn btn-secondary px-3" data-bs-dismiss="modal">Cancelar</button>
-                    <a asp-page="DeletePersonalData" class="btn btn-danger px-4">Sim, eliminar conta</a>
-                </div>
-            </div>
-        </div>
-    </div>
-}

@@ -21,6 +21,22 @@ namespace WEB_RelogioDePonto.Controllers
         private readonly TimeZoneInfo _ptZone;
         private readonly AttendanceComplianceService _complianceService;
 
+        private enum PolicyLevel { Permitted, Restricted, Blocked }
+
+        private PolicyLevel GetPolicy(PeriodType period)
+        {
+            return period switch
+            {
+                PeriodType.Normal => PolicyLevel.Permitted,
+                PeriodType.Pontes => PolicyLevel.Permitted,
+                PeriodType.Folga => PolicyLevel.Restricted,
+                PeriodType.Feriado => PolicyLevel.Restricted,
+                PeriodType.MeioDiaFerias => PolicyLevel.Restricted,
+                PeriodType.Ferias => PolicyLevel.Blocked,
+                _ => PolicyLevel.Blocked
+            };
+        }
+
         public SelfServiceController(ApplicationDbContext context, UserManager<IdentityUser> userManager, AttendanceComplianceService complianceService)
         {
             _context = context;
@@ -30,13 +46,12 @@ namespace WEB_RelogioDePonto.Controllers
             try { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Lisbon"); }
             catch { _ptZone = TimeZoneInfo.FindSystemTimeZoneById("GMT Standard Time"); }
         }
+
         // --- MÉTODOS AUXILIARES ---
         private void CalculateMetrics(List<TimeClockEntry> entries)
         {
             TimeSpan totalWorked = TimeSpan.Zero, totalBreak = TimeSpan.Zero;
-
             DateTimeOffset? lastIn = null, lastBreak = null;
-
             var nowUtc = DateTimeOffset.UtcNow;
 
             foreach (var e in entries)
@@ -64,22 +79,16 @@ namespace WEB_RelogioDePonto.Controllers
                 }
             }
 
-            if (lastIn.HasValue)
-            {
-                totalWorked += nowUtc - lastIn.Value;
-            }
-            if (lastBreak.HasValue)
-            {
-                totalBreak += nowUtc - lastBreak.Value;
-            }
+            if (lastIn.HasValue) totalWorked += nowUtc - lastIn.Value;
+            if (lastBreak.HasValue) totalBreak += nowUtc - lastBreak.Value;
 
             ViewBag.TotalWorkedTime = $"{(int)totalWorked.TotalHours:D2}:{totalWorked.Minutes:D2}";
             ViewBag.TotalBreakTime = $"{(int)totalBreak.TotalHours:D2}:{totalBreak.Minutes:D2}";
         }
 
-        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2) // Usei a fórmula de Haversine para calcular a distância
+        private double CalculateDistance(double lat1, double lon1, double lat2, double lon2)
         {
-            var R = 6371e3; 
+            var R = 6371e3;
             var phi1 = lat1 * Math.PI / 180;
             var phi2 = lat2 * Math.PI / 180;
             var deltaPhi = (lat2 - lat1) * Math.PI / 180;
@@ -91,7 +100,6 @@ namespace WEB_RelogioDePonto.Controllers
             return R * 2 * Math.Atan2(Math.Sqrt(a), Math.Sqrt(1 - a));
         }
 
-        // --- INDEX DO COLABORADOR ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> Index()
         {
@@ -146,7 +154,6 @@ namespace WEB_RelogioDePonto.Controllers
             return View(employee);
         }
 
-        // --- HISTÓRICO DE PONTOS ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> MyTimeClock()
         {
@@ -170,7 +177,6 @@ namespace WEB_RelogioDePonto.Controllers
             return View(totalHistory);
         }
 
-        // --- REGISTO DE PONTO COM VALIDAÇÃO ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Employee")]
@@ -215,9 +221,37 @@ namespace WEB_RelogioDePonto.Controllers
                     var nowInPt = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, _ptZone);
                     var currentDatePt = nowInPt.Date;
 
+                    // Busca do calendário corrigida (garantindo que compara apenas a data)
                     var calendar = await _context.EmployeeCalendars
                         .Include(c => c.BaseShift)
-                        .FirstOrDefaultAsync(c => c.EmployeeId == employee.Id && c.Date.Date == currentDatePt);
+                        .FirstOrDefaultAsync(c => c.EmployeeId == employee.Id && c.Date.Year == currentDatePt.Year && c.Date.Month == currentDatePt.Month && c.Date.Day == currentDatePt.Day);
+
+                    string? remarks = null;
+
+                    // --- NOVA LÓGICA DE BLOQUEIO ---
+                    if (calendar == null)
+                    {
+                        // Se não encontrar calendário, bloqueamos por segurança ou permitimos?
+                        // Aqui assumimos que é obrigatório ter calendário para bater ponto.
+                        TempData["Error"] = "Não existe calendário definido para hoje. Contacte o RH.";
+                        return RedirectToAction(nameof(Index));
+                    }
+                    else
+                    {
+                        var policy = GetPolicy(calendar.Period);
+
+                        if (policy == PolicyLevel.Blocked)
+                        {
+                            TempData["Error"] = $"Registo bloqueado: Hoje é um dia de {calendar.Period}.";
+                            return RedirectToAction(nameof(Index));
+                        }
+
+                        if (policy == PolicyLevel.Restricted)
+                        {
+                            remarks = $"Aviso: Registo efetuado em dia de {calendar.Period}.";
+                            TempData["Warning"] = remarks;
+                        }
+                    }
 
                     var location = await _context.WorkLocations
                         .IgnoreQueryFilters()
@@ -230,7 +264,7 @@ namespace WEB_RelogioDePonto.Controllers
                     {
                         if (distance > location.AllowedRadiusMeters)
                         {
-                            TempData["Error"] = $"Fora do raio! Limite: {location.AllowedRadiusMeters}m. Distância atual: {Math.Round(distance)}m.";
+                            TempData["Error"] = $"Fora do raio! Limite: {location.AllowedRadiusMeters}m. Distância: {Math.Round(distance)}m.";
                             return RedirectToAction(nameof(Index));
                         }
                     }
@@ -255,7 +289,8 @@ namespace WEB_RelogioDePonto.Controllers
                         CreatedByUserId = userId,
                         BaseShiftId = calendar?.BaseShiftId,
                         DeviationMinutes = compliance.deviationMinutes,
-                        IsCompliant = compliance.isCompliant
+                        IsCompliant = compliance.isCompliant,
+                        Remarks = remarks
                     };
 
                     _context.TimeClockEntries.Add(entry);
@@ -274,7 +309,6 @@ namespace WEB_RelogioDePonto.Controllers
             }
         }
 
-        // --- GESTÃO DE PEDIDOS DE FÉRIAS ---
         [Authorize(Roles = "Employee")]
         public async Task<IActionResult> TimeOffRequests()
         {
@@ -296,7 +330,6 @@ namespace WEB_RelogioDePonto.Controllers
             return View(myRequests);
         }
 
-        // --- CRIAR PEDIDO DE FÉRIAS ---
         [HttpPost]
         [ValidateAntiForgeryToken]
         [Authorize(Roles = "Employee")]
@@ -331,7 +364,7 @@ namespace WEB_RelogioDePonto.Controllers
                 {
                     _context.TimeOffs.Add(model);
                     await _context.SaveChangesAsync();
-                    TempData["Success"] = "Pedido de férias submetido com sucesso! Aguarda aprovação do gestor.";
+                    TempData["Success"] = "Pedido de férias submetido com sucesso!";
                 }
                 catch
                 {

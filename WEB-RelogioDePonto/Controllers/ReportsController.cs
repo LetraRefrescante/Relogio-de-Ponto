@@ -8,6 +8,7 @@ using PublicHoliday;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
+using System.ComponentModel.DataAnnotations;
 using System.Text;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
@@ -41,7 +42,14 @@ namespace WEB_RelogioDePonto.Controllers
 
             return TimeZoneInfo.ConvertTime(dateTimeOffset, portugalTz).DateTime;
         }
-
+        private static string GetEnumDisplayName(Enum value)
+        {
+            var field = value.GetType().GetField(value.ToString());
+            var attr = field?.GetCustomAttributes(typeof(DisplayAttribute), false)
+                              .Cast<DisplayAttribute>()
+                              .FirstOrDefault();
+            return attr?.GetName() ?? value.ToString();
+        }
         private async Task<int?> GetLoggedUserOrganizationId()
         {
             var userId = _userManager.GetUserId(User);
@@ -412,8 +420,8 @@ namespace WEB_RelogioDePonto.Controllers
                         SaldoDoDia = $"{(saldo < TimeSpan.Zero ? "-" : "+")}{(int)Math.Abs(saldo.TotalHours):00}:{Math.Abs(saldo.Minutes):D2}",
                         IsNegative = saldo < TimeSpan.Zero,
 
-                        Ocorrencia = anomalyDay != null ? anomalyDay.Type.ToString() :
-                                     (entriesDay.Count % 2 != 0) ? "Marcação Incompleta" : // <--- Se for ímpar, avisa logo!
+                        Ocorrencia = anomalyDay != null ? GetEnumDisplayName(anomalyDay.Type) :
+                                     (entriesDay.Count % 2 != 0) ? "Marcação Incompleta" :
                                      (date.DayOfWeek == DayOfWeek.Saturday || date.DayOfWeek == DayOfWeek.Sunday) ? "Fim de Semana" :
                                      portugalCalendar.IsPublicHoliday(date) ? "Feriado" :
                                      (calendariosDoDia.FirstOrDefault()?.Period.ToString().ToLower().Contains("feria") ?? false) ? "Férias" :
@@ -422,6 +430,7 @@ namespace WEB_RelogioDePonto.Controllers
                     });
                 }
             }
+
 
             if (reportType == "worklocation")
                 model.DailyReportData = model.DailyReportData.OrderBy(x => x.WorkLocationName).ThenBy(x => x.Data).ToList();

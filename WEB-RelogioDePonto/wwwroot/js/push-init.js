@@ -1,40 +1,64 @@
-﻿(async function () {
+﻿/**
+ * Sistema de Ativação Automática de Notificações Push PWA
+ * Relógio de Ponto - WEB_RelogioDePonto
+ */
+(async function () {
+    // 1. SEGURANÇA: Só executa se o utilizador estiver autenticado (procura o botão/link de logout no layout)
+    const utilizadorEstaLogado = document.querySelector('a[href*="Logout"]') ||
+        document.querySelector('form[action*="Logout"]') ||
+        document.querySelector('button[formaction*="Logout"]') ||
+        document.querySelector('.nav-link-logout');
+
+    if (!utilizadorEstaLogado) {
+        console.info('[Push] Utilizador não autenticado. Sincronização de token abortada.');
+        return;
+    }
+
+    // 2. Verificação de compatibilidade do ecossistema no browser do utilizador
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
         console.warn('[Push] Notificações Push não são suportadas neste navegador.');
         return;
     }
 
     try {
-        const reg = await navigator.serviceWorker.register('/service-worker.js');
+        // 3. Aguarda que o Service Worker esteja registado e totalmente pronto
+        const reg = await navigator.serviceWorker.ready;
 
+        // 4. Verifica se este navegador já tem uma subscrição ativa na gateway
         const existingSub = await reg.pushManager.getSubscription();
         if (existingSub) {
+            // Se já existe, sincroniza preventivamente com o servidor C#
             await saveSubscription(existingSub);
             return;
         }
 
+        // 5. Se o utilizador bloqueou as notificações nas definições do browser, interrompe
         if (Notification.permission === 'denied') {
-            console.warn('[Push] O utilizador bloqueou as notificações anteriormente.');
+            console.warn('[Push] O utilizador bloqueou as notificações nas definições do navegador.');
             return;
         }
 
+        // 6. Dispara o pop-up nativo do browser a pedir permissão ao colaborador
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
             console.info('[Push] O utilizador recusou dar permissão para notificações.');
             return;
         }
 
+        // 7. Captura a chave pública VAPID injetada na Meta Tag do Head HTML
         const publicKeyMeta = document.querySelector('meta[name="vapid-public-key"]');
         if (!publicKeyMeta || !publicKeyMeta.content) {
-            console.error('[Push] Meta tag "vapid-public-key" inválida ou não encontrada no HTML.');
+            console.error('[Push] Erro crítico: Meta tag "vapid-public-key" não foi encontrada no layout HTML.');
             return;
         }
 
+        // 8. Gera o Token de subscrição único para este dispositivo
         const subscription = await reg.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: urlBase64ToUint8Array(publicKeyMeta.content)
         });
 
+        // 9. Envia o token gerado para a Base de Dados via C#
         await saveSubscription(subscription);
 
     } catch (err) {
@@ -42,10 +66,14 @@
     }
 })();
 
+/**
+ * Envia as credenciais de encriptação obtidas para o endpoint do NotificationsController
+ */
 async function saveSubscription(subscription) {
     try {
         const data = subscription.toJSON();
 
+        // Faz a chamada Ajax POST segura para o endpoint
         const response = await fetch('/GuardarSubscricaoPush', {
             method: 'POST',
             headers: {
@@ -61,8 +89,14 @@ async function saveSubscription(subscription) {
         });
 
         if (!response.ok) {
-            const erroServidor = await response.json();
-            throw new Error(erroServidor.erro || 'Erro desconhecido devolvido pelo servidor.');
+            let erroTexto = 'Erro desconhecido devolvido pelo servidor.';
+            try {
+                const erroServidor = await response.json();
+                erroTexto = erroServidor.erro || erroTexto;
+            } catch {
+                erroTexto = `Status Código: ${response.status}`;
+            }
+            throw new Error(erroTexto);
         }
 
         const resultado = await response.json();

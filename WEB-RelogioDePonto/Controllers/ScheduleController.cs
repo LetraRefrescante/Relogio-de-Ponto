@@ -292,12 +292,18 @@ namespace WEB_RelogioDePonto.Controllers
                 .Where(c => c.EmployeeId == emp.Id && c.Date >= startOfMonth && c.Date <= endOfMonth)
                 .ToListAsync();
 
+            var anomalies = await _context.Anomalies
+                .IgnoreQueryFilters()
+                .Where(a => a.EmployeeId == emp.Id && a.StartDate <= endOfMonth && a.EndDate >= startOfMonth)
+                .ToListAsync();
+
             var portugalCalendar = new PublicHoliday.PortugalPublicHoliday();
             var fullMonth = new List<EmployeeCalendar>();
 
             for (var day = startOfMonth; day <= endOfMonth; day = day.AddDays(1))
             {
                 var saved = savedEntries.FirstOrDefault(c => c.Date.Date == day.Date);
+
                 if (saved != null)
                 {
                     fullMonth.Add(saved);
@@ -324,6 +330,15 @@ namespace WEB_RelogioDePonto.Controllers
             ViewBag.CurrentMonth = selectedMonth;
             ViewBag.MonthName = new System.Globalization.CultureInfo("pt-PT").DateTimeFormat.GetMonthName(selectedMonth);
             ViewBag.EmployeeName = emp.FullName;
+            ViewBag.Anomalias = anomalies;
+
+            var feriadosDates = new List<string>();
+            for (var day = startOfMonth; day <= endOfMonth; day = day.AddDays(1))
+                if (portugalCalendar.IsPublicHoliday(day))
+                    feriadosDates.Add(day.ToString("yyyy-MM-dd"));
+
+            ViewBag.FeriadosJson = feriadosDates;
+
             return View(fullMonth);
         }
     }

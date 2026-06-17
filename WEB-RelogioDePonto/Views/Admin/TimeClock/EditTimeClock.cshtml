@@ -32,12 +32,18 @@
 
                             <div class="col-12 col-md-6">
                                 <label class="form-label fw-semibold text-dark small mb-1">Tipo de Registo</label>
-                                <select asp-for="EntryType" asp-items="ViewBag.EntryTypes" class="form-select border-light-subtle rounded-3 py-2"></select>
+                                <select asp-for="EntryType"
+                                        asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.EntryType>()"
+                                        class="form-select border-light-subtle rounded-3 py-2">
+                                </select>
                             </div>
 
                             <div class="col-12 col-md-6">
                                 <label class="form-label fw-semibold text-dark small mb-1">Local de Trabalho</label>
-                                <select asp-for="WorkLocationId" asp-items="ViewBag.WorkLocations" class="form-select border-light-subtle rounded-3 py-2"></select>
+                                <select asp-for="WorkLocationId"
+                                        asp-items="ViewBag.WorkLocations"
+                                        class="form-select border-light-subtle rounded-3 py-2">
+                                </select>
                             </div>
 
                             <div class="col-12">

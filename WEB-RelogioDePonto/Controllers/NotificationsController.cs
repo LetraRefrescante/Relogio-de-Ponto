@@ -1,167 +1,84 @@
 ﻿using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json;
 using System;
-using System.IO;
-using System.Linq;
-using System.Security.Claims;
 using System.Threading.Tasks;
 using WEB_RelogioDePonto.Data;
 using WEB_RelogioDePonto.Models;
-using WEB_RelogioDePonto.Services;
 
 namespace WEB_RelogioDePonto.Controllers
 {
-    [AllowAnonymous]
+    [Authorize]
     public class NotificationsController : Controller
     {
         private readonly ApplicationDbContext _context;
-        private readonly IHttpContextAccessor _httpContextAccessor;
-        private readonly PushService _pushService;
+        private readonly UserManager<IdentityUser> _userManager;
 
-        public NotificationsController(
-            ApplicationDbContext context,
-            IHttpContextAccessor httpContextAccessor,
-            PushService pushService)
+        public NotificationsController(ApplicationDbContext context, UserManager<IdentityUser> userManager)
         {
             _context = context;
-            _httpContextAccessor = httpContextAccessor;
-            _pushService = pushService;
+            _userManager = userManager;
         }
 
-        // --- ROTA DE TESTE PARA ENVIO DE PUSH ---
-        [HttpGet("/EnviarPushTeste")]
-        public IActionResult EnviarPushTeste()
+        public class PushSubscriptionDTO
         {
-            return View();
+            public string Endpoint { get; set; } = null!;
+            public PushKeys Keys { get; set; } = null!;
         }
 
-        [HttpPost("/EnviarPushTeste")]
-        public async Task<IActionResult> EnviarPushTeste(string txtSubscription)
+        public class PushKeys
         {
-            try
-            {
-                if (string.IsNullOrEmpty(txtSubscription))
-                {
-                    ViewBag.Resultado = "Erro: O JSON da subscrição está vazio!";
-                    return View();
-                }
-
-                ViewBag.Subscription = txtSubscription;
-
-                dynamic? sub = JsonConvert.DeserializeObject(txtSubscription);
-                string endpoint = sub!.endpoint;
-                string p256dh = sub!.keys.p256dh;
-                string auth = sub!.keys.auth;
-
-                var subscription = new WebPush.PushSubscription(endpoint, p256dh, auth);
-
-                var vapidDetails = _pushService.ObterVapidDetails();
-
-                var payload = JsonConvert.SerializeObject(new
-                {
-                    title = "Relógio de Ponto",
-                    body = "Teste real: Ainda não picou o ponto.",
-                });
-
-                var webPushClient = new WebPush.WebPushClient();
-                await webPushClient.SendNotificationAsync(subscription, payload, vapidDetails);
-
-                ViewBag.Resultado = "Notificação de teste enviada com sucesso!";
-            }
-            catch (Exception ex)
-            {
-                ViewBag.Resultado = "Erro ao enviar teste: " + ex.Message;
-            }
-
-            return View();
+            public string P256dh { get; set; } = null!;
+            public string Auth { get; set; } = null!;
         }
 
-        // --- ROTA PARA GUARDAR SUBSCRIÇÃO DE PUSH ---
-        [HttpPost("/GuardarSubscricaoPush")]
-        public async Task<IActionResult> GuardarSubscricao()
+        [HttpPost]
+        [Route("GuardarSubscricaoPush")]
+        public async Task<IActionResult> GuardarSubscricaoPush([FromBody] PushSubscriptionDTO model)
         {
-            try
+            if (model == null || string.IsNullOrEmpty(model.Endpoint))
             {
-                string json;
-                using (var reader = new StreamReader(Request.Body))
-                {
-                    json = await reader.ReadToEndAsync();
-                }
-
-                if (string.IsNullOrEmpty(json))
-                {
-                    return BadRequest(new { ok = false, erro = "Payload vazio." });
-                }
-
-                dynamic? sub = JsonConvert.DeserializeObject(json);
-                string endpoint = sub!.endpoint;
-                string p256dh = sub!.keys.p256dh;
-                string auth = sub!.keys.auth;
-
-                var user = _httpContextAccessor.HttpContext?.User;
-                if (user?.Identity?.IsAuthenticated != true)
-                {
-                    return Unauthorized(new { ok = false, erro = "Utilizador não autenticado." });
-                }
-
-                var currentUserId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-                if (string.IsNullOrEmpty(currentUserId))
-                {
-                    return Unauthorized(new { ok = false, erro = "ID do Utilizador não encontrado." });
-                }
-
-                var employee = await _context.Employees
-                    .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(e => e.UserId == currentUserId);
-
-                if (employee == null)
-                {
-                    return BadRequest(new { ok = false, erro = "Funcionário não associado a uma Organização." });
-                }
-
-                string userAgent = Request.Headers["User-Agent"].ToString() ?? "";
-
-                var existingSub = await _context.PushSubscriptions
-                    .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(s => s.Endpoint == endpoint);
-
-                if (existingSub != null)
-                {
-                    existingSub.UserId = currentUserId;
-                    existingSub.OrganizationId = employee.OrganizationId;
-                    existingSub.P256DH = p256dh;
-                    existingSub.Auth = auth;
-                    existingSub.UserAgent = userAgent;
-                    existingSub.IsActive = true;
-                    existingSub.UpdatedAt = DateTimeOffset.UtcNow;
-                }
-                else
-                {
-                    var newSub = new WEB_RelogioDePonto.Models.PushSubscription
-                    {
-                        UserId = currentUserId,
-                        OrganizationId = employee.OrganizationId,
-                        Endpoint = endpoint,
-                        P256DH = p256dh,
-                        Auth = auth,
-                        UserAgent = userAgent,
-                        IsActive = true,
-                        CreatedAt = DateTimeOffset.UtcNow
-                    };
-                    _context.PushSubscriptions.Add(newSub);
-                }
-
-                await _context.SaveChangesAsync();
-
-                return Json(new { ok = true });
+                return BadRequest(new { ok = false, erro = "Dados de subscrição inválidos." });
             }
-            catch (Exception ex)
+
+            var userId = _userManager.GetUserId(User);
+            if (string.IsNullOrEmpty(userId))
             {
-                return StatusCode(500, new { ok = false, erro = ex.Message });
+                return Unauthorized(new { ok = false, erro = "Utilizador não identificado." });
             }
+
+            var subscricaoExistente = await _context.PushSubscriptions
+                .IgnoreQueryFilters()
+                .FirstOrDefaultAsync(s => s.Endpoint == model.Endpoint);
+
+            if (subscricaoExistente != null)
+            {
+                subscricaoExistente.UserId = userId;
+                subscricaoExistente.IsActive = true;
+                subscricaoExistente.P256DH = model.Keys.P256dh;
+                subscricaoExistente.Auth = model.Keys.Auth;
+                subscricaoExistente.UpdatedAt = DateTimeOffset.UtcNow;
+
+                _context.PushSubscriptions.Update(subscricaoExistente);
+            }
+            else
+            {
+                var novaSub = new PushSubscription
+                {
+                    UserId = userId,
+                    Endpoint = model.Endpoint,
+                    P256DH = model.Keys.P256dh,
+                    Auth = model.Keys.Auth,
+                    IsActive = true,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    UpdatedAt = DateTimeOffset.UtcNow
+                };
+                await _context.PushSubscriptions.AddAsync(novaSub);
+            }
+
+            await _context.SaveChangesAsync();
+            return Ok(new { ok = true });
         }
     }
 }

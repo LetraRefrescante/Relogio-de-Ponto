@@ -1,9 +1,38 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using System.ComponentModel.DataAnnotations;
+using System;
 
 namespace WEB_RelogioDePonto.Models
 {
-    public enum EntryType { ClockIn, ClockOut, StartBreak, EndBreak }
-    public enum Source { Web, Mobile, Backoffice, Manual }
+
+    public enum EntryType
+    {
+        [Display(Name = "Entrada")]
+        ClockIn,
+
+        [Display(Name = "Saída")]
+        ClockOut,
+
+        [Display(Name = "Início de Pausa")]
+        StartBreak,
+
+        [Display(Name = "Fim de Pausa")]
+        EndBreak
+    }
+    public enum Source
+    {
+        [Display(Name = "Portal Web")]
+        Web,
+
+        [Display(Name = "App Móvel")]
+        Mobile,
+
+        [Display(Name = "Backoffice")]
+        Backoffice,
+
+        [Display(Name = "Registo Manual")]
+        Manual
+    }
 
     public class TimeClockEntry
     {
@@ -23,6 +52,7 @@ namespace WEB_RelogioDePonto.Models
         public string IpAddress { get; set; } = string.Empty;
         public string UserAgent { get; set; } = string.Empty;
         public string Notes { get; set; } = string.Empty;
+        public string? Remarks { get; set; }
         public Source Source { get; set; }
         public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
         public string? CreatedByUserId { get; set; }

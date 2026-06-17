@@ -80,29 +80,6 @@
 </div>
 
 <div class="container mt-4">
-
-    @if (TempData["Error"] != null || ViewBag.Error != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show border-0 shadow-sm rounded-3 d-flex align-items-center mb-4" role="alert">
-            <i class="fas fa-exclamation-triangle me-3 fs-5 text-danger"></i>
-            <div>
-                @Html.Raw(TempData["Error"] ?? ViewBag.Error)
-            </div>
-            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    }
-
-    @if (TempData["Success"] != null || ViewBag.Success != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show border-0 shadow-sm rounded-3 d-flex align-items-center mb-4" role="alert">
-            <i class="fas fa-check-circle me-3 fs-5 text-success"></i>
-            <div>
-                @Html.Raw(TempData["Success"] ?? ViewBag.Success)
-            </div>
-            <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    }
-
     <div class="row">
         <div class="col-md-5 mb-4">
             <div class="card shadow-sm border-0 rounded-3 text-center p-4 mb-4">

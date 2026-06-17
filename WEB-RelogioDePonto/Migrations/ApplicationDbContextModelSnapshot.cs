@@ -683,6 +683,9 @@ namespace WEB_RelogioDePonto.Migrations
                     b.Property<int>("OrganizationId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Remarks")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Source")
                         .HasColumnType("int");
 

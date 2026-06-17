@@ -61,8 +61,8 @@
                             <div class="col-12">
                                 <label class="text-uppercase tracking-wider text-muted fw-bold mb-1" style="font-size: 0.65rem;">Alerta do Sistema</label>
                                 <div>
-                                    <span class="badge badge-subtle @(Model.Type.ToString().Contains("FaltaInjustificada") ? "badge-absence" : "badge-system")">
-                                        <i class="fas fa-exclamation-circle me-1"></i> @Model.Type.ToString()
+                                    <span class="badge badge-subtle @GetTypeBadgeClass(Model.Type)">
+                                        <i class="fas fa-exclamation-circle me-1"></i> @Html.DisplayFor(m => m.Type)
                                     </span>
                                 </div>
                             </div>
@@ -75,14 +75,16 @@
 
                         <div class="mb-3">
                             <label for="type" class="form-label fw-semibold text-dark small mb-1">Selecione o Motivo de Alteração</label>
-                            <select name="type" id="type" class="form-select border-light-subtle rounded-3 py-2" asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.AnomalyType>()">
+                            <select name="type" id="type" class="form-select border-light-subtle rounded-3 py-2"
+                                    asp-for="Type"
+                                    asp-items="Html.GetEnumSelectList<WEB_RelogioDePonto.Models.AnomalyType>()">
                             </select>
                             <div class="form-text text-muted small mt-1">Substitua o erro automático detetado pelo tipo de ausência ou hora extra correto.</div>
                         </div>
 
                         <div class="mb-4">
                             <label for="description" class="form-label fw-semibold text-dark small mb-1">Descrição / Justificação da Falha</label>
-                            <textarea name="description" id="description" rows="4" class="form-control border-light-subtle rounded-3" placeholder="Escreva de forma detalhada a razão (ex: Esquecimento de picagem, ida a consulta médica devidamente comprovada, etc.)">@Model.Description</textarea>
+                            <textarea name="description" id="description" rows="4" class="form-control border-light-subtle rounded-3" placeholder="Escreva de forma detalhada a razão...">@Model.Description</textarea>
                             <span class="text-danger small mt-1 d-block" asp-validation-for="Description"></span>
                         </div>
 
@@ -94,7 +96,7 @@
                         </div>
                     </form>
 
-                    @* Aprovar / Rejeitar: só visível quando há justificação submetida *@
+                    @* Aprovar / Rejeitar *@
                     @if (Model.Status != WEB_RelogioDePonto.Models.ApprovalStatus.Approved && !string.IsNullOrWhiteSpace(Model.Description))
                     {
                         <div class="mt-3 pt-3 border-top">
@@ -104,17 +106,13 @@
                             <div class="d-flex gap-2">
                                 <form asp-action="Approve" asp-route-id="@Model.Id" method="post" class="flex-fill">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit"
-                                            class="btn btn-success w-100 fw-medium rounded-3"
-                                            onclick="return confirm('Aprovar esta anomalia?')">
+                                    <button type="submit" class="btn btn-success w-100 fw-medium rounded-3" onclick="return confirm('Aprovar esta anomalia?')">
                                         <i class="fas fa-check me-2"></i>Aprovar
                                     </button>
                                 </form>
                                 <form asp-action="Reject" asp-route-id="@Model.Id" method="post" class="flex-fill">
                                     @Html.AntiForgeryToken()
-                                    <button type="submit"
-                                            class="btn btn-danger w-100 fw-medium rounded-3"
-                                            onclick="return confirm('Rejeitar esta justificação?')">
+                                    <button type="submit" class="btn btn-danger w-100 fw-medium rounded-3" onclick="return confirm('Rejeitar esta justificação?')">
                                         <i class="fas fa-times me-2"></i>Rejeitar
                                     </button>
                                 </form>
@@ -133,4 +131,23 @@
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
     }
+}
+
+@functions {
+    string GetTypeBadgeClass(WEB_RelogioDePonto.Models.AnomalyType type) => type switch
+    {
+        WEB_RelogioDePonto.Models.AnomalyType.FaltaDePicagemSaida or
+        WEB_RelogioDePonto.Models.AnomalyType.PausaExcessiva or
+        WEB_RelogioDePonto.Models.AnomalyType.EntradaTardia or
+        WEB_RelogioDePonto.Models.AnomalyType.SaidaAntecipada or
+        WEB_RelogioDePonto.Models.AnomalyType.Ficticia
+            => "badge-system",
+
+        WEB_RelogioDePonto.Models.AnomalyType.FaltaInjustificada or
+        WEB_RelogioDePonto.Models.AnomalyType.FaltasDeGreve or
+        WEB_RelogioDePonto.Models.AnomalyType.SuspensaoPorCastigo
+            => "badge-absence",
+
+        _ => "badge-justified"
+    };
 }

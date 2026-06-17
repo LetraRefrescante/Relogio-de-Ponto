@@ -189,9 +189,9 @@
 
     @await RenderSectionAsync("Scripts", required: false)
 
-    @if (isSignedIn)
+    @if (isSignedIn && isEmployee)
     {
-        <script src="~/js/push-init.js"></script>
+        <script src="~/js/push-init.js" asp-append-version="true"></script>
     }
 </body>
 </html>
